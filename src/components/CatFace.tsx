@@ -38,8 +38,24 @@ export function CatFace({ sleep = false, className }: CatFaceProps) {
 
 export function MarkX({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("h-[46%] w-[46%]", className)}>
-      <path d="M18 18 L46 46 M46 18 L18 46" fill="none" stroke="#5c4038" strokeWidth="7" strokeLinecap="round" />
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("h-[42%] w-[42%]", className)}>
+      <path
+        d="M18 18 L46 46 M46 18 L18 46"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="7"
+        strokeLinecap="round"
+        style={{ filter: "drop-shadow(0 1px 1px rgba(61,48,44,.35))" }}
+      />
+    </svg>
+  );
+}
+
+export function ConflictMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("pointer-events-none absolute inset-[6%]", className)}>
+      <circle cx="32" cy="32" r="24" fill="rgb(255 255 255 / 0.2)" stroke="#e23b4a" strokeWidth="5" />
+      <path d="M16 48 L48 16" fill="none" stroke="#e23b4a" strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }

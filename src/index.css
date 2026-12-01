@@ -1,44 +1,8 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Zen Maru Gothic";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("../node_modules/@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-500-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: "Zen Maru Gothic";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../node_modules/@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-700-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: "Zen Maru Gothic";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("../node_modules/@fontsource/zen-maru-gothic/files/zen-maru-gothic-japanese-500-normal.woff2") format("woff2");
-  unicode-range: U+3000-30FF, U+31F0-31FF, U+4E00-9FFF, U+FF00-FFEF, U+2018-201D, U+3001-303F;
-}
-
-@font-face {
-  font-family: "Zen Maru Gothic";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../node_modules/@fontsource/zen-maru-gothic/files/zen-maru-gothic-japanese-700-normal.woff2") format("woff2");
-  unicode-range: U+3000-30FF, U+31F0-31FF, U+4E00-9FFF, U+FF00-FFEF, U+2018-201D, U+3001-303F;
-}
-
 @theme {
-  --font-sans: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
-  --color-paper: #fff6ee;
+  --font-sans: ui-sans-serif, system-ui, "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --color-paper: #fffaf8;
 }
 
 html,
@@ -48,16 +12,14 @@ body,
 }
 
 html {
-  background: #fff6ee;
+  background: #fffaf8;
 }
 
 body {
   margin: 0;
   overflow-x: hidden;
-  background:
-    radial-gradient(1200px 500px at 50% -10%, #ffe1d4 0%, transparent 55%),
-    #fff6ee;
-  color: #3a2a24;
+  background: #fffaf8;
+  color: #3d302c;
   font-family: var(--font-sans);
 }
 

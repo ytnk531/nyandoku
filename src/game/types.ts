@@ -38,14 +38,14 @@ export type Step = {
 };
 
 export const REGION_META = [
-  { name: "もも", color: "#F4B4C4" },
-  { name: "はちみつ", color: "#F6D48A" },
-  { name: "まっちゃ", color: "#9ED4B5" },
-  { name: "みかん", color: "#F3B183" },
-  { name: "そら", color: "#A9CEF0" },
-  { name: "ふじ", color: "#D2C0F0" },
-  { name: "ピーチ", color: "#F6C2A8" },
-  { name: "たけ", color: "#C5E09A" },
+  { name: "あおみどり", color: "#67C5BF" },
+  { name: "もも", color: "#DD84CB" },
+  { name: "そら", color: "#6CB6DC" },
+  { name: "きいろ", color: "#E8C94F" },
+  { name: "ピンク", color: "#D896B3" },
+  { name: "みどり", color: "#A9D893" },
+  { name: "みかん", color: "#F0A36A" },
+  { name: "ふじ", color: "#C9B6E8" },
 ] as const;
 
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {

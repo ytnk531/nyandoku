@@ -1,35 +1,31 @@
-import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { CircleHelp, LayoutGrid, Lightbulb, RotateCcw, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { puzzlesFor } from "../game/catalog.ts";
 import { nextGuidance } from "../game/deduce.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
-import { defaultCoach, describeReport, evaluateBoard, formatTime, placedCats, shadedCells } from "../game/rules.ts";
-import { DIFFICULTY_LABEL, type CellUser, type Puzzle } from "../game/types.ts";
-import { freshUser, recordFor, updateSave, type Change, type GameRecord, type SaveFile } from "../storage.ts";
+import { evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
+import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from "../game/types.ts";
+import { freshUser, recordFor, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { Board } from "./Board.tsx";
-import { LevelDialog } from "./LevelDialog.tsx";
-import { Button } from "./ui/button.tsx";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog.tsx";
-
-type Mode = "mark" | "cat";
+import { CatFace } from "./CatFace.tsx";
 
 type GameScreenProps = {
   puzzle: Puzzle;
   save: SaveFile;
-  onWin: (elapsedMs: number, hintsUsed: number) => void;
-  onHome: () => void;
-  onRules: () => void;
+  resumed: boolean;
   onPlay: (puzzle: Puzzle) => void;
+  onClear: (elapsedMs: number, hintsUsed: number) => void;
+  onRules: () => void;
 };
 
 type Drag = {
   pointerId: number;
-  index: number;
-  mode: Mode;
+  origin: number;
   moved: boolean;
   changes: Change[];
 };
 
-export function GameScreen({ puzzle, save, onWin, onHome, onRules, onPlay }: GameScreenProps) {
+export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
   const [user, setUser] = useState<CellUser[]>(initial.user);
   const [history, setHistory] = useState<Change[][]>(initial.history);
@@ -37,15 +33,10 @@ export function GameScreen({ puzzle, save, onWin, onHome, onRules, onPlay }: Gam
   const [runningSince, setRunningSince] = useState<number | null>(() => (initial.timerActive ? Date.now() : null));
   const [now, setNow] = useState(() => Date.now());
   const [hintsUsed, setHintsUsed] = useState(initial.hintsUsed);
-  const [mode, setMode] = useState<Mode>("mark");
   const [hintIndex, setHintIndex] = useState<number | null>(null);
-  const [coach, setCoach] = useState(defaultCoach(puzzle));
-  const [coachTone, setCoachTone] = useState<"plain" | "hint" | "bad">("plain");
   const [levelsOpen, setLevelsOpen] = useState(false);
-  const [checkOpen, setCheckOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
-  const [checkLines, setCheckLines] = useState<string[]>([]);
-  const boardShell = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState(() => openingStatus(puzzle, resumed, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
+  const boardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const userRef = useRef(user);
   const won = useRef(false);
@@ -53,10 +44,9 @@ export function GameScreen({ puzzle, save, onWin, onHome, onRules, onPlay }: Gam
   const shown = elapsedMs + (runningSince ? Math.max(0, now - runningSince) : 0);
   const cats = placedCats(puzzle, user);
   const report = evaluateBoard(puzzle, cats);
-  const shade = shadedCells(puzzle, cats);
-  const conflictSet = new Set(save.settings.conflicts ? report.conflictCells : []);
-
+  const conflictSet = new Set(report.conflictCells);
   const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed });
+  const levels = puzzlesFor(puzzle.difficulty);
 
   useEffect(() => {
     userRef.current = user;
@@ -70,9 +60,7 @@ export function GameScreen({ puzzle, save, onWin, onHome, onRules, onPlay }: Gam
   }, [runningSince]);
 
   useEffect(() => {
-    const persist = () => {
-      writeRecord(puzzle, live.current);
-    };
+    const persist = () => writeRecord(puzzle, live.current);
     persist();
     window.addEventListener("pagehide", persist);
     return () => {
@@ -97,130 +85,126 @@ export function GameScreen({ puzzle, save, onWin, onHome, onRules, onPlay }: Gam
     const frozen = fold(live.current).elapsedMs;
     setRunningSince(null);
     setElapsedMs(frozen);
-    onWin(frozen, live.current.hintsUsed);
-  }, [onWin, report.solved]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "z" || event.key === "Z") undo();
-      if (event.key === "h" || event.key === "H") hint();
-      if (event.key === "x" || event.key === "X") setMode("mark");
-      if (event.key === "c" || event.key === "C") setMode("cat");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+    setStatus("クリアしました。準備ができたら次のレベルへ進みましょう。");
+    onClear(frozen, live.current.hintsUsed);
+  }, [onClear, report.solved]);
 
   function ensureTimer() {
     setRunningSince((current) => current ?? Date.now());
   }
 
-  function applyChange(index: number, next: CellUser) {
-    if (puzzle.givens.includes(index)) return;
-    const prev = userRef.current[index] ?? "empty";
-    if (prev === next) return;
-    const nextUser = userRef.current.slice();
-    nextUser[index] = next;
-    userRef.current = nextUser;
-    setUser(nextUser);
-    setHistory((items) => [...items, [{ index, prev, next }]].slice(-200));
+  function commit(changes: Change[], message: string) {
+    if (changes.length === 0) return;
     ensureTimer();
-    if (next === "cat" && save.settings.vibrate) vibrate();
-    if (hintIndex === index) setHintIndex(null);
+    setHintIndex(null);
+    setHistory((current) => [...current, changes].slice(-200));
+    setStatus(message);
   }
 
-  function paintMark(index: number) {
-    const current = drag.current;
-    if (!current || puzzle.givens.includes(index)) return;
-    if (current.changes.some((change) => change.index === index)) return;
-    const prev = userRef.current[index] ?? "empty";
-    if (prev === "mark") return;
-    const nextUser = userRef.current.slice();
-    nextUser[index] = "mark";
-    userRef.current = nextUser;
-    current.changes.push({ index, prev, next: "mark" });
-    setUser(nextUser);
+  function writeCells(changes: Change[]) {
+    if (changes.length === 0) return;
+    const next = userRef.current.slice();
+    for (const change of changes) next[change.index] = change.next;
+    userRef.current = next;
+    setUser(next);
   }
 
-  function finishDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    const current = drag.current;
-    if (!current || current.pointerId !== event.pointerId) return;
-    drag.current = null;
-    if (!current.moved) {
-      if (puzzle.givens.includes(current.index)) return;
-      const prev = userRef.current[current.index] ?? "empty";
-      const next = nextMark(prev, current.mode);
-      applyChange(current.index, next);
+  function cycle(index: number) {
+    if (report.solved) {
+      setStatus("ボードはクリア済みです。");
       return;
     }
-    if (current.changes.length === 0) return;
-    setHistory((items) => [...items, current.changes].slice(-200));
-    ensureTimer();
-    if (current.changes.some((change) => change.index === hintIndex)) setHintIndex(null);
+    if (puzzle.givens.includes(index)) {
+      setStatus("固定ネコは動かせません。");
+      return;
+    }
+    const prev = userRef.current[index] ?? "empty";
+    const next: CellUser = prev === "empty" ? "mark" : prev === "mark" ? "cat" : "empty";
+    const change = { index, prev, next };
+    writeCells([change]);
+    commit([change], actionMessage(puzzle, index, next));
+  }
+
+  function paintMark(index: number, current: Drag) {
+    if (puzzle.givens.includes(index)) return;
+    const prev = userRef.current[index] ?? "empty";
+    if (prev !== "empty") return;
+    if (current.changes.some((change) => change.index === index)) return;
+    const change = { index, prev, next: "mark" as const };
+    current.changes.push(change);
+    writeCells([change]);
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return;
-    const board = event.currentTarget;
-    const index = cellIndexFromPoint(board, event.clientX, event.clientY);
-    if (index == null) return;
-    board.setPointerCapture(event.pointerId);
-    drag.current = { pointerId: event.pointerId, index, mode, moved: false, changes: [] };
+    if (!boardRef.current || event.button !== 0) return;
+    const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
+    if (index === null) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointerId: event.pointerId, origin: index, moved: false, changes: [] };
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const current = drag.current;
-    const board = boardShell.current?.querySelector("[data-testid='board']");
-    if (!current || current.pointerId !== event.pointerId || !(board instanceof HTMLElement)) return;
-    if (current.mode !== "mark") return;
-    const index = cellIndexFromPoint(board, event.clientX, event.clientY);
-    if (index == null || index === current.index && !current.moved) return;
-    current.moved = true;
-    paintMark(current.index);
-    paintMark(index);
+    if (!current || current.pointerId !== event.pointerId || !boardRef.current) return;
+    const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
+    if (index === null) return;
+    if (index !== current.origin) current.moved = true;
+    if (!current.moved || report.solved) return;
+    paintMark(index, current);
+  }
+
+  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (!current.moved) {
+      cycle(current.origin);
+      return;
+    }
+    if (current.changes.length === 0) {
+      setStatus("そのマスにはすでに×印が付いています。");
+      return;
+    }
+    const where =
+      current.changes.length === 1
+        ? coord(puzzle, current.changes[0]!.index)
+        : `${current.changes.length}マス`;
+    commit(current.changes, current.changes.length === 1 ? `${where}に×印を付けました。` : `${where}に×印を付けました。`);
   }
 
   function undo() {
-    setHistory((items) => {
-      const entry = items[items.length - 1];
-      if (!entry) return items;
-      setUser((prev) => {
-        const next = prev.slice();
-        for (const change of [...entry].reverse()) next[change.index] = change.prev;
-        userRef.current = next;
-        return next;
-      });
-      setCoach("1手戻しました。");
-      setCoachTone("plain");
-      return items.slice(0, -1);
+    setHistory((current) => {
+      const last = current[current.length - 1];
+      if (!last) {
+        setStatus("まだ戻せる手がありません。");
+        return current;
+      }
+      const next = userRef.current.slice();
+      for (const change of [...last].reverse()) next[change.index] = change.prev;
+      userRef.current = next;
+      setUser(next);
+      setHintIndex(null);
+      setStatus("直前の手を戻しました。");
+      return current.slice(0, -1);
     });
   }
 
   function hint() {
-    const step = nextGuidance(puzzle, userRef.current);
-    if (!step) {
-      setHintIndex(null);
-      setCoach("まだ照らすマスがありません。小さいエリアの数を、もう一度数えてみましょう。");
-      setCoachTone("hint");
+    if (report.solved) {
+      setStatus("ボードはクリア済みです。");
       return;
     }
-    setHintIndex(step.index);
-    setHintsUsed((count) => count + 1);
-    setCoach(step.reason);
-    setCoachTone(step.kind === "cat" ? "hint" : "plain");
-  }
-
-  function check() {
-    if (report.solved) return;
-    setCheckLines(describeReport(puzzle, report));
-    setCheckOpen(true);
-    if (report.conflictCells.length > 0) {
-      setCoach(describeReport(puzzle, report)[0] ?? "ぶつかりがあります。");
-      setCoachTone("bad");
+    const step = nextGuidance(puzzle, userRef.current);
+    if (!step) {
+      setStatus("正解のネコはすべて配置されています。");
+      return;
     }
+    setHintsUsed((count) => count + 1);
+    setHintIndex(step.index);
+    setStatus(`ヒント：${coord(puzzle, step.index)}を確認しましょう。`);
   }
 
-  function resetBoard() {
+  function reset() {
     const blank = freshUser(puzzle.size);
     userRef.current = blank;
     setUser(blank);
@@ -229,183 +213,281 @@ export function GameScreen({ puzzle, save, onWin, onHome, onRules, onPlay }: Gam
     setRunningSince(null);
     setHintsUsed(0);
     setHintIndex(null);
-    setCoach(defaultCoach(puzzle));
-    setCoachTone("plain");
-    setResetOpen(false);
+    won.current = false;
+    setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
 
-  const toneClass =
-    coachTone === "bad" ? "text-[#d4534a] ring-[#f3c7c2]" : coachTone === "hint" ? "text-[#9a4e38] ring-[#f0c7b8]" : "text-[#5c463f] ring-[#f0ddd2]";
+  async function share() {
+    const text = `にゃんどく ${levelTitle(puzzle)}をクリア。クリアタイム ${formatTime(shown)}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "にゃんどく", text });
+      } catch {
+        /* The player dismissed the share sheet. */
+      }
+      return;
+    }
+    await navigator.clipboard?.writeText(text);
+  }
+
+  const clearedIds = new Set(Object.keys(save.cleared));
 
   return (
-    <main className="mx-auto grid h-dvh w-full max-w-[480px] min-w-0 grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] overflow-hidden px-3 pt-[max(0.4rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))]">
-      <header className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          data-testid="home"
-          aria-label="ホームへ戻る"
-          onClick={() => {
-            writeRecord(puzzle, live.current);
-            onHome();
-          }}
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold text-[#8a6b60]">{DIFFICULTY_LABEL[puzzle.difficulty]}</p>
-          <h1 className="truncate text-lg leading-tight font-bold">{puzzle.level > 0 ? `レベル ${puzzle.level}` : "ランダム"}</h1>
+    <main data-testid="play-screen" className="mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-2 px-1">
+        <CatFace className="h-8 w-8" />
+        <p className="text-sm font-black tracking-tight">にゃんどく</p>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="flex h-10 items-center gap-1 rounded-full bg-white px-2.5 shadow-[0_4px_10px_rgba(78,64,55,0.08)] ring-1 ring-[#f0e4dc]">
+          <CatFace className="h-6 w-6" />
+          <p className="text-sm font-black" data-testid="progress">
+            <span className="text-[#2f8f6e]">{report.catCount}</span>
+            <span className="text-[#7a635c]">/{puzzle.size}</span>
+          </p>
         </div>
-        <button type="button" className="h-11 rounded-full px-2 text-left" data-testid="level-open" onClick={() => setLevelsOpen(true)}>
-          <span className="block text-xs font-bold text-[#8a6b60]">レベル</span>
-          <span data-testid="cat-count" className="block text-sm font-bold">
-            ねこ {report.catCount}/{puzzle.size}
-          </span>
-        </button>
-        <p data-testid="timer" className="min-w-12 text-right text-lg font-bold tabular-nums">
-          {formatTime(shown)}
-        </p>
-        <Button variant="outline" size="icon" aria-label="ルール" onClick={onRules}>
-          ?
-        </Button>
-      </header>
-
-      <p data-testid="coach" role="status" className={`mt-2 line-clamp-2 min-h-11 rounded-2xl bg-white px-3 py-2 text-center text-sm leading-5 ring-1 ${toneClass}`}>
-        {coach}
-      </p>
-
-      <div ref={boardShell} className="min-h-0 min-w-0">
-        <Board
-          puzzle={puzzle}
-          user={user}
-          shade={shade}
-          conflicts={conflictSet}
-          hintIndex={hintIndex}
-          showShade={save.settings.shade}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={finishDrag}
-        />
+        <div className="flex items-center gap-1.5">
+          <IconButton label="レベル" testId="levels" pressed={levelsOpen} onClick={() => setLevelsOpen((open) => !open)}>
+            <LayoutGrid className="h-4 w-4" />
+          </IconButton>
+          <IconButton label="ヒント" testId="hint" pressed={hintIndex !== null} tone="teal" onClick={hint}>
+            <Lightbulb className="h-4 w-4" />
+          </IconButton>
+          <IconButton label="戻す" testId="undo" onClick={undo}>
+            <Undo2 className="h-4 w-4" />
+          </IconButton>
+          <IconButton label="リセット" testId="reset" onClick={reset}>
+            <RotateCcw className="h-4 w-4" />
+          </IconButton>
+          <IconButton label="ルール" testId="rules" onClick={onRules}>
+            <CircleHelp className="h-4 w-4" />
+          </IconButton>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          data-testid="mode-mark"
-          size="touch"
-          variant={mode === "mark" ? "default" : "outline"}
-          aria-pressed={mode === "mark"}
-          onClick={() => setMode("mark")}
-        >
-          × を付ける
-        </Button>
-        <Button
-          data-testid="mode-cat"
-          size="touch"
-          variant={mode === "cat" ? "sea" : "outline"}
-          aria-pressed={mode === "cat"}
-          onClick={() => setMode("cat")}
-        >
-          ねこを置く
-        </Button>
-      </div>
-      <div className="mt-2 grid grid-cols-4 gap-2">
-        <Button data-testid="hint" variant="outline" className="h-12 px-1 text-sm" onClick={hint}>
-          ヒント
-        </Button>
-        <Button data-testid="undo" variant="outline" className="h-12 px-1 text-sm" disabled={history.length === 0} onClick={undo}>
-          戻す
-        </Button>
-        <Button data-testid="check" variant="outline" className="h-12 px-1 text-sm" onClick={check}>
-          チェック
-        </Button>
-        <Button data-testid="reset" variant="outline" className="h-12 px-1 text-sm" onClick={() => setResetOpen(true)}>
-          やり直す
-        </Button>
+      <h1 className="mt-3 text-center text-[1.7rem] font-black tracking-tight">{levelTitle(puzzle)}</h1>
+      <p className="text-center text-[11px] font-black tracking-[0.14em] text-[#8b746d]">難易度</p>
+      <div className="mx-auto mt-2 flex w-fit items-center rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(78,64,55,0.08)]">
+        {(["normal", "hard", "ultra"] as const).map((difficulty) => {
+          const selected = puzzle.difficulty === difficulty;
+          return (
+            <button
+              key={difficulty}
+              type="button"
+              data-testid={`mode-${difficulty}`}
+              aria-pressed={selected}
+              className={`rounded-full px-3 py-2 text-xs font-black ${selected ? "bg-[#3d302c] text-white" : "text-[#8b746d]"}`}
+              onClick={() => {
+                if (selected) return;
+                const next = puzzlesFor(difficulty)[0];
+                if (next) onPlay(next);
+              }}
+            >
+              {DIFFICULTY_LABEL[difficulty]}
+            </button>
+          );
+        })}
       </div>
 
-      <LevelDialog
-        key={levelsOpen ? puzzle.id : "closed"}
-        open={levelsOpen}
-        onOpenChange={setLevelsOpen}
-        save={save}
-        initial={puzzle.difficulty}
-        currentId={puzzle.id}
-        onPlay={onPlay}
-      />
-
-      <Dialog open={checkOpen} onOpenChange={setCheckOpen}>
-        <DialogContent>
-          <DialogTitle>チェック</DialogTitle>
-          <DialogDescription>いまのねこと、4つのルールを比べました。</DialogDescription>
-          <ul className="mt-4 grid gap-2 text-sm leading-6">
-            {checkLines.map((line, index) => (
-              <li key={`${index}-${line}`}>{line}</li>
-            ))}
-          </ul>
-          <Button className="mt-4 w-full" size="touch" onClick={() => setCheckOpen(false)}>
-            わかった
-          </Button>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
-        <DialogContent>
-          <DialogTitle>やり直す</DialogTitle>
-          <DialogDescription>メモとねこを消し、タイマーも最初に戻します。おやすみ中のねこはそのままです。</DialogDescription>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <Button variant="outline" size="touch" onClick={() => setResetOpen(false)}>
-              やめる
-            </Button>
-            <Button size="touch" data-testid="confirm-reset" onClick={resetBoard}>
-              やり直す
-            </Button>
+      <section className="mt-4 rounded-[28px] bg-white p-3 shadow-[0_10px_28px_rgba(78,64,55,0.08)]">
+        {levelsOpen ? (
+          <LevelGrid
+            difficulty={puzzle.difficulty}
+            levels={levels}
+            currentId={puzzle.id}
+            clearedIds={clearedIds}
+            onPick={(next) => {
+              setLevelsOpen(false);
+              if (next.id !== puzzle.id) onPlay(next);
+            }}
+          />
+        ) : (
+          <div ref={boardRef}>
+            <Board
+              puzzle={puzzle}
+              user={user}
+              conflicts={conflictSet}
+              hintIndex={hintIndex}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+            />
           </div>
-        </DialogContent>
-      </Dialog>
+        )}
+
+        {report.solved ? (
+          <div data-testid="win-screen" className="mt-3 rounded-[24px] bg-[#fff7f4] px-4 py-4 text-center">
+            <p className="text-xs font-black tracking-[0.16em] text-[#2f8f6e]">レベルクリア</p>
+            <h2 className="mt-1 text-3xl font-black">クリア！</h2>
+            <p className="mt-1 text-sm font-bold text-[#7a635c]">{levelTitle(puzzle)}をクリアしました。</p>
+            <p className="mt-2 text-sm font-black" data-testid="clear-time">
+              クリアタイム {formatTime(shown)}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-[#7a635c]">すべての行・列・色分けエリアにネコが1匹ずつ配置されています。</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {nextLevel(puzzle) ? (
+                <button
+                  type="button"
+                  data-testid="next-level"
+                  className="h-11 rounded-full bg-[#3d302c] text-sm font-black text-white"
+                  onClick={() => {
+                    const next = nextLevel(puzzle);
+                    if (next) onPlay(next);
+                  }}
+                >
+                  次のレベル
+                </button>
+              ) : (
+                <p className="col-span-2 text-sm font-bold text-[#7a635c]">現在遊べるレベルはすべてクリア済みです。</p>
+              )}
+              <button
+                type="button"
+                className={`h-11 rounded-full bg-white text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf] ${nextLevel(puzzle) ? "" : "col-span-2"}`}
+                onClick={() => void share()}
+              >
+                シェア
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p
+            data-testid="status"
+            className={`mt-3 rounded-full px-4 py-3 text-center text-sm font-bold ${
+              conflictSet.size > 0 ? "bg-[#fde8ec] text-[#b14b5c]" : "bg-white text-[#7a635c] ring-1 ring-[#f0e4dc]"
+            }`}
+          >
+            {status}
+          </p>
+        )}
+      </section>
     </main>
   );
 }
 
-function nextMark(prev: CellUser, mode: Mode): CellUser {
-  if (mode === "mark") return prev === "mark" ? "empty" : "mark";
-  return prev === "cat" ? "empty" : "cat";
+function LevelGrid({
+  difficulty,
+  levels,
+  currentId,
+  clearedIds,
+  onPick,
+}: {
+  difficulty: Difficulty;
+  levels: Puzzle[];
+  currentId: string;
+  clearedIds: Set<string>;
+  onPick: (puzzle: Puzzle) => void;
+}) {
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-black">{DIFFICULTY_LABEL[difficulty]}レベル</h2>
+        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#2f8f6e]">
+          {levels.length}/{levels.length} 解放済み
+        </p>
+      </div>
+      <div className="grid grid-cols-5 gap-2">
+        {levels.map((level) => {
+          const current = level.id === currentId;
+          const cleared = clearedIds.has(level.id);
+          return (
+            <button
+              key={level.id}
+              type="button"
+              data-testid={`level-${level.id}`}
+              aria-current={current ? "true" : undefined}
+              className={`flex h-12 items-center justify-center rounded-2xl text-sm font-black ${
+                current ? "bg-[#3d302c] text-white" : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
+              }`}
+              onClick={() => onPick(level)}
+            >
+              <span>{level.level}</span>
+              {cleared ? <span className="sr-only">クリア済み</span> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
-function fold(state: { elapsedMs: number; runningSince: number | null }): { elapsedMs: number; timerActive: boolean } {
+function IconButton({
+  label,
+  testId,
+  pressed = false,
+  tone = "dark",
+  onClick,
+  children,
+}: {
+  label: string;
+  testId: string;
+  pressed?: boolean;
+  tone?: "dark" | "teal";
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  const active = pressed ? (tone === "teal" ? "ring-2 ring-[#67c5bf] text-[#1f7f78]" : "bg-[#3d302c] text-white ring-[#3d302c]") : "bg-white text-[#7a635c] ring-[#e7dacf]";
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={pressed}
+      data-testid={testId}
+      title={label}
+      className={`flex h-10 w-10 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(78,64,55,0.12)] ring-1 ${active}`}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function openingStatus(puzzle: Puzzle, resumed: boolean, dirty: boolean): string {
+  const label = levelTitle(puzzle);
+  if (resumed && dirty) return `続きから再開します。${label}の準備ができました。`;
+  if (puzzle.givens.length > 0) return "固定されたネコから始めましょう。";
+  return `${label}を読み込みました。今回は固定ネコがありません。`;
+}
+
+function levelTitle(puzzle: Puzzle): string {
+  if (puzzle.difficulty === "hard") return `ハード レベル ${puzzle.level}`;
+  if (puzzle.difficulty === "ultra") return `超難問 レベル ${puzzle.level}`;
+  return `レベル ${puzzle.level}`;
+}
+
+function nextLevel(puzzle: Puzzle): Puzzle | undefined {
+  return puzzlesFor(puzzle.difficulty).find((item) => item.level === puzzle.level + 1);
+}
+
+function coord(puzzle: Puzzle, index: number): string {
+  const row = Math.floor(index / puzzle.size) + 1;
+  const col = (index % puzzle.size) + 1;
+  return `${row}行目、${col}列目`;
+}
+
+function actionMessage(puzzle: Puzzle, index: number, next: CellUser): string {
+  const where = coord(puzzle, index);
+  if (next === "mark") return `${where}に×印を付けました。`;
+  if (next === "cat") return `${where}にネコを置きました。`;
+  return `${where}を空に戻しました。`;
+}
+
+function fold(state: { elapsedMs: number; runningSince: number | null }): { elapsedMs: number } {
   const extra = state.runningSince ? Math.max(0, Date.now() - state.runningSince) : 0;
-  return { elapsedMs: state.elapsedMs + extra, timerActive: state.runningSince != null };
+  return { elapsedMs: state.elapsedMs + extra };
 }
 
-function writeRecord(
-  puzzle: Puzzle,
-  state: {
-    user: CellUser[];
-    history: Change[][];
-    elapsedMs: number;
-    runningSince: number | null;
-    hintsUsed: number;
-  },
-): void {
+function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number }) {
   const folded = fold(state);
-  updateSave((save) => {
-    const record: GameRecord = {
+  updateSave((file) => {
+    file.lastPuzzleId = puzzle.id;
+    file.games[puzzle.id] = {
       puzzleId: puzzle.id,
-      custom: puzzle.id.startsWith("random-") ? puzzle : undefined,
       user: state.user,
       history: state.history,
       elapsedMs: folded.elapsedMs,
-      timerActive: folded.timerActive,
+      timerActive: state.runningSince !== null,
       hintsUsed: state.hintsUsed,
     };
-    save.games[puzzle.id] = record;
-    save.lastPuzzleId = puzzle.id;
   });
-}
-
-function vibrate() {
-  try {
-    navigator.vibrate?.(12);
-  } catch {
-    /* Some browsers throw if vibration is blocked. */
-  }
 }

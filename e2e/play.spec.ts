@@ -5,73 +5,69 @@ const puzzle = PUZZLES.find((item) => item.id === "normal-1");
 if (!puzzle) throw new Error("normal-1 is missing");
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
 });
 
 test("start, play, and win on a phone", async ({ page }) => {
-  await expect(page.getByTestId("start-screen")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "にゃんどく" })).toBeVisible();
-  await page.screenshot({ path: "docs/screenshots/start.png" });
-
-  await page.getByTestId("play-normal").click();
-  await expect(page.getByTestId("board")).toBeVisible();
+  await expect(page.getByTestId("play-screen")).toBeVisible();
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
+  await expect(page.getByText("難易度")).toBeVisible();
+  await expect(page.getByTestId("status")).toContainText("固定されたネコから始めましょう。");
+  await page.screenshot({ path: "docs/screenshots/start.png" });
 
   const solution = new Set(puzzle.solution.map((col, row) => `${row}-${col}`));
   const given = new Set(puzzle.givens);
   let marked = 0;
-  await page.getByTestId("mode-mark").click();
   for (let row = 0; row < puzzle.size && marked < 3; row += 1) {
     for (let col = 0; col < puzzle.size && marked < 3; col += 1) {
-      const key = `${row}-${col}`;
       const index = row * puzzle.size + col;
-      if (solution.has(key) || given.has(index)) continue;
+      if (solution.has(`${row}-${col}`) || given.has(index)) continue;
       await page.getByTestId(`cell-${row}-${col}`).click();
+      await expect(page.getByTestId(`cell-${row}-${col}`)).toHaveAttribute("data-state", "mark");
       marked += 1;
     }
   }
 
-  await page.getByTestId("mode-cat").click();
   const first = firstSolutionCell(puzzle.solution, puzzle.givens, puzzle.size);
-  await page.getByTestId(`cell-${first.row}-${first.col}`).click();
-  await expect(page.getByTestId(`cell-${first.row}-${first.col}`)).toHaveAttribute("data-state", "cat");
+  const firstCell = page.getByTestId(`cell-${first.row}-${first.col}`);
+  await firstCell.click();
+  await firstCell.click();
+  await expect(firstCell).toHaveAttribute("data-state", "cat");
   await page.screenshot({ path: "docs/screenshots/mid-game.png" });
-
-  await page.getByTestId("check").click();
-  await expect(page.getByRole("heading", { name: "チェック" })).toBeVisible();
-  await page.getByRole("button", { name: "わかった" }).click();
 
   for (let row = 0; row < puzzle.size; row += 1) {
     const col = puzzle.solution[row]!;
     const index = row * puzzle.size + col;
     if (puzzle.givens.includes(index)) continue;
     if (row === first.row && col === first.col) continue;
-    await page.getByTestId(`cell-${row}-${col}`).click();
+    const cell = page.getByTestId(`cell-${row}-${col}`);
+    await cell.click();
+    await cell.click();
   }
 
   await expect(page.getByTestId("win-screen")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "クリア" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "クリア！" })).toBeVisible();
+  await expect(page.getByTestId("clear-time")).toContainText("クリアタイム");
   await page.screenshot({ path: "docs/screenshots/win.png" });
 });
 
-test("undo, hint, timer, and saved progress", async ({ page }) => {
-  await page.getByTestId("play-normal").click();
-  await page.getByTestId("mode-mark").click();
-  await page.getByTestId("cell-0-0").click();
-  const before = await page.getByTestId("cell-0-0").getAttribute("data-state");
-  if (before === "given") {
-    await page.getByTestId("cell-0-1").click();
-  }
+test("undo, hint, and saved progress", async ({ page }) => {
+  const cell = page.getByTestId("cell-0-0");
+  const state = await cell.getAttribute("data-state");
+  const target = state === "given" ? page.getByTestId("cell-0-1") : cell;
+  await target.click();
+  await expect(target).toHaveAttribute("data-state", "mark");
   await page.getByTestId("undo").click();
-  await expect(page.getByTestId("timer")).not.toHaveText("0:00", { timeout: 4000 });
+  await expect(page.getByTestId("status")).toContainText("直前の手を戻しました。");
+  await target.click();
   await page.getByTestId("hint").click();
   await expect(page.locator("[data-hint='true']")).toHaveCount(1);
 
   await page.reload();
-  await expect(page.getByTestId("continue")).toBeVisible();
-  await page.getByTestId("continue").click();
   await expect(page.getByTestId("board")).toBeVisible();
+  await expect(target).toHaveAttribute("data-state", "mark");
 });
 
 test("no horizontal scroll at 360px", async ({ browser }) => {
@@ -82,9 +78,10 @@ test("no horizontal scroll at 360px", async ({ browser }) => {
     deviceScaleFactor: 2,
   });
   const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
   await page.goto("/");
   await expectNoHorizontalScroll(page);
-  await page.getByTestId("play-ultra").click();
+  await page.getByTestId("mode-ultra").click();
   await expect(page.getByTestId("board")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.getByTestId("hint").click();
