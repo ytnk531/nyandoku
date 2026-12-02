@@ -7,6 +7,8 @@ import { attemptPuzzle, regionsAreConnected, SPECS } from "../src/game/generate.
 import { QUOTAS, quotaTotal } from "../src/game/quotas.ts";
 import { ratePuzzle } from "../src/game/rate.ts";
 import { describeReport, evaluateBoard, formatTime, placedCats, solutionIndexes } from "../src/game/rules.ts";
+import { polishPuzzle } from "../src/game/polish.ts";
+import { mulberry32 } from "../src/game/rng.ts";
 import { searchPuzzles } from "../src/game/search.ts";
 import { countSolutions } from "../src/game/solver.ts";
 import type { Puzzle } from "../src/game/types.ts";
@@ -134,6 +136,13 @@ describe("built-in puzzles", () => {
 });
 
 describe("generator", () => {
+  it("leaves a puzzle that already clears the fun bar unchanged", () => {
+    const puzzle = JSON.parse(readFileSync(new URL("../src/data/puzzles-hard.json", import.meta.url), "utf8")) as Puzzle[];
+    const lock = puzzle.find((item) => item.id === "hard-1");
+    expect(lock).toBeTruthy();
+    expect(polishPuzzle(lock!, "lock", mulberry32(1))).toBe(lock);
+  });
+
   it("repeats a seeded search", () => {
     const request = { size: 6, tier: "singles" as const, count: 2, seed: 123, givens: 1, difficulty: "normal" as const };
     const first = searchPuzzles(request);

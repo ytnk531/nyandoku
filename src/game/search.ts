@@ -1,5 +1,6 @@
 import { canonicalKey } from "./canonical.ts";
 import { generateRepaired, generateUnique, nudgePuzzle, type GenerateSpec } from "./generate.ts";
+import { polishPuzzle } from "./polish.ts";
 import { mulberry32 } from "./rng.ts";
 import { ratePuzzle, TIER_RANK, type Rating, type Tier } from "./rate.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
@@ -54,10 +55,13 @@ export function searchPuzzles(request: SearchRequest): FoundPuzzle[] {
       ? exactTier(raw, request.tier)
       : fitTier(raw, request.tier, rng, adjust);
     if (!fitted) continue;
-    const key = canonicalKey(fitted.puzzle);
+    const puzzle = request.tier === "singles" ? fitted.puzzle : polishPuzzle(fitted.puzzle, request.tier, rng);
+    const key = canonicalKey(puzzle);
     if (seen.has(key)) continue;
     seen.add(key);
-    found.push(fitted);
+    const rating = puzzle === fitted.puzzle ? fitted.rating : ratePuzzle(puzzle);
+    if (rating.tier !== request.tier) continue;
+    found.push({ puzzle, rating });
     request.onProgress?.({ found: found.length, attempts, elapsedMs: Date.now() - started });
   }
   return found;

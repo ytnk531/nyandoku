@@ -44,7 +44,7 @@ if (process.env.FORCE_PUZZLES !== "1" && existsSync(profilePath) && existsSync(r
 
 const started = Date.now();
 const previousProfile = existsSync(profilePath)
-  ? (JSON.parse(readFileSync(profilePath, "utf8")) as { elapsedMs?: number })
+  ? (JSON.parse(readFileSync(profilePath, "utf8")) as { elapsedMs?: number; catalogElapsedMs?: number })
   : {};
 const legacy = JSON.parse(readFileSync(resolve(dataDir, "legacy-puzzles.json"), "utf8")) as Puzzle[];
 const seen = new Set<string>();
@@ -150,7 +150,7 @@ writeFileSync(
       stamp,
       generatedAt: new Date().toISOString(),
       elapsedMs,
-      catalogElapsedMs: previousProfile.elapsedMs ?? null,
+      catalogElapsedMs: previousProfile.catalogElapsedMs ?? previousProfile.elapsedMs ?? null,
       total: index.length,
       funMin: FUN_MIN,
       bands: profileBands,
@@ -270,6 +270,7 @@ function sourceStamp(): string {
     "src/game/rate.ts",
     "src/game/search.ts",
     "src/game/generate.ts",
+    "src/game/polish.ts",
     "src/game/deduce.ts",
     "src/game/evaluate.ts",
     "src/game/order.ts",

@@ -396,6 +396,11 @@ export function repairToUnique(size: number, regions: readonly number[], cats: r
 
 /** Move one border cell to a neighboring region, keeping a unique solution. */
 export function nudgePuzzle(puzzle: Puzzle, rng: Rng): Puzzle | null {
+  return borderNeighbors(puzzle, rng, 1, 12)[0] ?? null;
+}
+
+/** Unique boards reached by moving a single border cell. */
+export function borderNeighbors(puzzle: Puzzle, rng: Rng, limit: number, attemptCap = limit * 8): Puzzle[] {
   const { size, regions, givens } = puzzle;
   const moves: { index: number; to: number }[] = [];
   for (let index = 0; index < regions.length; index += 1) {
@@ -410,9 +415,11 @@ export function nudgePuzzle(puzzle: Puzzle, rng: Rng): Puzzle | null {
       if (other !== home) moves.push({ index, to: other });
     }
   }
-  if (moves.length === 0) return null;
-  const order = shuffle(moves, rng);
-  for (const move of order.slice(0, 12)) {
+  const found: Puzzle[] = [];
+  let attempts = 0;
+  for (const move of shuffle(moves, rng)) {
+    if (found.length >= limit || attempts >= attemptCap) break;
+    attempts += 1;
     const next = regions.slice();
     next[move.index] = move.to;
     if (!regionsAreConnected(size, next)) continue;
@@ -422,9 +429,9 @@ export function nudgePuzzle(puzzle: Puzzle, rng: Rng): Puzzle | null {
     if (!onSolution) continue;
     const seen = new Set(counted.solution.map((col, row) => next[row * size + col]));
     if (seen.size !== size) continue;
-    return { ...puzzle, regions: next, solution: counted.solution };
+    found.push({ ...puzzle, regions: next, solution: counted.solution });
   }
-  return null;
+  return found;
 }
 
 function pickGivens(count: number, catCells: readonly number[], rng: Rng): number[] {
@@ -437,7 +444,7 @@ export function generateRepaired(spec: GenerateSpec, seed: number, rounds = 16):
   const rng = mulberry32(seed >>> 0);
   const placement = randomPlacement(spec.size, rng);
   if (!placement) return null;
-  const grown = growRegions(spec.size, placement, rng, spec.style === "compact" ? "compact" : "skew");
+  const grown = growRegions(spec.size, placement, rng, spec.style);
   if (!grown) return null;
   const repaired = repairToUnique(spec.size, grown, placement, rounds);
   if (!repaired) return null;
