@@ -1,11 +1,16 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BANDS, bandCount, interleave } from "../src/game/bands.ts";
-import { PUZZLES, unlockedCount } from "../src/game/catalog.ts";
+import { canonicalKey } from "../src/game/canonical.ts";
+import { CATALOG, LEGACY_MAP, unlockedCount } from "../src/game/catalog.ts";
 import { nextGuidance, tracePuzzle } from "../src/game/deduce.ts";
 import { attemptPuzzle, regionsAreConnected, SPECS } from "../src/game/generate.ts";
+import { QUOTAS, quotaTotal } from "../src/game/quotas.ts";
+import { ratePuzzle } from "../src/game/rate.ts";
 import { describeReport, evaluateBoard, formatTime, placedCats, solutionIndexes } from "../src/game/rules.ts";
+import { searchPuzzles } from "../src/game/search.ts";
 import { countSolutions } from "../src/game/solver.ts";
 import type { Puzzle } from "../src/game/types.ts";
+import { migrateSave } from "../src/storage.ts";
 
 const sample: Puzzle = {
   id: "sample",
@@ -56,52 +61,82 @@ describe("solver", () => {
 });
 
 describe("built-in puzzles", () => {
-  it("follows the original size ladder and unlock rule", () => {
-    expect(PUZZLES).toHaveLength(311);
-    expect(unlockedCount(50, 0)).toBe(10);
-    expect(unlockedCount(50, 1)).toBe(15);
-    expect(unlockedCount(125, 0)).toBe(10);
-    expect(unlockedCount(125, 23)).toBe(125);
-    expect(interleave(3, 7).filter((slot) => slot === "lock")).toHaveLength(3);
-    const cursor = { normal: 1, hard: 1, ultra: 1 };
-    for (const band of BANDS) {
-      const start = cursor[band.difficulty];
-      const slice = PUZZLES.filter(
-        (puzzle) => puzzle.difficulty === band.difficulty && puzzle.level >= start && puzzle.level < start + bandCount(band),
-      );
-      expect(slice, `${band.difficulty} ${band.size}`).toHaveLength(bandCount(band));
-      for (const puzzle of slice) {
-        expect(puzzle.size, puzzle.id).toBe(band.size);
-        expect(puzzle.givens, puzzle.id).toHaveLength(band.givens);
-        expect(puzzle.regions, puzzle.id).toHaveLength(band.size * band.size);
-        expect(regionsAreConnected(puzzle.size, puzzle.regions), puzzle.id).toBe(true);
-        expect(evaluateBoard(puzzle, solutionIndexes(puzzle)).solved, puzzle.id).toBe(true);
-        const seen = new Set(puzzle.solution.map((col, row) => puzzle.regions[row * puzzle.size + col]));
-        expect(seen.size, puzzle.id).toBe(puzzle.size);
-      }
-      cursor[band.difficulty] = start + bandCount(band);
-    }
-  });
+  const packs = {
+    normal: JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[],
+    hard: JSON.parse(readFileSync(new URL("../src/data/puzzles-hard.json", import.meta.url), "utf8")) as Puzzle[],
+    ultra: JSON.parse(readFileSync(new URL("../src/data/puzzles-ultra.json", import.meta.url), "utf8")) as Puzzle[],
+  };
 
-  it("rates a board from each difficulty the way the ladder requires", () => {
-    const normal = PUZZLES.find((puzzle) => puzzle.id === "normal-1");
-    const hard = PUZZLES.find((puzzle) => puzzle.id === "hard-1");
-    const ultra = PUZZLES.find((puzzle) => puzzle.id === "ultra-1");
-    const largest = PUZZLES.find((puzzle) => puzzle.id === "ultra-136");
-    expect(normal && hard && ultra && largest).toBeTruthy();
-    expect(tracePuzzle(normal!, { locks: false, contradiction: false }).solved).toBe(true);
-    expect(tracePuzzle(hard!, { locks: false, contradiction: false }).solved).toBe(false);
-    expect(tracePuzzle(hard!, { locks: true, contradiction: false }).solved).toBe(true);
-    expect(tracePuzzle(ultra!, { locks: false, contradiction: false }).solved).toBe(false);
-    expect(tracePuzzle(ultra!, { locks: true, contradiction: true }).solved).toBe(true);
-    const counted = countSolutions(largest!.size, largest!.regions, largest!.givens, 2);
+  it("follows the size ladder, the unlock rule, and has no rotated duplicates", () => {
+    expect(quotaTotal()).toBe(1000);
+    expect(CATALOG).toHaveLength(1000);
+    expect(unlockedCount(161, 0)).toBe(10);
+    expect(unlockedCount(161, 1)).toBe(15);
+    expect(unlockedCount(402, 0)).toBe(10);
+    expect(unlockedCount(402, 79)).toBe(402);
+    const keys = new Set<string>();
+    const tallies = new Map<string, number>();
+    for (const puzzle of [...packs.normal, ...packs.hard, ...packs.ultra]) {
+      const tier = ratePuzzle(puzzle).tier;
+      const key = `${puzzle.difficulty}:${puzzle.size}:${puzzle.givens.length}:${tier}`;
+      tallies.set(key, (tallies.get(key) ?? 0) + 1);
+    }
+    for (const quota of QUOTAS) {
+      expect(tallies.get(`${quota.difficulty}:${quota.size}:${quota.givens}:${quota.tier}`), `${quota.difficulty} ${quota.size} ${quota.tier}`).toBe(quota.count);
+    }
+    for (const puzzle of [...packs.normal, ...packs.hard, ...packs.ultra]) {
+      expect(regionsAreConnected(puzzle.size, puzzle.regions), puzzle.id).toBe(true);
+      expect(evaluateBoard(puzzle, solutionIndexes(puzzle)).solved, puzzle.id).toBe(true);
+      const key = canonicalKey(puzzle);
+      expect(keys.has(key), puzzle.id).toBe(false);
+      keys.add(key);
+      const meta = CATALOG.find((item) => item.id === puzzle.id);
+      expect(meta?.hash).toBe(key);
+    }
+  }, 180_000);
+
+  it("solves one board of each tier, and needs two assumptions only for nested", () => {
+    const normal = packs.normal.find((puzzle) => puzzle.id === "normal-1")!;
+    const lock = packs.hard.find((puzzle) => puzzle.id === "hard-1")!;
+    const contra = packs.hard.find((puzzle) => !tracePuzzle(puzzle, { locks: true, contradiction: false }).solved)!;
+    const nested = packs.ultra.find((puzzle) => ratePuzzle(puzzle).tier === "nested")!;
+    expect(tracePuzzle(normal, { locks: false, contradiction: false }).solved).toBe(true);
+    expect(tracePuzzle(lock, { locks: false, contradiction: false }).solved).toBe(false);
+    expect(tracePuzzle(lock, { locks: true, contradiction: false }).solved).toBe(true);
+    expect(tracePuzzle(contra, { locks: true, contradiction: false }).solved).toBe(false);
+    expect(tracePuzzle(contra, { locks: true, contradiction: true, depth: 1 }).solved).toBe(true);
+    expect(tracePuzzle(nested, { locks: true, contradiction: true, depth: 1 }).solved).toBe(false);
+    expect(tracePuzzle(nested, { locks: true, contradiction: true, depth: 2 }).solved).toBe(true);
+    const counted = countSolutions(nested.size, nested.regions, nested.givens, 2);
     expect(counted.count).toBe(1);
-    expect(counted.solution).toEqual(largest!.solution);
-    expect(tracePuzzle(largest!, { locks: true, contradiction: true }).solved).toBe(true);
   }, 60_000);
+
+  it("keeps an old clear when the level numbers move", () => {
+    const legacy = JSON.parse(readFileSync(new URL("../src/data/legacy-puzzles.json", import.meta.url), "utf8")) as Puzzle[];
+    const old = legacy[0]!;
+    const migrated = migrateSave({
+      version: 1,
+      cleared: { [old.id]: { elapsedMs: 4200, hintsUsed: 1 } },
+      games: {},
+      lastPuzzleId: old.id,
+    });
+    expect(migrated.version).toBe(2);
+    const nextId = migrated.lastPuzzleId;
+    expect(nextId).toBeTruthy();
+    expect(LEGACY_MAP[old.id]).toBeTruthy();
+    expect(migrated.cleared[nextId!]?.elapsedMs).toBe(4200);
+  });
 });
 
 describe("generator", () => {
+  it("repeats a seeded search", () => {
+    const request = { size: 6, tier: "singles" as const, count: 2, seed: 123, givens: 1, difficulty: "normal" as const };
+    const first = searchPuzzles(request);
+    const second = searchPuzzles(request);
+    expect(first).toHaveLength(2);
+    expect(second.map((item) => item.puzzle.regions)).toEqual(first.map((item) => item.puzzle.regions));
+  });
+
   it("builds a unique normal puzzle from a fixed seed", () => {
     let found = null;
     for (let seed = 1000; seed < 1300; seed += 1) {

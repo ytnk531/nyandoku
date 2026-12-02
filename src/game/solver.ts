@@ -1,6 +1,8 @@
 export type SolveResult = {
   count: number;
   solution: number[] | null;
+  /** A second solution, when the search was asked for more than one. */
+  other: number[] | null;
 };
 
 /**
@@ -13,7 +15,7 @@ export function countSolutions(
   givens: readonly number[],
   limit = 2,
 ): SolveResult {
-  if (givensConflict(size, regions, givens)) return { count: 0, solution: null };
+  if (givensConflict(size, regions, givens)) return { count: 0, solution: null, other: null };
 
   const colUsed = Array(size).fill(false);
   const regionUsed = Array(size).fill(false);
@@ -31,6 +33,7 @@ export function countSolutions(
 
   let count = 0;
   let solution: number[] | null = null;
+  let other: number[] | null = null;
 
   const candidatesFor = (row: number): number[] => {
     const found: number[] = [];
@@ -49,6 +52,7 @@ export function countSolutions(
     if (remaining === 0) {
       count += 1;
       if (!solution) solution = placedCol.slice();
+      else if (!other) other = placedCol.slice();
       return;
     }
 
@@ -82,7 +86,7 @@ export function countSolutions(
   };
 
   search(size - givens.length);
-  return { count, solution };
+  return { count, solution, other };
 }
 
 function clearsNeighbors(size: number, placedCol: readonly number[], row: number, col: number): boolean {

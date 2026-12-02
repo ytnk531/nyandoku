@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 
-const PUZZLES = JSON.parse(readFileSync(new URL("../src/data/puzzles.json", import.meta.url), "utf8")) as Puzzle[];
+const PUZZLES = [
+  ...JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")),
+  ...JSON.parse(readFileSync(new URL("../src/data/puzzles-hard.json", import.meta.url), "utf8")),
+  ...JSON.parse(readFileSync(new URL("../src/data/puzzles-ultra.json", import.meta.url), "utf8")),
+] as Puzzle[];
 
 const normal = required("normal-1");
 const hard = required("hard-1");
@@ -42,7 +46,7 @@ test("clears one puzzle of each difficulty", async ({ page }) => {
 
 test("locks levels beyond the first ten", async ({ page }) => {
   await page.getByTestId("levels").click();
-  await expect(page.getByTestId("unlocked-count")).toHaveText("10/50 解放済み");
+  await expect(page.getByTestId("unlocked-count")).toHaveText("10/161 解放済み");
   await expect(page.getByTestId("level-normal-11")).toHaveAttribute("data-locked", "true");
   await page.getByTestId("level-normal-11").click();
   await expect(page.getByTestId("lock-message")).toHaveText("レベル 11はまだロックされています。");
@@ -51,42 +55,43 @@ test("locks levels beyond the first ten", async ({ page }) => {
 
 test("touch drag marks the cell where the finger starts", async ({ page }) => {
   await page.getByTestId("reset").click();
-  const row = 0;
-  const cells = [0, 1, 2].map((col) => page.getByTestId(`cell-${row}-${col}`));
+  const run = await emptyRun(page, 6);
+  const cells = run.slice(0, 3).map((id) => page.getByTestId(id));
   for (const cell of cells) await expect(cell).toHaveAttribute("data-state", "empty");
 
-  const points = [];
-  for (const col of [0, 1, 2]) points.push(await center(page, `cell-${row}-${col}`));
-  await touchDrag(page, points);
+  await touchDrag(page, await Promise.all(run.slice(0, 3).map((id) => center(page, id))));
   for (const cell of cells) await expect(cell).toHaveAttribute("data-state", "mark");
   await expect(page.getByTestId("status")).toContainText("3マスに×印を付けました。");
 
   await page.getByTestId("undo").click();
   for (const cell of cells) await expect(cell).toHaveAttribute("data-state", "empty");
 
-  const tap = await center(page, "cell-0-3");
+  const tapId = run[3]!;
+  const tap = await center(page, tapId);
   await page.touchscreen.tap(tap.x, tap.y);
-  await expect(page.getByTestId("cell-0-3")).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId(tapId)).toHaveAttribute("data-state", "mark");
   await page.touchscreen.tap(tap.x, tap.y);
-  await expect(page.getByTestId("cell-0-3")).toHaveAttribute("data-state", "cat");
+  await expect(page.getByTestId(tapId)).toHaveAttribute("data-state", "cat");
   await page.touchscreen.tap(tap.x, tap.y);
-  await expect(page.getByTestId("cell-0-3")).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId(tapId)).toHaveAttribute("data-state", "empty");
 
-  const marked = await center(page, "cell-0-4");
+  const markedId = run[4]!;
+  const nextId = run[5]!;
+  const marked = await center(page, markedId);
   await page.touchscreen.tap(marked.x, marked.y);
-  await expect(page.getByTestId("cell-0-4")).toHaveAttribute("data-state", "mark");
-  await touchDrag(page, [marked, await center(page, "cell-0-5")]);
-  await expect(page.getByTestId("cell-0-4")).toHaveAttribute("data-state", "mark");
-  await expect(page.getByTestId("cell-0-5")).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId(markedId)).toHaveAttribute("data-state", "mark");
+  await touchDrag(page, [marked, await center(page, nextId)]);
+  await expect(page.getByTestId(markedId)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId(nextId)).toHaveAttribute("data-state", "mark");
   await expect(page.getByTestId("status")).toContainText("1マスに×印を付けました。");
 
-  const cat = page.getByTestId("cell-0-3");
   await page.touchscreen.tap(tap.x, tap.y);
   await page.touchscreen.tap(tap.x, tap.y);
-  await expect(cat).toHaveAttribute("data-state", "cat");
-  await touchDrag(page, [tap, await center(page, "cell-1-3")]);
-  await expect(cat).toHaveAttribute("data-state", "cat");
-  await expect(page.getByTestId("cell-1-3")).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId(tapId)).toHaveAttribute("data-state", "cat");
+  const neighbor = await neighborId(page, tapId);
+  await touchDrag(page, [tap, await center(page, neighbor)]);
+  await expect(page.getByTestId(tapId)).toHaveAttribute("data-state", "cat");
+  await expect(page.getByTestId(neighbor)).toHaveAttribute("data-state", "empty");
 });
 
 test("undo, hint, and saved progress", async ({ page }) => {
@@ -115,11 +120,11 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   });
   const page = await context.newPage();
   const cleared: Record<string, { elapsedMs: number; hintsUsed: number }> = {};
-  for (let level = 1; level <= 8; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
+  for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
     localStorage.setItem("nyandoku-save-v2", payload);
-  }, JSON.stringify({ version: 1, settings: {}, lastPuzzleId: null, games: {}, cleared }));
+  }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
   await page.goto("/");
   await expectNoHorizontalScroll(page);
   await page.getByTestId("mode-ultra").click();
@@ -127,8 +132,8 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   await expectNoHorizontalScroll(page);
   await page.getByTestId("mode-hard").click();
   await page.getByTestId("levels").click();
-  await page.getByTestId("level-hard-31").click();
-  await expect(page.getByRole("heading", { name: "ハード レベル 31" })).toBeVisible();
+  await page.getByTestId("level-hard-97").click();
+  await expect(page.getByRole("heading", { name: "ハード レベル 97" })).toBeVisible();
   await expect(page.getByTestId("progress")).toContainText("/11");
   await expect(page.getByTestId("board").locator("[data-cell='true']")).toHaveCount(121);
   await expectNoHorizontalScroll(page);
@@ -150,6 +155,7 @@ async function solve(page: Page, puzzle: Puzzle, midPath: string, clearPath: str
   await firstCell.click();
   await expect(firstCell).toHaveAttribute("data-state", "cat");
   await page.screenshot({ path: midPath });
+  await page.waitForTimeout(1200);
 
   for (let row = 0; row < puzzle.size; row += 1) {
     const col = puzzle.solution[row]!;
@@ -164,7 +170,43 @@ async function solve(page: Page, puzzle: Puzzle, midPath: string, clearPath: str
   await expect(page.getByTestId("win-screen")).toBeVisible();
   await expect(page.getByRole("heading", { name: "クリア！" })).toBeVisible();
   await expect(page.getByTestId("clear-time")).toContainText("クリアタイム");
+  await expect(page.getByTestId("clear-time")).not.toContainText("0:00");
   await page.screenshot({ path: clearPath, fullPage: true });
+}
+
+async function emptyRun(page: Page, needed: number): Promise<string[]> {
+  const cells = page.locator("[data-cell='true']");
+  const count = await cells.count();
+  const size = Math.round(Math.sqrt(count));
+  const empty: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    if ((await cells.nth(index).getAttribute("data-state")) === "empty") empty.push(index);
+  }
+  for (let row = 0; row < size; row += 1) {
+    const cols = empty.filter((index) => Math.floor(index / size) === row).map((index) => index % size);
+    if (cols.length < needed) continue;
+    return cols.slice(0, needed).map((col) => `cell-${row}-${col}`);
+  }
+  throw new Error("no empty row");
+}
+
+async function neighborId(page: Page, testId: string): Promise<string> {
+  const match = /^cell-(\d+)-(\d+)$/.exec(testId);
+  if (!match) throw new Error(testId);
+  const row = Number(match[1]);
+  const col = Number(match[2]);
+  for (const [nextRow, nextCol] of [
+    [row, col + 1],
+    [row + 1, col],
+    [row, col - 1],
+    [row - 1, col],
+  ]) {
+    const id = `cell-${nextRow}-${nextCol}`;
+    const cell = page.getByTestId(id);
+    if ((await cell.count()) === 0) continue;
+    if ((await cell.getAttribute("data-state")) === "empty") return id;
+  }
+  throw new Error("no empty neighbor");
 }
 
 async function center(page: Page, testId: string): Promise<{ x: number; y: number }> {

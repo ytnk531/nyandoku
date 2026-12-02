@@ -1,6 +1,6 @@
 import { CircleHelp, LayoutGrid, Lightbulb, Lock, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { puzzlesFor, unlockedCount } from "../game/catalog.ts";
+import { loadPack, metasFor, puzzleById, unlockedCount } from "../game/catalog.ts";
 import { nextGuidance } from "../game/deduce.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
@@ -50,7 +50,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
   const report = evaluateBoard(puzzle, cats);
   const conflictSet = new Set(report.conflictCells);
   const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed });
-  const levels = puzzlesFor(puzzle.difficulty);
+  const levels = metasFor(puzzle.difficulty);
 
   useEffect(() => {
     userRef.current = user;
@@ -89,8 +89,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
     const frozen = fold(live.current).elapsedMs;
     setRunningSince(null);
     setElapsedMs(frozen);
-    const others = puzzlesFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
-    const opened = unlockedCount(puzzlesFor(puzzle.difficulty).length, others + 1) - unlockedCount(puzzlesFor(puzzle.difficulty).length, others);
+    const others = metasFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
+    const total = metasFor(puzzle.difficulty).length;
+    const opened = unlockedCount(total, others + 1) - unlockedCount(total, others);
     setStatus(
       !wasCleared && opened > 0
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
@@ -318,8 +319,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
               className={`rounded-full px-3 py-2 text-xs font-black ${selected ? "bg-[#3d302c] text-white" : "text-[#8b746d]"}`}
               onClick={() => {
                 if (selected) return;
-                const next = puzzlesFor(difficulty)[0];
-                if (next) onPlay(next);
+                void loadPack(difficulty).then((pack) => {
+                  const next = pack[0];
+                  if (next) onPlay(next);
+                });
               }}
             >
               {DIFFICULTY_LABEL[difficulty]}
@@ -346,7 +349,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
               }
               setLockNote(null);
               setLevelsOpen(false);
-              if (next.id !== puzzle.id) onPlay(next);
+              const full = puzzleById(next.id);
+              if (full && full.id !== puzzle.id) onPlay(full);
             }}
           />
         ) : (
@@ -428,12 +432,12 @@ function LevelGrid({
   onPick,
 }: {
   difficulty: Difficulty;
-  levels: Puzzle[];
+  levels: { id: string; level: number }[];
   currentId: string;
   clearedIds: Set<string>;
   unlocked: number;
   lockNote: string | null;
-  onPick: (puzzle: Puzzle) => void;
+  onPick: (puzzle: { id: string; level: number }) => void;
 }) {
   return (
     <div>
@@ -530,7 +534,8 @@ function levelTitle(puzzle: Puzzle): string {
 }
 
 function nextLevel(puzzle: Puzzle): Puzzle | undefined {
-  return puzzlesFor(puzzle.difficulty).find((item) => item.level === puzzle.level + 1);
+  const meta = metasFor(puzzle.difficulty).find((item) => item.level === puzzle.level + 1);
+  return meta ? puzzleById(meta.id) : undefined;
 }
 
 function coord(puzzle: Puzzle, index: number): string {

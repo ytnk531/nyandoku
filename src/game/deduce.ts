@@ -22,6 +22,8 @@ export type Trace = {
 type Options = {
   locks: boolean;
   contradiction: boolean;
+  /** 1 = one assumption. 2 = an assumption may itself use one assumption. */
+  depth?: 1 | 2;
 };
 
 export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
@@ -198,8 +200,28 @@ export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
       if (applySingles(record)) continue;
       if (options.locks && applyLocks(record)) continue;
       if (withContradiction && applyOneContradiction(record)) continue;
+      if (withContradiction && options.depth === 2 && applyNested(record)) continue;
       break;
     }
+  };
+
+  const applyNested = (record: boolean): boolean => {
+    const unknown: number[] = [];
+    for (let index = 0; index < state.length; index += 1) {
+      if (state[index] === UNKNOWN) unknown.push(index);
+    }
+    if (unknown.length === 0) return false;
+    unknown.sort((a, b) => regionUnknowns(state, puzzle.regions, a) - regionUnknowns(state, puzzle.regions, b) || a - b);
+    for (const index of unknown) {
+      if (!assumptionContradicts(state, size, puzzle, groups, index)) continue;
+      const result = eliminate(index, "contradiction", record);
+      if (result === "boom") {
+        contradicted = true;
+        return false;
+      }
+      return result === "changed";
+    }
+    return false;
   };
 
   const applyOneContradiction = (record: boolean): boolean => {
@@ -260,7 +282,7 @@ export function nextGuidance(
       reason: `${row + 1}行${col + 1}列のねこは、この先どこかの居場所をふさいでしまいます。`,
     };
   }
-  const trace = tracePuzzle(puzzle, { locks: true, contradiction: true });
+  const trace = tracePuzzle(puzzle, { locks: true, contradiction: true, depth: 2 });
   const given = new Set(puzzle.givens);
   for (const step of trace.steps) {
     if (given.has(step.index)) continue;
@@ -358,6 +380,141 @@ function trialContradicts(
     if (!changed) break;
   }
   return boom || groupIsEmpty(state, groups);
+}
+
+/** Assume `index` is a cat, then allow one nested assumption. True when that dies. */
+function assumptionContradicts(
+  base: Uint8Array,
+  size: number,
+  puzzle: Puzzle,
+  groups: Group[],
+  index: number,
+): boolean {
+  if (base[index] !== UNKNOWN) return false;
+  if (!canPlace(base, size, puzzle.regions, index)) return true;
+  const state = base.slice();
+  let boom = false;
+  const wipe = (origin: number, cell: number) => {
+    if (cell === origin) return;
+    if (state[cell] === CAT) boom = true;
+    else if (state[cell] === UNKNOWN) state[cell] = OUT;
+  };
+  const place = (origin: number) => {
+    state[origin] = CAT;
+    const row = Math.floor(origin / size);
+    const col = origin % size;
+    const region = puzzle.regions[origin]!;
+    for (let c = 0; c < size; c += 1) wipe(origin, row * size + c);
+    for (let r = 0; r < size; r += 1) wipe(origin, r * size + col);
+    for (let cell = 0; cell < state.length; cell += 1) {
+      if (puzzle.regions[cell] === region) wipe(origin, cell);
+    }
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        if (dr === 0 && dc === 0) continue;
+        const rr = row + dr;
+        const cc = col + dc;
+        if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+        wipe(origin, rr * size + cc);
+      }
+    }
+  };
+  place(index);
+  if (boom) return true;
+
+  for (let guard = 0; guard < size * size * 4 && !boom; guard += 1) {
+    let changed = false;
+    for (const group of groups) {
+      let cats = 0;
+      const unknown: number[] = [];
+      for (const cell of group.cells) {
+        if (state[cell] === CAT) cats += 1;
+        else if (state[cell] === UNKNOWN) unknown.push(cell);
+      }
+      if (cats > 1 || (cats === 0 && unknown.length === 0)) return true;
+      if (cats === 0 && unknown.length === 1) {
+        const only = unknown[0]!;
+        if (!canPlace(state, size, puzzle.regions, only)) return true;
+        place(only);
+        if (boom) return true;
+        changed = true;
+      }
+    }
+    if (changed) continue;
+    const locks = applyLockCopy(state, size, puzzle, groups);
+    if (locks === "boom") return true;
+    if (locks) {
+      changed = true;
+      continue;
+    }
+    const candidates: number[] = [];
+    for (let cell = 0; cell < state.length; cell += 1) {
+      if (state[cell] === UNKNOWN) candidates.push(cell);
+    }
+    candidates.sort((a, b) => regionUnknowns(state, puzzle.regions, a) - regionUnknowns(state, puzzle.regions, b) || a - b);
+    let eliminated = false;
+    for (const cell of candidates) {
+      if (!trialContradicts(state, size, puzzle, groups, cell)) continue;
+      if (state[cell] === CAT) return true;
+      if (state[cell] === UNKNOWN) {
+        state[cell] = OUT;
+        eliminated = true;
+        break;
+      }
+    }
+    if (eliminated) continue;
+    break;
+  }
+  return boom || groupIsEmpty(state, groups);
+}
+
+function applyLockCopy(state: Uint8Array, size: number, puzzle: Puzzle, groups: Group[]): boolean | "boom" {
+  let changed = false;
+  let boom = false;
+  const mark = (cell: number) => {
+    if (state[cell] === CAT) boom = true;
+    if (state[cell] !== UNKNOWN) return;
+    state[cell] = OUT;
+    changed = true;
+  };
+  for (const group of groups) {
+    if (group.kind !== "region") continue;
+    const unknown = group.cells.filter((cell) => state[cell] === UNKNOWN);
+    if (unknown.length === 0) continue;
+    const rows = new Set(unknown.map((cell) => Math.floor(cell / size)));
+    const cols = new Set(unknown.map((cell) => cell % size));
+    if (rows.size === 1) {
+      const row = [...rows][0]!;
+      for (let col = 0; col < size; col += 1) {
+        const cell = row * size + col;
+        if (puzzle.regions[cell] !== group.id) mark(cell);
+      }
+    }
+    if (cols.size === 1) {
+      const col = [...cols][0]!;
+      for (let row = 0; row < size; row += 1) {
+        const cell = row * size + col;
+        if (puzzle.regions[cell] !== group.id) mark(cell);
+      }
+    }
+  }
+  for (const group of groups) {
+    if (group.kind === "region") continue;
+    if (group.cells.some((cell) => state[cell] === CAT)) continue;
+    const unknown = group.cells.filter((cell) => state[cell] === UNKNOWN);
+    if (unknown.length === 0) continue;
+    const regionIds = new Set(unknown.map((cell) => puzzle.regions[cell]!));
+    if (regionIds.size !== 1) continue;
+    const region = [...regionIds][0]!;
+    for (let cell = 0; cell < state.length; cell += 1) {
+      if (puzzle.regions[cell] !== region || state[cell] !== UNKNOWN) continue;
+      const row = Math.floor(cell / size);
+      const col = cell % size;
+      const inside = group.kind === "row" ? row === group.id : col === group.id;
+      if (!inside) mark(cell);
+    }
+  }
+  return boom ? "boom" : changed;
 }
 
 function groupIsEmpty(state: Uint8Array, groups: Group[]): boolean {

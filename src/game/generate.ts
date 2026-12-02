@@ -14,7 +14,7 @@ export type GenerateSpec = {
   difficulty: Difficulty;
   size: number;
   givens: number;
-  style: "compact" | "wild" | "skew";
+  style: "compact" | "wild" | "skew" | "blob" | "chunk";
   minRegion: number;
   maxRegion: number;
 };
@@ -124,7 +124,7 @@ export function growRegions(
   size: number,
   cats: readonly number[],
   rng: Rng,
-  style: "compact" | "wild" | "skew",
+  style: "compact" | "wild" | "skew" | "blob" | "chunk",
 ): number[] | null {
   const region = Array<number>(size * size).fill(-1);
   const sizes = Array<number>(size).fill(0);
@@ -132,7 +132,10 @@ export function growRegions(
     region[row * size + cats[row]!] = row;
     sizes[row] = 1;
   }
-  const budgets = style === "skew" ? skewedBudgets(size, rng) : null;
+  const budgets =
+    style === "skew" || style === "blob" || style === "chunk"
+      ? skewedBudgets(size, rng, style === "blob" ? 2.4 : style === "chunk" ? 1.4 : 1.7, style === "chunk" ? 3 : 1)
+      : null;
   let unfilled = size * size - size;
   while (unfilled > 0) {
     const options: { index: number; regs: number[] }[] = [];
@@ -152,7 +155,31 @@ export function growRegions(
     }
     if (options.length === 0) return null;
     let pick = options[rng.int(options.length)]!;
-    if (style === "skew" && budgets) {
+    if (style === "blob" && budgets) {
+      let best = -Infinity;
+      const pool: { index: number; regs: number[] }[] = [];
+      for (const option of options) {
+        const row = Math.floor(option.index / size);
+        const col = option.index % size;
+        for (const id of option.regs) {
+          let attached = 0;
+          for (const [dr, dc] of DIRS) {
+            const rr = row + dr;
+            const cc = col + dc;
+            if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+            if (region[rr * size + cc] === id) attached += 1;
+          }
+          const score = (budgets[id]! - sizes[id]!) * 3 + attached * 4;
+          if (score > best) {
+            best = score;
+            pool.length = 0;
+            pool.push(option);
+          } else if (score === best) pool.push(option);
+        }
+      }
+      pick = pool[rng.int(pool.length)]!;
+    }
+    if ((style === "skew" || style === "chunk") && budgets) {
       let best = -Infinity;
       const pool: { index: number; regs: number[] }[] = [];
       for (const option of options) {
@@ -181,9 +208,23 @@ export function growRegions(
     const reg =
       style === "compact"
         ? pick.regs.reduce((a, b) => (sizes[a]! <= sizes[b]! ? a : b))
-        : style === "skew"
+        : style === "skew" || style === "chunk"
           ? pick.regs.reduce((a, b) => ((budgets![a]! - sizes[a]!) >= (budgets![b]! - sizes[b]!) ? a : b))
-          : pick.regs[rng.int(pick.regs.length)]!;
+          : style === "blob"
+            ? pick.regs.reduce((a, b) => {
+                const row = Math.floor(pick.index / size);
+                const col = pick.index % size;
+                const attached = (id: number) =>
+                  DIRS.reduce((count, [dr, dc]) => {
+                    const rr = row + dr;
+                    const cc = col + dc;
+                    if (rr < 0 || cc < 0 || rr >= size || cc >= size) return count;
+                    return region[rr * size + cc] === id ? count + 1 : count;
+                  }, 0);
+                const score = (id: number) => (budgets![id]! - sizes[id]!) * 3 + attached(id) * 4;
+                return score(a) >= score(b) ? a : b;
+              })
+            : pick.regs[rng.int(pick.regs.length)]!;
     region[pick.index] = reg;
     sizes[reg] = (sizes[reg] ?? 0) + 1;
     unfilled -= 1;
@@ -235,23 +276,155 @@ export function regionsAreConnected(size: number, regions: readonly number[]): b
   return true;
 }
 
-function skewedBudgets(size: number, rng: Rng): number[] {
-  const weights = Array.from({ length: size }, () => rng.next() ** 1.7 + 0.04);
+function skewedBudgets(size: number, rng: Rng, power = 1.7, floor = 1): number[] {
+  const weights = Array.from({ length: size }, () => rng.next() ** power + 0.04);
   const sum = weights.reduce((total, weight) => total + weight, 0);
   const cells = size * size;
-  const budgets = weights.map((weight) => Math.max(1, Math.round((weight / sum) * cells)));
+  const budgets = weights.map((weight) => Math.max(floor, Math.round((weight / sum) * cells)));
   let drift = cells - budgets.reduce((total, budget) => total + budget, 0);
-  while (drift !== 0) {
+  let guard = 0;
+  while (drift !== 0 && guard < cells * 8) {
+    guard += 1;
     const index = rng.int(size);
     if (drift > 0) {
-      budgets[index] = (budgets[index] ?? 1) + 1;
+      budgets[index] = (budgets[index] ?? floor) + 1;
       drift -= 1;
-    } else if ((budgets[index] ?? 1) > 1) {
-      budgets[index] = (budgets[index] ?? 1) - 1;
+    } else if ((budgets[index] ?? floor) > floor) {
+      budgets[index] = (budgets[index] ?? floor) - 1;
       drift += 1;
     }
   }
   return budgets;
+}
+
+function keepsOurCats(size: number, regions: readonly number[], cats: readonly number[]): boolean {
+  const seen = new Set(cats.map((col, row) => regions[row * size + col]));
+  return seen.size === size;
+}
+
+function paintCells(size: number, regions: number[], cats: readonly number[], cells: readonly number[], region: number): boolean {
+  const snapshot = cells.map((cell) => regions[cell]!);
+  for (const cell of cells) regions[cell] = region;
+  if (!keepsOurCats(size, regions, cats) || !regionsAreConnected(size, regions)) {
+    cells.forEach((cell, offset) => {
+      regions[cell] = snapshot[offset]!;
+    });
+    return false;
+  }
+  return true;
+}
+
+/** Pull an alternate cat into another region. Tries each neighboring region, then a short path. */
+function absorbImpostor(size: number, regions: number[], cats: readonly number[], index: number): boolean {
+  const row = Math.floor(index / size);
+  const col = index % size;
+  if (cats[row] === col) return false;
+  const home = regions[index]!;
+  const neighbors: number[] = [];
+  for (const [dr, dc] of DIRS) {
+    const rr = row + dr;
+    const cc = col + dc;
+    if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+    const region = regions[rr * size + cc]!;
+    if (region !== home && !neighbors.includes(region)) neighbors.push(region);
+  }
+  for (const region of neighbors) {
+    if (paintCells(size, regions, cats, [index], region)) return true;
+  }
+  if (neighbors.length > 0) return false;
+  const queue = [index];
+  const previous = new Map<number, number>([[index, -1]]);
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const r = Math.floor(current / size);
+    const c = current % size;
+    for (const [dr, dc] of DIRS) {
+      const rr = r + dr;
+      const cc = c + dc;
+      if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+      const next = rr * size + cc;
+      if (previous.has(next)) continue;
+      const region = regions[next]!;
+      if (region !== home) {
+        const path: number[] = [];
+        let cursor = current;
+        while (cursor >= 0) {
+          path.push(cursor);
+          cursor = previous.get(cursor)!;
+        }
+        if (paintCells(size, regions, cats, path, region)) return true;
+        continue;
+      }
+      if (cats[rr] === cc) continue;
+      previous.set(next, current);
+      queue.push(next);
+    }
+  }
+  return false;
+}
+
+/**
+ * Break extra solutions by moving a cat from an alternate answer into a
+ * neighboring region. The intended answer stays put.
+ */
+export function repairToUnique(size: number, regions: readonly number[], cats: readonly number[], rounds = 40): number[] | null {
+  const current = regions.slice();
+  const matches = (cols: readonly number[]) => cols.every((col, row) => col === cats[row]);
+  for (let round = 0; round < rounds; round += 1) {
+    const found = countSolutions(size, current, [], 2);
+    if (found.count === 0 || !found.solution) return null;
+    if (found.count === 1) return matches(found.solution) ? current : null;
+    const alternate = found.other && !matches(found.other) ? found.other : !matches(found.solution) ? found.solution : null;
+    if (!alternate) return null;
+    const impostors: number[] = [];
+    for (let row = 0; row < size; row += 1) {
+      if (alternate[row] !== cats[row]) impostors.push(row * size + alternate[row]!);
+    }
+    let moved = false;
+    for (const index of impostors) {
+      if (absorbImpostor(size, current, cats, index)) {
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) return null;
+  }
+  const found = countSolutions(size, current, [], 2);
+  if (found.count === 1 && found.solution && matches(found.solution)) return current;
+  return null;
+}
+
+/** Move one border cell to a neighboring region, keeping a unique solution. */
+export function nudgePuzzle(puzzle: Puzzle, rng: Rng): Puzzle | null {
+  const { size, regions, givens } = puzzle;
+  const moves: { index: number; to: number }[] = [];
+  for (let index = 0; index < regions.length; index += 1) {
+    const row = Math.floor(index / size);
+    const col = index % size;
+    const home = regions[index]!;
+    for (const [dr, dc] of DIRS) {
+      const rr = row + dr;
+      const cc = col + dc;
+      if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+      const other = regions[rr * size + cc]!;
+      if (other !== home) moves.push({ index, to: other });
+    }
+  }
+  if (moves.length === 0) return null;
+  const order = shuffle(moves, rng);
+  for (const move of order.slice(0, 12)) {
+    const next = regions.slice();
+    next[move.index] = move.to;
+    if (!regionsAreConnected(size, next)) continue;
+    const counted = countSolutions(size, next, givens, 2);
+    if (counted.count !== 1 || !counted.solution) continue;
+    const onSolution = givens.every((index) => counted.solution![Math.floor(index / size)] === index % size);
+    if (!onSolution) continue;
+    const seen = new Set(counted.solution.map((col, row) => next[row * size + col]));
+    if (seen.size !== size) continue;
+    return { ...puzzle, regions: next, solution: counted.solution };
+  }
+  return null;
 }
 
 function pickGivens(count: number, catCells: readonly number[], rng: Rng): number[] {
@@ -259,7 +432,31 @@ function pickGivens(count: number, catCells: readonly number[], rng: Rng): numbe
   return shuffle(catCells, rng).slice(0, count);
 }
 
-/** Quick unique puzzle, skipping the human-solver filter. Used as a last resort. */
+/** Grow regions, then break every extra answer. Used when a target tier is rare. */
+export function generateRepaired(spec: GenerateSpec, seed: number, rounds = 16): Puzzle | null {
+  const rng = mulberry32(seed >>> 0);
+  const placement = randomPlacement(spec.size, rng);
+  if (!placement) return null;
+  const grown = growRegions(spec.size, placement, rng, spec.style === "compact" ? "compact" : "skew");
+  if (!grown) return null;
+  const repaired = repairToUnique(spec.size, grown, placement, rounds);
+  if (!repaired) return null;
+  const regions = permuteRegions(spec.size, repaired, rng);
+  const catCells = placement.map((col, row) => row * spec.size + col);
+  const givens = pickGivens(spec.givens, catCells, rng);
+  const onSolution = givens.every((index) => placement[Math.floor(index / spec.size)] === index % spec.size);
+  if (!onSolution) return null;
+  return {
+    id: `${spec.difficulty}-0`,
+    difficulty: spec.difficulty,
+    level: 0,
+    size: spec.size,
+    regions,
+    givens,
+    solution: placement,
+  };
+}
+
 export function generateUnique(spec: GenerateSpec, seed: number): Puzzle | null {
   const attempt = attemptRaw(spec, seed);
   return attempt;
