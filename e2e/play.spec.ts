@@ -49,6 +49,46 @@ test("locks levels beyond the first ten", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
 });
 
+test("touch drag marks the cell where the finger starts", async ({ page }) => {
+  await page.getByTestId("reset").click();
+  const row = 0;
+  const cells = [0, 1, 2].map((col) => page.getByTestId(`cell-${row}-${col}`));
+  for (const cell of cells) await expect(cell).toHaveAttribute("data-state", "empty");
+
+  const points = [];
+  for (const col of [0, 1, 2]) points.push(await center(page, `cell-${row}-${col}`));
+  await touchDrag(page, points);
+  for (const cell of cells) await expect(cell).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId("status")).toContainText("3マスに×印を付けました。");
+
+  await page.getByTestId("undo").click();
+  for (const cell of cells) await expect(cell).toHaveAttribute("data-state", "empty");
+
+  const tap = await center(page, "cell-0-3");
+  await page.touchscreen.tap(tap.x, tap.y);
+  await expect(page.getByTestId("cell-0-3")).toHaveAttribute("data-state", "mark");
+  await page.touchscreen.tap(tap.x, tap.y);
+  await expect(page.getByTestId("cell-0-3")).toHaveAttribute("data-state", "cat");
+  await page.touchscreen.tap(tap.x, tap.y);
+  await expect(page.getByTestId("cell-0-3")).toHaveAttribute("data-state", "empty");
+
+  const marked = await center(page, "cell-0-4");
+  await page.touchscreen.tap(marked.x, marked.y);
+  await expect(page.getByTestId("cell-0-4")).toHaveAttribute("data-state", "mark");
+  await touchDrag(page, [marked, await center(page, "cell-0-5")]);
+  await expect(page.getByTestId("cell-0-4")).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId("cell-0-5")).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId("status")).toContainText("1マスに×印を付けました。");
+
+  const cat = page.getByTestId("cell-0-3");
+  await page.touchscreen.tap(tap.x, tap.y);
+  await page.touchscreen.tap(tap.x, tap.y);
+  await expect(cat).toHaveAttribute("data-state", "cat");
+  await touchDrag(page, [tap, await center(page, "cell-1-3")]);
+  await expect(cat).toHaveAttribute("data-state", "cat");
+  await expect(page.getByTestId("cell-1-3")).toHaveAttribute("data-state", "empty");
+});
+
 test("undo, hint, and saved progress", async ({ page }) => {
   const cell = page.getByTestId("cell-0-0");
   const state = await cell.getAttribute("data-state");
@@ -125,6 +165,31 @@ async function solve(page: Page, puzzle: Puzzle, midPath: string, clearPath: str
   await expect(page.getByRole("heading", { name: "クリア！" })).toBeVisible();
   await expect(page.getByTestId("clear-time")).toContainText("クリアタイム");
   await page.screenshot({ path: clearPath, fullPage: true });
+}
+
+async function center(page: Page, testId: string): Promise<{ x: number; y: number }> {
+  const box = await page.getByTestId(testId).boundingBox();
+  if (!box) throw new Error(`${testId} has no box`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function touchDrag(page: Page, points: { x: number; y: number }[]) {
+  const client = await page.context().newCDPSession(page);
+  const [start, ...rest] = points;
+  if (!start) throw new Error("drag needs a point");
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: start.x, y: start.y, id: 1 }] });
+  let previous = start;
+  for (const point of rest) {
+    const steps = 6;
+    for (let step = 1; step <= steps; step += 1) {
+      const x = previous.x + ((point.x - previous.x) * step) / steps;
+      const y = previous.y + ((point.y - previous.y) * step) / steps;
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y, id: 1 }] });
+    }
+    previous = point;
+  }
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await client.detach();
 }
 
 function firstSolutionCell(puzzle: Puzzle): { row: number; col: number } {

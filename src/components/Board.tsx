@@ -9,12 +9,14 @@ type BoardProps = {
   user: readonly CellUser[];
   conflicts: ReadonlySet<number>;
   hintIndex: number | null;
+  preview: ReadonlySet<number>;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
 };
 
-export function Board({ puzzle, user, conflicts, hintIndex, onPointerDown, onPointerMove, onPointerUp }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hintIndex, preview, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
   const given = new Set(puzzle.givens);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
 
@@ -29,13 +31,14 @@ export function Board({ puzzle, user, conflicts, hintIndex, onPointerDown, onPoi
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerCancel={onPointerCancel}
       onContextMenu={(event) => event.preventDefault()}
     >
       {puzzle.regions.map((region, index) => {
         const row = Math.floor(index / puzzle.size);
         const col = index % puzzle.size;
-        const state: VisualState = given.has(index) ? "given" : (user[index] ?? "empty");
+        const stored: VisualState = given.has(index) ? "given" : (user[index] ?? "empty");
+        const state: VisualState = preview.has(index) && stored === "empty" ? "mark" : stored;
         const conflict = (state === "cat" || state === "given") && conflicts.has(index);
         const hinted = hintIndex === index;
         return (

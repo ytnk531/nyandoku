@@ -21,8 +21,9 @@ type GameScreenProps = {
 type Drag = {
   pointerId: number;
   origin: number;
-  moved: boolean;
-  changes: Change[];
+  /** Cells the finger has crossed. Empty when the press cannot start a paint. */
+  path: number[];
+  paintable: boolean;
 };
 
 export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: GameScreenProps) {
@@ -34,6 +35,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
   const [now, setNow] = useState(() => Date.now());
   const [hintsUsed, setHintsUsed] = useState(initial.hintsUsed);
   const [hintIndex, setHintIndex] = useState<number | null>(null);
+  const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [levelsOpen, setLevelsOpen] = useState(false);
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [status, setStatus] = useState(() => openingStatus(puzzle, resumed, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
@@ -133,51 +135,70 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
     commit([change], actionMessage(puzzle, index, next));
   }
 
-  function paintMark(index: number, current: Drag) {
-    if (puzzle.givens.includes(index)) return;
-    const prev = userRef.current[index] ?? "empty";
-    if (prev !== "empty") return;
-    if (current.changes.some((change) => change.index === index)) return;
-    const change = { index, prev, next: "mark" as const };
-    current.changes.push(change);
-    writeCells([change]);
+  function canPaint(index: number): boolean {
+    if (report.solved || puzzle.givens.includes(index)) return false;
+    return (userRef.current[index] ?? "empty") !== "cat";
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!boardRef.current || event.button !== 0) return;
+    if (!boardRef.current || (event.pointerType === "mouse" && event.button !== 0)) return;
     const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
     if (index === null) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointerId: event.pointerId, origin: index, moved: false, changes: [] };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* The pointer may already be gone. The gesture still completes on pointerup. */
+    }
+    const paintable = canPaint(index);
+    drag.current = { pointerId: event.pointerId, origin: index, path: paintable ? [index] : [], paintable };
+    setPreview(paintable ? new Set([index]) : new Set());
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const current = drag.current;
-    if (!current || current.pointerId !== event.pointerId || !boardRef.current) return;
+    if (!current || current.pointerId !== event.pointerId || !current.paintable || !boardRef.current) return;
     const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
-    if (index === null) return;
-    if (index !== current.origin) current.moved = true;
-    if (!current.moved || report.solved) return;
-    paintMark(index, current);
+    if (index === null || !canPaint(index)) return;
+    const found = current.path.indexOf(index);
+    if (found === current.path.length - 1) return;
+    current.path = found >= 0 ? current.path.slice(0, found + 1) : [...current.path, index];
+    setPreview(new Set(current.path));
   }
 
-  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+  function finishDrag(event: ReactPointerEvent<HTMLDivElement>, commitStroke: boolean) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     drag.current = null;
-    if (!current.moved) {
-      cycle(current.origin);
+    setPreview(new Set());
+    if (!commitStroke || !current.paintable || current.path.length <= 1) {
+      if (!current.paintable && boardRef.current) {
+        const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
+        if (index !== current.origin) return;
+      }
+      if (commitStroke) cycle(current.origin);
       return;
     }
-    if (current.changes.length === 0) {
+    const changes: Change[] = [];
+    for (const index of current.path) {
+      if (puzzle.givens.includes(index)) continue;
+      const prev = userRef.current[index] ?? "empty";
+      if (prev !== "empty") continue;
+      changes.push({ index, prev, next: "mark" });
+    }
+    if (changes.length === 0) {
       setStatus("そのマスにはすでに×印が付いています。");
       return;
     }
-    const where =
-      current.changes.length === 1
-        ? coord(puzzle, current.changes[0]!.index)
-        : `${current.changes.length}マス`;
-    commit(current.changes, current.changes.length === 1 ? `${where}に×印を付けました。` : `${where}に×印を付けました。`);
+    writeCells(changes);
+    commit(changes, `${changes.length}マスに×印を付けました。`);
+  }
+
+  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    finishDrag(event, true);
+  }
+
+  function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    finishDrag(event, false);
   }
 
   function undo() {
@@ -335,9 +356,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
               user={user}
               conflicts={conflictSet}
               hintIndex={hintIndex}
+              preview={preview}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
             />
           </div>
         )}
