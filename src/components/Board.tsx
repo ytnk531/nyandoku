@@ -16,7 +16,7 @@ type BoardProps = {
 
 export function Board({ puzzle, user, conflicts, hintIndex, onPointerDown, onPointerMove, onPointerUp }: BoardProps) {
   const given = new Set(puzzle.givens);
-  const gap = puzzle.size >= 7 ? 4 : 6;
+  const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
 
   return (
     <div
@@ -49,7 +49,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, onPointerDown, onPoi
             data-hint={hinted ? "true" : "false"}
             data-conflict={conflict ? "true" : "false"}
             aria-label={cellLabel(row, col, state)}
-            className="relative flex aspect-square min-h-0 min-w-0 items-center justify-center rounded-[12px] shadow-[0_1px_2px_rgba(78,64,55,0.16)]"
+            className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center shadow-[0_1px_2px_rgba(78,64,55,0.16)] ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}
             style={{
               backgroundColor: REGION_META[region]?.color ?? "#f3e2b3",
               boxShadow: hinted

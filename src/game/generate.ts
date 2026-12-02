@@ -14,15 +14,15 @@ export type GenerateSpec = {
   difficulty: Difficulty;
   size: number;
   givens: number;
-  style: "compact" | "wild";
+  style: "compact" | "wild" | "skew";
   minRegion: number;
   maxRegion: number;
 };
 
 export const SPECS: Record<Difficulty, GenerateSpec> = {
-  normal: { difficulty: "normal", size: 5, givens: 1, style: "compact", minRegion: 2, maxRegion: 8 },
-  hard: { difficulty: "hard", size: 6, givens: 1, style: "wild", minRegion: 2, maxRegion: 12 },
-  ultra: { difficulty: "ultra", size: 7, givens: 0, style: "wild", minRegion: 2, maxRegion: 16 },
+  normal: { difficulty: "normal", size: 6, givens: 1, style: "skew", minRegion: 1, maxRegion: 36 },
+  hard: { difficulty: "hard", size: 8, givens: 1, style: "skew", minRegion: 1, maxRegion: 64 },
+  ultra: { difficulty: "ultra", size: 9, givens: 0, style: "skew", minRegion: 1, maxRegion: 81 },
 };
 
 export type Attempt = {
@@ -90,12 +90,13 @@ export function generateWithBudget(spec: GenerateSpec, budgetMs: number): Puzzle
 
 function meetsDifficulty(puzzle: Puzzle): boolean {
   const singles = tracePuzzle(puzzle, { locks: false, contradiction: false });
-  const logic = tracePuzzle(puzzle, { locks: true, contradiction: false });
+  if (puzzle.difficulty === "normal") {
+    if (!singles.solved) return false;
+  } else if (singles.solved) {
+    return false;
+  }
   const deep = tracePuzzle(puzzle, { locks: true, contradiction: true });
-  if (!deep.solved || deep.contradicted) return false;
-  if (puzzle.difficulty === "normal") return logic.solved;
-  if (puzzle.difficulty === "hard") return !singles.solved;
-  return !logic.solved;
+  return deep.solved && !deep.contradicted;
 }
 
 export function randomPlacement(size: number, rng: Rng): number[] | null {
@@ -123,7 +124,7 @@ export function growRegions(
   size: number,
   cats: readonly number[],
   rng: Rng,
-  style: "compact" | "wild",
+  style: "compact" | "wild" | "skew",
 ): number[] | null {
   const region = Array<number>(size * size).fill(-1);
   const sizes = Array<number>(size).fill(0);
@@ -131,6 +132,7 @@ export function growRegions(
     region[row * size + cats[row]!] = row;
     sizes[row] = 1;
   }
+  const budgets = style === "skew" ? skewedBudgets(size, rng) : null;
   let unfilled = size * size - size;
   while (unfilled > 0) {
     const options: { index: number; regs: number[] }[] = [];
@@ -150,6 +152,19 @@ export function growRegions(
     }
     if (options.length === 0) return null;
     let pick = options[rng.int(options.length)]!;
+    if (style === "skew" && budgets) {
+      let best = -Infinity;
+      const pool: { index: number; regs: number[] }[] = [];
+      for (const option of options) {
+        const score = Math.max(...option.regs.map((id) => budgets[id]! - sizes[id]!));
+        if (score > best) {
+          best = score;
+          pool.length = 0;
+          pool.push(option);
+        } else if (score === best) pool.push(option);
+      }
+      pick = pool[rng.int(pool.length)]!;
+    }
     if (style === "compact") {
       let best = Infinity;
       const pool: { index: number; regs: number[] }[] = [];
@@ -166,7 +181,9 @@ export function growRegions(
     const reg =
       style === "compact"
         ? pick.regs.reduce((a, b) => (sizes[a]! <= sizes[b]! ? a : b))
-        : pick.regs[rng.int(pick.regs.length)]!;
+        : style === "skew"
+          ? pick.regs.reduce((a, b) => ((budgets![a]! - sizes[a]!) >= (budgets![b]! - sizes[b]!) ? a : b))
+          : pick.regs[rng.int(pick.regs.length)]!;
     region[pick.index] = reg;
     sizes[reg] = (sizes[reg] ?? 0) + 1;
     unfilled -= 1;
@@ -216,6 +233,25 @@ export function regionsAreConnected(size: number, regions: readonly number[]): b
     if (count !== sizes[id]) return false;
   }
   return true;
+}
+
+function skewedBudgets(size: number, rng: Rng): number[] {
+  const weights = Array.from({ length: size }, () => rng.next() ** 1.7 + 0.04);
+  const sum = weights.reduce((total, weight) => total + weight, 0);
+  const cells = size * size;
+  const budgets = weights.map((weight) => Math.max(1, Math.round((weight / sum) * cells)));
+  let drift = cells - budgets.reduce((total, budget) => total + budget, 0);
+  while (drift !== 0) {
+    const index = rng.int(size);
+    if (drift > 0) {
+      budgets[index] = (budgets[index] ?? 1) + 1;
+      drift -= 1;
+    } else if ((budgets[index] ?? 1) > 1) {
+      budgets[index] = (budgets[index] ?? 1) - 1;
+      drift += 1;
+    }
+  }
+  return budgets;
 }
 
 function pickGivens(count: number, catCells: readonly number[], rng: Rng): number[] {

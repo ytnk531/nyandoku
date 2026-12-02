@@ -1,6 +1,6 @@
-import { CircleHelp, LayoutGrid, Lightbulb, RotateCcw, Undo2 } from "lucide-react";
+import { CircleHelp, LayoutGrid, Lightbulb, Lock, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { puzzlesFor } from "../game/catalog.ts";
+import { puzzlesFor, unlockedCount } from "../game/catalog.ts";
 import { nextGuidance } from "../game/deduce.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
@@ -35,7 +35,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
   const [hintsUsed, setHintsUsed] = useState(initial.hintsUsed);
   const [hintIndex, setHintIndex] = useState<number | null>(null);
   const [levelsOpen, setLevelsOpen] = useState(false);
+  const [lockNote, setLockNote] = useState<string | null>(null);
   const [status, setStatus] = useState(() => openingStatus(puzzle, resumed, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
+  const [wasCleared] = useState(() => Boolean(save.cleared[puzzle.id]));
   const boardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const userRef = useRef(user);
@@ -85,9 +87,15 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
     const frozen = fold(live.current).elapsedMs;
     setRunningSince(null);
     setElapsedMs(frozen);
-    setStatus("クリアしました。準備ができたら次のレベルへ進みましょう。");
+    const others = puzzlesFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
+    const opened = unlockedCount(puzzlesFor(puzzle.difficulty).length, others + 1) - unlockedCount(puzzlesFor(puzzle.difficulty).length, others);
+    setStatus(
+      !wasCleared && opened > 0
+        ? `クリアしました。新たに${opened}個のレベルが解放されました。`
+        : "クリアしました。準備ができたら次のレベルへ進みましょう。",
+    );
     onClear(frozen, live.current.hintsUsed);
-  }, [onClear, report.solved]);
+  }, [onClear, puzzle.difficulty, puzzle.id, report.solved, save.cleared, wasCleared]);
 
   function ensureTimer() {
     setRunningSince((current) => current ?? Date.now());
@@ -231,6 +239,15 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
   }
 
   const clearedIds = new Set(Object.keys(save.cleared));
+  const completed = levels.filter((level) => save.cleared[level.id] || (report.solved && level.id === puzzle.id)).length;
+  const openCount = unlockedCount(levels.length, completed);
+  const doneWithout = levels.filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
+  const newly =
+    report.solved && !wasCleared
+      ? unlockedCount(levels.length, doneWithout + 1) - unlockedCount(levels.length, doneWithout)
+      : 0;
+  const upcoming = nextLevel(puzzle);
+  const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);
 
   return (
     <main data-testid="play-screen" className="mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -297,7 +314,16 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
             levels={levels}
             currentId={puzzle.id}
             clearedIds={clearedIds}
+            unlocked={openCount}
+            lockNote={lockNote}
             onPick={(next) => {
+              if (next.level > openCount) {
+                const message = `レベル ${next.level}はまだロックされています。`;
+                setLockNote(message);
+                setStatus(message);
+                return;
+              }
+              setLockNote(null);
               setLevelsOpen(false);
               if (next.id !== puzzle.id) onPlay(next);
             }}
@@ -321,29 +347,33 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
             <p className="text-xs font-black tracking-[0.16em] text-[#2f8f6e]">レベルクリア</p>
             <h2 className="mt-1 text-3xl font-black">クリア！</h2>
             <p className="mt-1 text-sm font-bold text-[#7a635c]">{levelTitle(puzzle)}をクリアしました。</p>
+            {newly > 0 ? (
+              <p className="mt-2 text-sm font-bold text-[#2f8f6e]" data-testid="unlocked-note">
+                クリアしました。新たに{newly}個のレベルが解放されました。
+              </p>
+            ) : null}
             <p className="mt-2 text-sm font-black" data-testid="clear-time">
               クリアタイム {formatTime(shown)}
             </p>
             <p className="mt-2 text-sm leading-6 text-[#7a635c]">すべての行・列・色分けエリアにネコが1匹ずつ配置されています。</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              {nextLevel(puzzle) ? (
+              {upcomingOpen && upcoming ? (
                 <button
                   type="button"
                   data-testid="next-level"
                   className="h-11 rounded-full bg-[#3d302c] text-sm font-black text-white"
-                  onClick={() => {
-                    const next = nextLevel(puzzle);
-                    if (next) onPlay(next);
-                  }}
+                  onClick={() => onPlay(upcoming)}
                 >
                   次のレベル
                 </button>
               ) : (
-                <p className="col-span-2 text-sm font-bold text-[#7a635c]">現在遊べるレベルはすべてクリア済みです。</p>
+                <p className="col-span-2 text-sm font-bold text-[#7a635c]">
+                  {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
+                </p>
               )}
               <button
                 type="button"
-                className={`h-11 rounded-full bg-white text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf] ${nextLevel(puzzle) ? "" : "col-span-2"}`}
+                className={`h-11 rounded-full bg-white text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf] ${upcomingOpen ? "" : "col-span-2"}`}
                 onClick={() => void share()}
               >
                 シェア
@@ -370,42 +400,63 @@ function LevelGrid({
   levels,
   currentId,
   clearedIds,
+  unlocked,
+  lockNote,
   onPick,
 }: {
   difficulty: Difficulty;
   levels: Puzzle[];
   currentId: string;
   clearedIds: Set<string>;
+  unlocked: number;
+  lockNote: string | null;
   onPick: (puzzle: Puzzle) => void;
 }) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-black">{DIFFICULTY_LABEL[difficulty]}レベル</h2>
-        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#2f8f6e]">
-          {levels.length}/{levels.length} 解放済み
+        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#2f8f6e]" data-testid="unlocked-count">
+          {unlocked}/{levels.length} 解放済み
         </p>
       </div>
-      <div className="grid grid-cols-5 gap-2">
-        {levels.map((level) => {
-          const current = level.id === currentId;
-          const cleared = clearedIds.has(level.id);
-          return (
-            <button
-              key={level.id}
-              type="button"
-              data-testid={`level-${level.id}`}
-              aria-current={current ? "true" : undefined}
-              className={`flex h-12 items-center justify-center rounded-2xl text-sm font-black ${
-                current ? "bg-[#3d302c] text-white" : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
-              }`}
-              onClick={() => onPick(level)}
-            >
-              <span>{level.level}</span>
-              {cleared ? <span className="sr-only">クリア済み</span> : null}
-            </button>
-          );
-        })}
+      {lockNote ? (
+        <p className="mb-3 text-center text-sm font-bold text-[#b14b5c]" data-testid="lock-message">
+          {lockNote}
+        </p>
+      ) : null}
+      <div className="max-h-[68vh] overflow-y-auto pr-1">
+        <div className="grid grid-cols-5 gap-2">
+          {levels.map((level) => {
+            const current = level.id === currentId;
+            const cleared = clearedIds.has(level.id);
+            const locked = level.level > unlocked;
+            return (
+              <button
+                key={level.id}
+                type="button"
+                data-testid={`level-${level.id}`}
+                data-locked={locked ? "true" : "false"}
+                aria-current={current ? "true" : undefined}
+                className={`flex h-12 items-center justify-center rounded-2xl text-sm font-black ${
+                  locked
+                    ? "bg-[#f6f1ee] text-[#b7a59d]"
+                    : current
+                      ? "bg-[#3d302c] text-white"
+                      : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
+                }`}
+                onClick={() => onPick(level)}
+              >
+                <span className="flex flex-col items-center leading-none">
+                  <span>{level.level}</span>
+                  {locked ? <Lock className="mt-0.5 h-3 w-3" aria-hidden="true" /> : null}
+                </span>
+                {cleared ? <span className="sr-only">クリア済み</span> : null}
+                {locked ? <span className="sr-only">ロック</span> : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

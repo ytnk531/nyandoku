@@ -1,0 +1,95 @@
+{
+  "stamp": "dc0d32b9144256f115c2750fb6f225057dbe0ad8cbbf8556097fd0ead67a1fe9",
+  "generatedAt": "2026-12-02T01:04:26.351Z",
+  "total": 311,
+  "bands": [
+    {
+      "difficulty": "normal",
+      "size": 6,
+      "givens": 1,
+      "levels": "1-15",
+      "count": 15,
+      "singles": 15,
+      "lock": 15,
+      "contra": 0,
+      "attempts": 62
+    },
+    {
+      "difficulty": "normal",
+      "size": 7,
+      "givens": 1,
+      "levels": "16-50",
+      "count": 35,
+      "singles": 35,
+      "lock": 35,
+      "contra": 0,
+      "attempts": 287
+    },
+    {
+      "difficulty": "hard",
+      "size": 8,
+      "givens": 1,
+      "levels": "1-10",
+      "count": 10,
+      "singles": 0,
+      "lock": 3,
+      "contra": 7,
+      "attempts": 286
+    },
+    {
+      "difficulty": "hard",
+      "size": 9,
+      "givens": 1,
+      "levels": "11-30",
+      "count": 20,
+      "singles": 0,
+      "lock": 8,
+      "contra": 12,
+      "attempts": 1666
+    },
+    {
+      "difficulty": "hard",
+      "size": 11,
+      "givens": 1,
+      "levels": "31-125",
+      "count": 95,
+      "singles": 0,
+      "lock": 27,
+      "contra": 68,
+      "attempts": 84236
+    },
+    {
+      "difficulty": "ultra",
+      "size": 9,
+      "givens": 0,
+      "levels": "1-15",
+      "count": 15,
+      "singles": 0,
+      "lock": 5,
+      "contra": 10,
+      "attempts": 2936
+    },
+    {
+      "difficulty": "ultra",
+      "size": 10,
+      "givens": 0,
+      "levels": "16-40",
+      "count": 25,
+      "singles": 0,
+      "lock": 1,
+      "contra": 24,
+      "attempts": 19079
+    },
+    {
+      "difficulty": "ultra",
+      "size": 11,
+      "givens": 0,
+      "levels": "41-136",
+      "count": 96,
+      "singles": 0,
+      "lock": 19,
+      "contra": 77,
+      "attempts": 243714
+    }
+  ]
+}

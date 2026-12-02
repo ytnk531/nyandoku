@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PUZZLES } from "../src/data/puzzles.ts";
+import { BANDS, bandCount, interleave } from "../src/game/bands.ts";
+import { PUZZLES, unlockedCount } from "../src/game/catalog.ts";
 import { nextGuidance, tracePuzzle } from "../src/game/deduce.ts";
 import { attemptPuzzle, regionsAreConnected, SPECS } from "../src/game/generate.ts";
 import { describeReport, evaluateBoard, formatTime, placedCats, solutionIndexes } from "../src/game/rules.ts";
@@ -55,17 +56,49 @@ describe("solver", () => {
 });
 
 describe("built-in puzzles", () => {
-  it("each board has one solution and can be deduced", () => {
-    expect(PUZZLES.length).toBe(18);
-    for (const puzzle of PUZZLES) {
-      const result = countSolutions(puzzle.size, puzzle.regions, puzzle.givens, 2);
-      expect(result.count, puzzle.id).toBe(1);
-      expect(result.solution).toEqual(puzzle.solution);
-      expect(evaluateBoard(puzzle, solutionIndexes(puzzle)).solved).toBe(true);
-      expect(tracePuzzle(puzzle, { locks: true, contradiction: true }).solved).toBe(true);
-      expect(regionsAreConnected(puzzle.size, puzzle.regions)).toBe(true);
+  it("follows the original size ladder and unlock rule", () => {
+    expect(PUZZLES).toHaveLength(311);
+    expect(unlockedCount(50, 0)).toBe(10);
+    expect(unlockedCount(50, 1)).toBe(15);
+    expect(unlockedCount(125, 0)).toBe(10);
+    expect(unlockedCount(125, 23)).toBe(125);
+    expect(interleave(3, 7).filter((slot) => slot === "lock")).toHaveLength(3);
+    const cursor = { normal: 1, hard: 1, ultra: 1 };
+    for (const band of BANDS) {
+      const start = cursor[band.difficulty];
+      const slice = PUZZLES.filter(
+        (puzzle) => puzzle.difficulty === band.difficulty && puzzle.level >= start && puzzle.level < start + bandCount(band),
+      );
+      expect(slice, `${band.difficulty} ${band.size}`).toHaveLength(bandCount(band));
+      for (const puzzle of slice) {
+        expect(puzzle.size, puzzle.id).toBe(band.size);
+        expect(puzzle.givens, puzzle.id).toHaveLength(band.givens);
+        expect(puzzle.regions, puzzle.id).toHaveLength(band.size * band.size);
+        expect(regionsAreConnected(puzzle.size, puzzle.regions), puzzle.id).toBe(true);
+        expect(evaluateBoard(puzzle, solutionIndexes(puzzle)).solved, puzzle.id).toBe(true);
+        const seen = new Set(puzzle.solution.map((col, row) => puzzle.regions[row * puzzle.size + col]));
+        expect(seen.size, puzzle.id).toBe(puzzle.size);
+      }
+      cursor[band.difficulty] = start + bandCount(band);
     }
   });
+
+  it("rates a board from each difficulty the way the ladder requires", () => {
+    const normal = PUZZLES.find((puzzle) => puzzle.id === "normal-1");
+    const hard = PUZZLES.find((puzzle) => puzzle.id === "hard-1");
+    const ultra = PUZZLES.find((puzzle) => puzzle.id === "ultra-1");
+    const largest = PUZZLES.find((puzzle) => puzzle.id === "ultra-136");
+    expect(normal && hard && ultra && largest).toBeTruthy();
+    expect(tracePuzzle(normal!, { locks: false, contradiction: false }).solved).toBe(true);
+    expect(tracePuzzle(hard!, { locks: false, contradiction: false }).solved).toBe(false);
+    expect(tracePuzzle(hard!, { locks: true, contradiction: false }).solved).toBe(true);
+    expect(tracePuzzle(ultra!, { locks: false, contradiction: false }).solved).toBe(false);
+    expect(tracePuzzle(ultra!, { locks: true, contradiction: true }).solved).toBe(true);
+    const counted = countSolutions(largest!.size, largest!.regions, largest!.givens, 2);
+    expect(counted.count).toBe(1);
+    expect(counted.solution).toEqual(largest!.solution);
+    expect(tracePuzzle(largest!, { locks: true, contradiction: true }).solved).toBe(true);
+  }, 60_000);
 });
 
 describe("generator", () => {

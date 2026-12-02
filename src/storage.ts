@@ -1,6 +1,6 @@
 import type { CellUser, Puzzle } from "./game/types.ts";
 
-export const STORAGE_KEY = "nyandoku-save-v1";
+export const STORAGE_KEY = "nyandoku-save-v2";
 
 export type Settings = {
   shade: boolean;
