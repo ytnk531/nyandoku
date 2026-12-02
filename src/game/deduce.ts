@@ -38,6 +38,7 @@ export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
     techniques.add(technique);
   };
 
+  let markMeta: { depth?: 2 | 3; candidates?: number } | undefined;
   const eliminate = (index: number, technique: Technique, record: boolean): "changed" | "same" | "boom" => {
     if (state[index] === CAT) return "boom";
     if (state[index] === OUT) return "same";
@@ -51,7 +52,9 @@ export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
         kind: "mark",
         technique,
         reason: explain(technique, row, col, puzzle.regions[index]!),
+        ...markMeta,
       });
+      markMeta = undefined;
     }
     return "changed";
   };
@@ -214,6 +217,7 @@ export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
     unknown.sort((a, b) => regionUnknowns(state, puzzle.regions, a) - regionUnknowns(state, puzzle.regions, b) || a - b);
     for (const index of unknown) {
       if (!assumptionContradicts(state, size, puzzle, groups, index)) continue;
+      markMeta = { depth: 3, candidates: unknown.length };
       const result = eliminate(index, "contradiction", record);
       if (result === "boom") {
         contradicted = true;
@@ -232,6 +236,7 @@ export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
     unknown.sort((a, b) => regionUnknowns(state, puzzle.regions, a) - regionUnknowns(state, puzzle.regions, b) || a - b);
     for (const index of unknown) {
       if (!trialContradicts(state, size, puzzle, groups, index)) continue;
+      markMeta = { depth: 2, candidates: unknown.length };
       const result = eliminate(index, "contradiction", record);
       if (result === "boom") {
         contradicted = true;

@@ -3,9 +3,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalKey } from "../src/game/canonical.ts";
+import { FUN_MIN, scorePuzzle, type Scores } from "../src/game/evaluate.ts";
+import { arrangeLevels } from "../src/game/order.ts";
 import { QUOTAS, quotaTotal, type Quota } from "../src/game/quotas.ts";
-import { ratePuzzle, TIER_RANK, type Tier } from "../src/game/rate.ts";
-import { acceptPuzzle, searchPuzzles, type FoundPuzzle } from "../src/game/search.ts";
+import type { Tier } from "../src/game/rate.ts";
+import { searchPuzzles } from "../src/game/search.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -41,58 +43,44 @@ if (process.env.FORCE_PUZZLES !== "1" && existsSync(profilePath) && existsSync(r
 }
 
 const started = Date.now();
+const previousProfile = existsSync(profilePath)
+  ? (JSON.parse(readFileSync(profilePath, "utf8")) as { elapsedMs?: number })
+  : {};
 const legacy = JSON.parse(readFileSync(resolve(dataDir, "legacy-puzzles.json"), "utf8")) as Puzzle[];
 const seen = new Set<string>();
-const legacyMap: Record<string, string> = {};
-const buckets = new Map<string, FoundPuzzle[]>();
+const buckets = new Map<string, Kept[]>();
+const quotaKeys = new Set(QUOTAS.map((quota) => bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier)));
 
-for (const puzzle of legacy) {
-  const key = canonicalKey(puzzle);
-  const rating = acceptPuzzle(puzzle, seen);
-  if (!rating) {
-    console.error(`drop legacy ${puzzle.id}`);
-    continue;
+for (const difficulty of ["normal", "hard", "ultra"] as const) {
+  const packPath = resolve(dataDir, `puzzles-${difficulty}.json`);
+  if (!existsSync(packPath)) continue;
+  const pack = JSON.parse(readFileSync(packPath, "utf8")) as Puzzle[];
+  for (const puzzle of pack) {
+    const key = canonicalKey(puzzle);
+    seen.add(key);
+    const scores = scorePuzzle(puzzle);
+    if (scores.tier === "unsolved" || scores.fun < FUN_MIN[scores.tier]) {
+      console.error(`drop ${puzzle.id} fun ${scores.fun} ${scores.tier}`);
+      continue;
+    }
+    const bucket = bucketKey(puzzle.difficulty, puzzle.size, puzzle.givens.length, scores.tier);
+    if (!quotaKeys.has(bucket)) {
+      console.error(`orphan ${bucket}`);
+      continue;
+    }
+    const list = buckets.get(bucket) ?? [];
+    list.push({ puzzle, scores, key });
+    buckets.set(bucket, list);
   }
-  legacyMap[puzzle.id] = key;
-  const bucket = bucketKey(puzzle.difficulty, puzzle.size, puzzle.givens.length, rating.tier);
-  const list = buckets.get(bucket) ?? [];
-  list.push({ puzzle, rating });
-  buckets.set(bucket, list);
-  console.error(`keep ${puzzle.id} ${rating.tier}`);
 }
 
 for (const [index, quota] of QUOTAS.entries()) {
   const key = bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier);
   const have = buckets.get(key) ?? [];
-  const need = quota.count - have.length;
-  console.error(`quota ${key} have ${have.length} need ${Math.max(0, need)}`);
-  if (need <= 0) {
-    buckets.set(key, have.slice(0, quota.count));
-    continue;
-  }
-  const found = searchPuzzles({
-    size: quota.size,
-    tier: quota.tier,
-    count: need,
-    seed: 80_000 + index * 1_000_003,
-    givens: quota.givens,
-    difficulty: quota.difficulty,
-    seen,
-    adjust: quota.tier === "nested" ? 8 : 3,
-    maxAttempts: quota.tier === "nested" ? 500_000 : 350_000,
-    onProgress: ({ found: count, attempts, elapsedMs }) => {
-      console.error(`  ${key} ${count}/${need} seeds=${attempts} ${(elapsedMs / 1000).toFixed(1)}s`);
-    },
-  });
-  if (found.length < need) {
-    throw new Error(`short ${key}: ${have.length + found.length}/${quota.count}`);
-  }
-  buckets.set(key, [...have, ...found]);
-}
-
-const quotaKeys = new Set(QUOTAS.map((quota) => bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier)));
-for (const [key, list] of buckets) {
-  if (!quotaKeys.has(key)) console.error(`orphan ${key} ${list.length}`);
+  have.sort((a, b) => b.scores.fun - a.scores.fun || a.key.localeCompare(b.key));
+  const kept = have.slice(0, quota.count);
+  console.error(`quota ${key} keep ${kept.length}/${quota.count}`);
+  buckets.set(key, fillQuota(quota, index, kept, seen));
 }
 
 const packs: Record<Difficulty, Puzzle[]> = { normal: [], hard: [], ultra: [] };
@@ -107,35 +95,29 @@ const profileBands: {
 
 for (const difficulty of ["normal", "hard", "ultra"] as const) {
   const rows = QUOTAS.filter((quota) => quota.difficulty === difficulty);
-  const ordered = rows.flatMap((quota) => buckets.get(bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier)) ?? []);
-  ordered.sort((a, b) => {
-    if (a.puzzle.size !== b.puzzle.size) return a.puzzle.size - b.puzzle.size;
-    const tier = TIER_RANK[a.rating.tier] - TIER_RANK[b.rating.tier];
-    if (tier !== 0) return tier;
-    if (a.rating.steps !== b.rating.steps) return a.rating.steps - b.rating.steps;
-    return canonicalKey(a.puzzle).localeCompare(canonicalKey(b.puzzle));
-  });
-  let cursor = 1;
-  for (const quota of rows) {
-    const count = ordered.filter(
-      (item) => item.puzzle.size === quota.size && item.puzzle.givens.length === quota.givens && item.rating.tier === quota.tier,
-    ).length;
-    profileBands.push({
-      difficulty,
-      size: quota.size,
-      givens: quota.givens,
-      tier: quota.tier,
-      count,
-      levels: count === 0 ? "-" : `${cursor}-${cursor + count - 1}`,
-    });
-    cursor += count;
-  }
+  const pool = rows.flatMap((quota) => buckets.get(bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier)) ?? []);
+  const ordered = arrangeLevels(pool);
   packs[difficulty] = ordered.map((item, index) => ({
     ...item.puzzle,
     id: `${difficulty}-${index + 1}`,
     difficulty,
     level: index + 1,
   }));
+  for (const quota of rows) {
+    const levels = ordered.flatMap((item, index) =>
+      item.puzzle.size === quota.size && item.puzzle.givens.length === quota.givens && item.scores.tier === quota.tier
+        ? [index + 1]
+        : [],
+    );
+    profileBands.push({
+      difficulty,
+      size: quota.size,
+      givens: quota.givens,
+      tier: quota.tier,
+      count: levels.length,
+      levels: compressLevels(levels),
+    });
+  }
 }
 
 const index = (["normal", "hard", "ultra"] as const).flatMap((difficulty) =>
@@ -153,6 +135,12 @@ writeFileSync(resolve(dataDir, "puzzles-normal.json"), JSON.stringify(packs.norm
 writeFileSync(resolve(dataDir, "puzzles-hard.json"), JSON.stringify(packs.hard));
 writeFileSync(resolve(dataDir, "puzzles-ultra.json"), JSON.stringify(packs.ultra));
 writeFileSync(resolve(dataDir, "catalog-index.json"), JSON.stringify(index));
+const keptHashes = new Set(index.map((entry) => entry.hash));
+const legacyMap: Record<string, string> = {};
+for (const puzzle of legacy) {
+  const key = canonicalKey(puzzle);
+  if (keptHashes.has(key)) legacyMap[puzzle.id] = key;
+}
 writeFileSync(resolve(dataDir, "legacy-map.json"), JSON.stringify(legacyMap));
 const elapsedMs = Date.now() - started;
 writeFileSync(
@@ -162,7 +150,9 @@ writeFileSync(
       stamp,
       generatedAt: new Date().toISOString(),
       elapsedMs,
+      catalogElapsedMs: previousProfile.elapsedMs ?? null,
       total: index.length,
+      funMin: FUN_MIN,
       bands: profileBands,
     },
     null,
@@ -170,6 +160,65 @@ writeFileSync(
   )}\n`,
 );
 console.log(`wrote ${index.length} puzzles in ${(elapsedMs / 1000).toFixed(1)}s`);
+
+type Kept = { puzzle: Puzzle; scores: Scores; key: string };
+
+function fillQuota(quota: Quota, index: number, kept: Kept[], seen: Set<string>): Kept[] {
+  const key = bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier);
+  const accepted = [...kept];
+  let seed = 90_000_000 + index * 1_000_003;
+  let round = 0;
+  while (accepted.length < quota.count) {
+    round += 1;
+    if (round > 48) throw new Error(`giving up ${key} at ${accepted.length}/${quota.count}`);
+    const need = quota.count - accepted.length;
+    const batch = Math.min(quota.tier === "nested" ? 6 : 36, Math.max(4, need * 2));
+    const found = searchPuzzles({
+      size: quota.size,
+      tier: quota.tier,
+      count: batch,
+      seed,
+      givens: quota.givens,
+      difficulty: quota.difficulty,
+      seen,
+      adjust: quota.tier === "nested" ? 8 : 3,
+      maxAttempts: quota.tier === "nested" ? 800_000 : 400_000,
+      onProgress: ({ found: count, attempts, elapsedMs }) => {
+        console.error(`  ${key} batch ${count}/${batch} seeds=${attempts} ${(elapsedMs / 1000).toFixed(1)}s`);
+      },
+    });
+    if (found.length === 0) throw new Error(`no puzzles for ${key} at seed ${seed}`);
+    let added = 0;
+    for (const item of found) {
+      const scores = scorePuzzle(item.puzzle);
+      if (scores.tier !== quota.tier || scores.fun < FUN_MIN[quota.tier]) continue;
+      accepted.push({ puzzle: item.puzzle, scores, key: canonicalKey(item.puzzle) });
+      added += 1;
+      if (accepted.length >= quota.count) break;
+    }
+    console.error(`  ${key} ${accepted.length}/${quota.count} (kept ${added}/${found.length} this batch)`);
+    seed += quota.tier === "nested" ? 300_000 : 80_000;
+  }
+  return accepted.slice(0, quota.count);
+}
+
+function compressLevels(levels: number[]): string {
+  if (levels.length === 0) return "-";
+  const sorted = [...levels].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let start = sorted[0]!;
+  let prev = sorted[0]!;
+  for (const level of sorted.slice(1)) {
+    if (level === prev + 1) {
+      prev = level;
+      continue;
+    }
+    parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+    start = prev = level;
+  }
+  parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+  return parts.join(",");
+}
 
 function bucketKey(difficulty: Difficulty, size: number, givens: number, tier: Tier): string {
   return `${difficulty}:${size}:${givens}:${tier}`;
@@ -222,6 +271,8 @@ function sourceStamp(): string {
     "src/game/search.ts",
     "src/game/generate.ts",
     "src/game/deduce.ts",
+    "src/game/evaluate.ts",
+    "src/game/order.ts",
     "src/game/solver.ts",
     "src/game/rng.ts",
     "src/data/legacy-puzzles.json",

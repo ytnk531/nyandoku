@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview --host 127.0.0.1 --port 4317",
     "generate": "tsx scripts/generate-puzzles.ts",
+    "check": "tsx scripts/check-evaluation.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },

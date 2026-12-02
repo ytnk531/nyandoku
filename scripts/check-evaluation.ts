@@ -1,0 +1,113 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+import { canonicalKey } from "../src/game/canonical.ts";
+import { FUN_MIN, scorePuzzle, type Scores } from "../src/game/evaluate.ts";
+import { orderProblems, substanceBands } from "../src/game/order.ts";
+import { QUOTAS } from "../src/game/quotas.ts";
+import type { Difficulty, Puzzle } from "../src/game/types.ts";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const docs = resolve(root, "docs");
+
+type Row = { puzzle: Puzzle; scores: Scores };
+
+const packs = (["normal", "hard", "ultra"] as const).map((difficulty) => {
+  const puzzles = JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${difficulty}.json`), "utf8")) as Puzzle[];
+  return puzzles.map((puzzle) => ({ puzzle, scores: scorePuzzle(puzzle) }));
+});
+
+const problems: string[] = [];
+const names: Record<Difficulty, string> = { normal: "通常", hard: "ハード", ultra: "超難問" };
+
+for (const rows of packs) {
+  const difficulty = rows[0]?.puzzle.difficulty ?? "normal";
+  for (const row of rows) {
+    if (row.scores.tier === "unsolved" || row.scores.fun < FUN_MIN[row.scores.tier]) {
+      problems.push(`${row.puzzle.id}: fun ${row.scores.fun} below ${row.scores.tier} bar`);
+    }
+  }
+  for (const problem of orderProblems(rows.map((row) => ({ ...row, key: canonicalKey(row.puzzle) })))) {
+    problems.push(`${names[difficulty]} ${problem}`);
+  }
+  const bands = substanceBands(rows.map((row) => row.scores.substance));
+  console.log(
+    `${names[difficulty]} bands ${bands.join(",") || "-"} difficulty ${rows[0]?.scores.difficulty}-${rows.at(-1)?.scores.difficulty}`,
+  );
+}
+
+const tallies = new Map<string, number>();
+for (const row of packs.flat()) {
+  const key = `${row.puzzle.difficulty}:${row.puzzle.size}:${row.puzzle.givens.length}:${row.scores.tier}`;
+  tallies.set(key, (tallies.get(key) ?? 0) + 1);
+}
+for (const quota of QUOTAS) {
+  const key = `${quota.difficulty}:${quota.size}:${quota.givens}:${quota.tier}`;
+  const count = tallies.get(key) ?? 0;
+  if (count !== quota.count) problems.push(`${key} has ${count}, quota ${quota.count}`);
+}
+
+mkdirSync(docs, { recursive: true });
+for (const rows of packs) {
+  const difficulty = rows[0]!.puzzle.difficulty;
+  const png = await chart(rows, names[difficulty]);
+  const path = resolve(docs, `scores-${difficulty}.png`);
+  writeFileSync(path, png);
+  console.log(`wrote ${path}`);
+}
+
+if (problems.length > 0) {
+  console.error(problems.slice(0, 20).join("\n"));
+  console.error(`${problems.length} problems`);
+  process.exit(1);
+}
+console.log("evaluation checks passed");
+
+async function chart(rows: Row[], title: string): Promise<Buffer> {
+  const width = 1000;
+  const height = 460;
+  const left = 54;
+  const right = 24;
+  const top = 46;
+  const bottom = 78;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const maxLevel = Math.max(1, rows.length - 1);
+  const xOf = (index: number) => left + (index / maxLevel) * plotW;
+  const yOf = (value: number) => top + (1 - value / 100) * plotH;
+  const line = (key: keyof Scores, color: string) => {
+    const points = rows.map((row, index) => `${xOf(index).toFixed(1)},${yOf(row.scores[key] as number).toFixed(1)}`).join(" ");
+    return `<polyline fill="none" stroke="${color}" stroke-width="1.6" points="${points}"/>`;
+  };
+  const grid = [0, 25, 50, 75, 100]
+    .map((value) => {
+      const y = yOf(value);
+      return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" stroke="#f0e2dc"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#7a635c">${value}</text>`;
+    })
+    .join("");
+  const ticks = [1, Math.round(rows.length / 2), rows.length]
+    .map((level) => {
+      const x = xOf(level - 1);
+      return `<text x="${x}" y="${top + plotH + 18}" text-anchor="middle" font-size="11" fill="#7a635c">${level}</text>`;
+    })
+    .join("");
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect width="100%" height="100%" fill="#fffaf8"/>
+  <text x="${left}" y="28" font-size="18" font-family="sans-serif" font-weight="700" fill="#3a2a26">${title}のレベル順</text>
+  ${grid}
+  ${line("difficulty", "#c45c4a")}
+  ${line("fun", "#2f7d4a")}
+  ${line("substance", "#3d5a80")}
+  <line x1="${left}" y1="${top + plotH}" x2="${width - right}" y2="${top + plotH}" stroke="#d9c7c0"/>
+  ${ticks}
+  <text x="${(left + width - right) / 2}" y="${top + plotH + 36}" text-anchor="middle" font-size="12" fill="#7a635c">レベル</text>
+  <g font-family="sans-serif" font-size="12" fill="#3a2a26">
+    <rect x="${left}" y="${height - 28}" width="12" height="12" fill="#c45c4a"/><text x="${left + 18}" y="${height - 17}">難しさ</text>
+    <rect x="${left + 90}" y="${height - 28}" width="12" height="12" fill="#2f7d4a"/><text x="${left + 108}" y="${height - 17}">楽しさ</text>
+    <rect x="${left + 180}" y="${height - 28}" width="12" height="12" fill="#3d5a80"/><text x="${left + 198}" y="${height - 17}">解きごたえ</text>
+  </g>
+</svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}

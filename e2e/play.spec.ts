@@ -23,7 +23,7 @@ test("clears one puzzle of each difficulty", async ({ page }) => {
   await expect(page.getByTestId("play-screen")).toBeVisible();
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
   await expect(page.getByText("難易度")).toBeVisible();
-  await expect(page.getByTestId("progress")).toContainText("/6");
+  await expect(page.getByTestId("progress")).toContainText(`/${normal.size}`);
   await expect(page.getByTestId("status")).toContainText("固定されたネコから始めましょう。");
   await page.screenshot({ path: "docs/screenshots/start.png" });
 
@@ -34,13 +34,13 @@ test("clears one puzzle of each difficulty", async ({ page }) => {
 
   await page.getByTestId("mode-hard").click();
   await expect(page.getByRole("heading", { name: "ハード レベル 1" })).toBeVisible();
-  await expect(page.getByTestId("progress")).toContainText("/8");
+  await expect(page.getByTestId("progress")).toContainText(`/${hard.size}`);
   await solve(page, hard, "docs/screenshots/hard-mid.png", "docs/screenshots/hard-clear.png");
 
   await page.getByTestId("mode-ultra").click();
   await expect(page.getByRole("heading", { name: "超難問 レベル 1" })).toBeVisible();
   await expect(page.getByTestId("status")).toContainText("今回は固定ネコがありません。");
-  await expect(page.getByTestId("progress")).toContainText("/9");
+  await expect(page.getByTestId("progress")).toContainText(`/${ultra.size}`);
   await solve(page, ultra, "docs/screenshots/ultra-mid.png", "docs/screenshots/ultra-clear.png");
 });
 
@@ -132,8 +132,12 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   await expectNoHorizontalScroll(page);
   await page.getByTestId("mode-hard").click();
   await page.getByTestId("levels").click();
-  await page.getByTestId("level-hard-97").click();
-  await expect(page.getByRole("heading", { name: "ハード レベル 97" })).toBeVisible();
+  const wide = PUZZLES.filter((puzzle) => puzzle.difficulty === "hard" && puzzle.size === 11 && puzzle.level <= 100).sort(
+    (a, b) => a.level - b.level,
+  )[0];
+  if (!wide) throw new Error("no unlocked 11×11 hard puzzle");
+  await page.getByTestId(`level-hard-${wide.level}`).click();
+  await expect(page.getByRole("heading", { name: `ハード レベル ${wide.level}` })).toBeVisible();
   await expect(page.getByTestId("progress")).toContainText("/11");
   await expect(page.getByTestId("board").locator("[data-cell='true']")).toHaveCount(121);
   await expectNoHorizontalScroll(page);

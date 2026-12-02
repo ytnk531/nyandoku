@@ -35,6 +35,10 @@ export type Step = {
   kind: "cat" | "mark";
   technique: Technique;
   reason: string;
+  /** 2 = one assumption, 3 = an assumption inside an assumption. Shallow steps omit this. */
+  depth?: 2 | 3;
+  /** Unknown cells facing the player when this step was chosen by search. */
+  candidates?: number;
 };
 
 export const REGION_META = [

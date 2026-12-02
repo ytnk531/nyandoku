@@ -113,18 +113,23 @@ describe("built-in puzzles", () => {
 
   it("keeps an old clear when the level numbers move", () => {
     const legacy = JSON.parse(readFileSync(new URL("../src/data/legacy-puzzles.json", import.meta.url), "utf8")) as Puzzle[];
-    const old = legacy[0]!;
+    const old = legacy.find((puzzle) => LEGACY_MAP[puzzle.id]);
+    const dropped = legacy.find((puzzle) => !LEGACY_MAP[puzzle.id]);
+    if (!old || !dropped) throw new Error("legacy map should keep some puzzles and drop the dull ones");
     const migrated = migrateSave({
       version: 1,
-      cleared: { [old.id]: { elapsedMs: 4200, hintsUsed: 1 } },
+      cleared: {
+        [old.id]: { elapsedMs: 4200, hintsUsed: 1 },
+        [dropped.id]: { elapsedMs: 1000, hintsUsed: 0 },
+      },
       games: {},
       lastPuzzleId: old.id,
     });
     expect(migrated.version).toBe(2);
     const nextId = migrated.lastPuzzleId;
     expect(nextId).toBeTruthy();
-    expect(LEGACY_MAP[old.id]).toBeTruthy();
     expect(migrated.cleared[nextId!]?.elapsedMs).toBe(4200);
+    expect(Object.values(migrated.cleared).some((record) => record.elapsedMs === 1000)).toBe(false);
   });
 });
 
