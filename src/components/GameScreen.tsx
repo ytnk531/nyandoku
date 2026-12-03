@@ -1,13 +1,19 @@
 import { CircleHelp, LayoutGrid, Lightbulb, Lock, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { loadPack, metasFor, puzzleById, unlockedCount } from "../game/catalog.ts";
+import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
+import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { nextGuidance } from "../game/deduce.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from "../game/types.ts";
-import { freshUser, recordFor, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { freshUser, recordFor, updateSave, type Change, type SaveFile, type Settings } from "../storage.ts";
 import { Board } from "./Board.tsx";
 import { CatFace } from "./CatFace.tsx";
+import { ClearCelebration } from "./ClearCelebration.tsx";
+import { useCatLife } from "./useCatLife.ts";
+import { useCelebration } from "./useCelebration.ts";
+import { useReducedMotion } from "./useReducedMotion.ts";
 
 type GameScreenProps = {
   puzzle: Puzzle;
@@ -16,6 +22,7 @@ type GameScreenProps = {
   onPlay: (puzzle: Puzzle) => void;
   onClear: (elapsedMs: number, hintsUsed: number) => void;
   onRules: () => void;
+  onSettings: (patch: Partial<Settings>) => void;
 };
 
 type Drag = {
@@ -26,7 +33,7 @@ type Drag = {
   paintable: boolean;
 };
 
-export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: GameScreenProps) {
+export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, onSettings }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
   const [user, setUser] = useState<CellUser[]>(initial.user);
   const [history, setHistory] = useState<Change[][]>(initial.history);
@@ -40,17 +47,59 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [status, setStatus] = useState(() => openingStatus(puzzle, resumed, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
   const [wasCleared] = useState(() => Boolean(save.cleared[puzzle.id]));
+  const [cheerFor, setCheerFor] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const userRef = useRef(user);
   const won = useRef(false);
 
+  const reduced = useReducedMotion();
+  const seenUnsolved = useRef(false);
   const shown = elapsedMs + (runningSince ? Math.max(0, now - runningSince) : 0);
   const cats = placedCats(puzzle, user);
   const report = evaluateBoard(puzzle, cats);
   const conflictSet = new Set(report.conflictCells);
   const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed });
   const levels = metasFor(puzzle.difficulty);
+  if (!report.solved) seenUnsolved.current = true;
+  if (!report.solved) {
+    if (cheerFor !== null) setCheerFor(null);
+  } else if (seenUnsolved.current && cheerFor !== puzzle.id && cheerFor !== `done:${puzzle.id}`) {
+    setCheerFor(puzzle.id);
+  }
+  const playing = cheerFor === puzzle.id;
+  const life = useCatLife({
+    size: puzzle.size,
+    given: puzzle.givens,
+    awake: cats.filter((index) => !puzzle.givens.includes(index)),
+    reduced,
+  });
+  const marks = celebrationMarks(Math.max(cats.length, 1), reduced);
+  const order = cheerOrder(puzzle.size, cats, lastPlacedCat(history));
+  const cheer = useCelebration({
+    playing,
+    count: Math.max(cats.length, 1),
+    sound: save.settings.sound,
+    vibrate: save.settings.vibrate,
+    reduced,
+    onDone: () => setCheerFor(`done:${puzzle.id}`),
+  });
+  const smiled = new Set(playing ? order.filter((_, index) => cheer.elapsed >= (marks.hops[index] ?? 0)) : []);
+  const hopping = new Set(
+    playing
+      ? order.filter((_, index) => {
+          const at = marks.hops[index] ?? 0;
+          return cheer.elapsed >= at && cheer.elapsed < at + marks.hopMs;
+        })
+      : [],
+  );
+  const oneLeft = !report.solved && report.catCount === puzzle.size - 1;
+  const moods = new Map(
+    cats
+      .filter((index) => !puzzle.givens.includes(index))
+      .map((index) => [index, life.lookOf(index, { conflict: conflictSet.has(index), oneLeft, celebrate: smiled.has(index) })] as const),
+  );
 
   useEffect(() => {
     userRef.current = user;
@@ -133,6 +182,14 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
     const next: CellUser = prev === "empty" ? "mark" : prev === "mark" ? "cat" : "empty";
     const change = { index, prev, next };
     writeCells([change]);
+    if (next === "cat") {
+      primeCheerAudio();
+      life.noticeCat(index, placedCats(puzzle, userRef.current));
+    } else if (next === "mark") {
+      life.noticeMarks([index]);
+    } else {
+      life.touch();
+    }
     commit([change], actionMessage(puzzle, index, next));
   }
 
@@ -150,6 +207,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
     } catch {
       /* The pointer may already be gone. The gesture still completes on pointerup. */
     }
+    life.touch();
     const paintable = canPaint(index);
     drag.current = { pointerId: event.pointerId, origin: index, path: paintable ? [index] : [], paintable };
     setPreview(paintable ? new Set([index]) : new Set());
@@ -191,6 +249,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
       return;
     }
     writeCells(changes);
+    life.noticeMarks(changes.map((change) => change.index));
     commit(changes, `${changes.length}マスに×印を付けました。`);
   }
 
@@ -203,6 +262,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
   }
 
   function undo() {
+    life.noticeUndo();
     setHistory((current) => {
       const last = current[current.length - 1];
       if (!last) {
@@ -231,6 +291,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
     }
     setHintsUsed((count) => count + 1);
     setHintIndex(step.index);
+    life.noticeHint(step.index);
     setStatus(`ヒント：${coord(puzzle, step.index)}を確認しましょう。`);
   }
 
@@ -244,6 +305,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
     setHintsUsed(0);
     setHintIndex(null);
     won.current = false;
+    life.touch();
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
 
@@ -276,6 +338,14 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
       <div className="flex items-center gap-2 px-1">
         <CatFace className="h-8 w-8" />
         <p className="text-sm font-black tracking-tight">にゃんどく</p>
+        <button
+          type="button"
+          data-testid="settings"
+          className="ml-auto rounded-full bg-white px-3 py-1.5 text-xs font-black text-[#7a635c] ring-1 ring-[#e7dacf]"
+          onClick={() => setSettingsOpen(true)}
+        >
+          設定
+        </button>
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-2">
@@ -361,6 +431,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
               conflicts={conflictSet}
               hintIndex={hintIndex}
               preview={preview}
+              moods={moods}
+              cheer={playing ? { smiled, hopping } : null}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -369,8 +441,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
           </div>
         )}
 
-        {report.solved ? (
-          <div data-testid="win-screen" className="mt-3 rounded-[24px] bg-[#fff7f4] px-4 py-4 text-center">
+        {report.solved && !playing ? (
+          <div data-testid="win-screen" className="win-pop mt-3 rounded-[24px] bg-[#fff7f4] px-4 py-4 text-center">
             <p className="text-xs font-black tracking-[0.16em] text-[#2f8f6e]">レベルクリア</p>
             <h2 className="mt-1 text-3xl font-black">クリア！</h2>
             <p className="mt-1 text-sm font-bold text-[#7a635c]">{levelTitle(puzzle)}をクリアしました。</p>
@@ -418,7 +490,46 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules }: 
           </p>
         )}
       </section>
+      {playing ? (
+        <ClearCelebration
+          elapsed={cheer.elapsed}
+          burstAt={marks.burstAt}
+          titleAt={marks.titleAt}
+          fancy={puzzle.difficulty === "ultra"}
+          reduced={reduced}
+          seed={puzzle.level + cats.length}
+          onSkip={cheer.skip}
+        />
+      ) : null}
+      {settingsOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#3d302c]/35 p-3 sm:items-center">
+          <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="w-full max-w-md rounded-[28px] bg-[#fff7f4] p-4">
+            <h2 id="settings-title" className="text-lg font-black">
+              設定
+            </h2>
+            <div className="mt-3 grid gap-2">
+              <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
+              <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
+            </div>
+            <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#3d302c] text-sm font-black text-white" onClick={() => setSettingsOpen(false)}>
+              とじる
+            </button>
+          </div>
+        </div>
+      ) : null}
     </main>
+  );
+}
+
+function SettingRow({ label, detail, pressed, onClick }: { label: string; detail: string; pressed: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={pressed} className="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[#f0e4dc]" onClick={onClick}>
+      <span>
+        <span className="block text-sm font-black">{label}</span>
+        <span className="block text-xs font-bold text-[#7a635c]">{detail}</span>
+      </span>
+      <span className={`rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#2f8f6e]" : "bg-[#f3eeeb] text-[#8b746d]"}`}>{pressed ? "オン" : "オフ"}</span>
+    </button>
   );
 }
 
@@ -549,6 +660,17 @@ function actionMessage(puzzle: Puzzle, index: number, next: CellUser): string {
   if (next === "mark") return `${where}に×印を付けました。`;
   if (next === "cat") return `${where}にネコを置きました。`;
   return `${where}を空に戻しました。`;
+}
+
+function lastPlacedCat(history: Change[][]): number | null {
+  for (let step = history.length - 1; step >= 0; step -= 1) {
+    const batch = history[step];
+    if (!batch) continue;
+    for (let index = batch.length - 1; index >= 0; index -= 1) {
+      if (batch[index]?.next === "cat") return batch[index].index;
+    }
+  }
+  return null;
 }
 
 function fold(state: { elapsedMs: number; runningSince: number | null }): { elapsedMs: number } {

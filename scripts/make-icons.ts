@@ -4,17 +4,20 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const cat = `
-  <ellipse cx="16" cy="22" rx="8" ry="10" fill="#fffdf8" stroke="#3a2a24" stroke-width="2.4"/>
-  <ellipse cx="48" cy="22" rx="8" ry="10" fill="#fffdf8" stroke="#3a2a24" stroke-width="2.4"/>
-  <path d="M12 24 Q16 16 20 24" fill="#f4b4c4"/>
-  <path d="M44 24 Q48 16 52 24" fill="#f4b4c4"/>
-  <ellipse cx="32" cy="36" rx="18" ry="15" fill="#fffdf8" stroke="#3a2a24" stroke-width="2.4"/>
-  <ellipse cx="24" cy="40" rx="3" ry="1.8" fill="#f4b4c4"/>
-  <ellipse cx="40" cy="40" rx="3" ry="1.8" fill="#f4b4c4"/>
-  <ellipse cx="25" cy="35" rx="2" ry="2.6" fill="#3a2a24"/>
-  <ellipse cx="39" cy="35" rx="2" ry="2.6" fill="#3a2a24"/>
-  <path d="M32 38.5 l-2 2.8 h4 z" fill="#e07a5f"/>
-  <path d="M25 44 q7 4 14 0" fill="none" stroke="#3a2a24" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M14 33 L18 8 L33 28 Z" fill="#1c1c1c" stroke="#6a3d28" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M18 26 L20.5 15 L28 26 Z" fill="#f4b7c6"/>
+  <path d="M50 34 L49 6 L33 28 Z" fill="#1c1c1c" stroke="#6a3d28" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M46 26 L45 14 L37 26 Z" fill="#f4b7c6"/>
+  <circle cx="32" cy="38" r="19" fill="#1c1c1c" stroke="#6a3d28" stroke-width="2.6"/>
+  <path d="M32 20 C28 27 19 34 18 45 C17 54 27 58 33 56 C42 59 47 51 45 42 C43 32 38 26 35 19 Z" fill="#fffdf8"/>
+  <circle cx="22.5" cy="35.5" r="7" fill="#c6de6b" stroke="#6a3d28" stroke-width="1.7"/>
+  <circle cx="41.5" cy="35" r="6.5" fill="#c6de6b" stroke="#6a3d28" stroke-width="1.7"/>
+  <circle cx="23" cy="36" r="2.9" fill="#2c241c"/>
+  <circle cx="42" cy="35.6" r="2.7" fill="#2c241c"/>
+  <circle cx="21" cy="34" r="1.1" fill="#fff"/>
+  <circle cx="40" cy="33.6" r="1" fill="#fff"/>
+  <ellipse cx="32.4" cy="44.2" rx="2.3" ry="1.6" fill="#f4a3b6"/>
+  <path d="M26.5 49.2 Q32.6 52.8 39 48.8" fill="none" stroke="#6a3d28" stroke-width="1.8" stroke-linecap="round"/>
 `;
 
 function svg(size: number, background: string, radius: number, scale: number): string {

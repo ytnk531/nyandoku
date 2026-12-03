@@ -3,6 +3,9 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vite";
 
+const appEnv = process.env.VITE_NYANDOKU_ENV === "development" || process.env.VITE_NYANDOKU_ENV === "staging" ? process.env.VITE_NYANDOKU_ENV : "production";
+const envLabel = appEnv === "development" ? "DEV" : appEnv === "staging" ? "STG" : "";
+
 export default defineConfig({
   plugins: [
     react(),
@@ -11,8 +14,9 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "pwa-192.png", "pwa-512.png", "pwa-maskable-512.png"],
       manifest: {
-        name: "にゃんどく",
-        short_name: "にゃんどく",
+        name: envLabel ? `にゃんどく ${envLabel}` : "にゃんどく",
+        short_name: envLabel ? `にゃん${envLabel}` : "にゃんどく",
+        id: appEnv === "production" ? "/" : `/?source=${appEnv}`,
         description: "行・列・色エリアにねこを1匹ずつ。斜めにもふれないロジックパズル。",
         lang: "ja",
         dir: "ltr",
@@ -29,8 +33,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cacheId: `nyandoku-${appEnv}`,
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
         navigateFallback: "/index.html",
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],

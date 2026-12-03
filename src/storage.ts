@@ -1,12 +1,14 @@
+import { STORAGE_KEY } from "./env.ts";
 import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
 import type { CellUser, Puzzle } from "./game/types.ts";
 
-export const STORAGE_KEY = "nyandoku-save-v2";
+export { STORAGE_KEY };
 
 export type Settings = {
   shade: boolean;
   conflicts: boolean;
   vibrate: boolean;
+  sound: boolean;
 };
 
 export type Change = {
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shade: true,
   conflicts: true,
   vibrate: true,
+  sound: true,
 };
 
 export function emptySave(): SaveFile {

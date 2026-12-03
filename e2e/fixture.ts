@@ -10,6 +10,7 @@ export const test = base.extend({
       if (message.type() !== "error") return;
       const text = message.text();
       if (offline && /Failed to fetch|net::ERR_|ServiceWorker/i.test(text)) return;
+      if (/Blocked call to navigator\.vibrate/.test(text)) return;
       problems.push(`console: ${text}`);
     });
     page.on("requestfailed", (request) => {
@@ -23,6 +24,9 @@ export const test = base.extend({
       if (!["document", "script", "stylesheet", "fetch", "xhr"].includes(type)) return;
       problems.push(`HTTP ${response.status()} ${response.url()}`);
     });
+    if (!testInfo.title.includes("新しくなった")) {
+      await page.addInitScript(() => localStorage.setItem("nyandoku-notes-seen", "2026-12-03-cats-and-clear"));
+    }
     await run(page);
     if (problems.length > 0) {
       await testInfo.attach("browser-problems", { body: problems.join("\n"), contentType: "text/plain" });

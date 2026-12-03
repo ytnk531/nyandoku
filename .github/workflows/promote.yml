@@ -1,0 +1,47 @@
+name: promote
+
+on:
+  schedule:
+    - cron: "0 23 * * *"
+    - cron: "40 0 * * *"
+    - cron: "20 2 * * *"
+    - cron: "0 4 * * *"
+    - cron: "40 5 * * *"
+    - cron: "20 7 * * *"
+    - cron: "0 9 * * *"
+    - cron: "40 10 * * *"
+    - cron: "20 12 * * *"
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: plan
+        run: npx tsx scripts/promote.ts
+      - uses: actions/checkout@v4
+        if: steps.plan.outputs.promote == 'true'
+        with:
+          ref: ${{ steps.plan.outputs.sha }}
+          fetch-depth: 0
+      - if: steps.plan.outputs.promote == 'true'
+        run: npm ci
+      - if: steps.plan.outputs.promote == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.plan.outputs.promote == 'true'
+        run: npm run test:e2e
+        env:
+          VITE_NYANDOKU_ENV: production
+      - if: steps.plan.outputs.promote == 'true'
+        run: npx tsx scripts/deploy-site.ts --site=nyandoku
+        env:
+          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}

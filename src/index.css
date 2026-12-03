@@ -69,9 +69,120 @@ button {
   }
 }
 
+.cat-pupil {
+  transition: transform 180ms ease;
+}
+
+.cat-hop {
+  display: inline-flex;
+  transform-origin: center 70%;
+  animation: cat-hop 320ms cubic-bezier(0.2, 0.85, 0.2, 1);
+}
+
+.cat-tilt {
+  transform-box: fill-box;
+  transform-origin: 50% 72%;
+  transform: rotate(-8deg);
+  animation: cat-tilt-in 180ms ease;
+}
+
+.cat-ear {
+  transform-box: fill-box;
+}
+
+.cat-ear-left {
+  transform-origin: 70% 80%;
+  transform: rotate(-8deg);
+  animation: ear-left 420ms ease;
+}
+
+.cat-ear-right {
+  transform-origin: 30% 80%;
+  transform: rotate(8deg);
+  animation: ear-right 420ms ease;
+}
+
+.cat-zzz {
+  animation: zzz-float 1.6s ease-in-out infinite;
+}
+
+.clear-pop {
+  animation: clear-pop 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.win-pop {
+  animation: clear-pop 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.confetti-piece,
+.confetti-still {
+  position: absolute;
+  top: 0;
+  display: block;
+}
+
+.confetti-piece {
+  animation: confetti-fall var(--dur, 1.3s) linear both;
+}
+
+@keyframes cat-hop {
+  0% { transform: translateY(0) scale(1) rotate(0deg); }
+  38% { transform: translateY(-46%) scale(1.14) rotate(-8deg); }
+  70% { transform: translateY(2%) scale(0.98) rotate(5deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+@keyframes cat-tilt-in {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-8deg); }
+}
+
+@keyframes ear-left {
+  0% { transform: rotate(0deg); }
+  40% { transform: rotate(-16deg); }
+  100% { transform: rotate(-8deg); }
+}
+
+@keyframes ear-right {
+  0% { transform: rotate(0deg); }
+  40% { transform: rotate(16deg); }
+  100% { transform: rotate(8deg); }
+}
+
+@keyframes zzz-float {
+  0%, 100% { transform: translateY(0); opacity: 0.7; }
+  50% { transform: translateY(-2px); opacity: 1; }
+}
+
+@keyframes clear-pop {
+  0% { transform: scale(0.45); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate3d(var(--drift), 108vh, 0) rotate(var(--spin)); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hint-ring,
-  .confetti span {
+  .confetti span,
+  .cat-hop,
+  .cat-tilt,
+  .cat-ear,
+  .cat-ear-left,
+  .cat-ear-right,
+  .cat-zzz,
+  .clear-pop,
+  .win-pop,
+  .confetti-piece {
     animation: none;
+    transform: none;
+  }
+
+  .cat-pupil {
+    transition: none;
   }
 }

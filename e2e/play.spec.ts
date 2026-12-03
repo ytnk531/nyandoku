@@ -26,6 +26,7 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await expect(page.getByRole("dialog", { name: "にゃんどくの遊び方" })).toBeVisible();
   await page.getByRole("button", { name: "スキップ" }).click();
   await expect(page.getByTestId("play-screen")).toBeVisible();
+  await expect(page.getByTestId("env-badge")).toHaveCount(0);
   await expect(page.getByText("にゃんどく").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
   await page.getByTestId("levels").click();
@@ -176,6 +177,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-03-cats-and-clear");
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
   await page.goto("/");
@@ -225,7 +227,11 @@ async function solve(page: Page, puzzle: Puzzle, midPath: string, clearPath: str
     await cell.click();
   }
 
-  await expect(page.getByTestId("win-screen")).toBeVisible();
+  const celebration = page.getByTestId("clear-celebration");
+  const win = page.getByTestId("win-screen");
+  await expect(celebration.or(win)).toBeVisible();
+  if (await celebration.isVisible()) await celebration.click();
+  await expect(win).toBeVisible();
   await expect(page.getByRole("heading", { name: "クリア！" })).toBeVisible();
   await expect(page.getByTestId("clear-time")).toContainText("クリアタイム");
   await expect(page.getByTestId("clear-time")).not.toContainText("0:00");

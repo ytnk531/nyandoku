@@ -51,8 +51,16 @@ export async function placeSolution(page: Page, puzzle: Puzzle) {
   }
 }
 
+export async function finishCelebration(page: Page) {
+  const celebration = page.getByTestId("clear-celebration");
+  const win = page.getByTestId("win-screen");
+  await expect(celebration.or(win)).toBeVisible();
+  if (await celebration.isVisible()) await celebration.click();
+  await expect(win).toBeVisible();
+}
+
 export async function expectClearedAndNext(page: Page, puzzle: Puzzle, total: number) {
-  await expect(page.getByTestId("win-screen")).toBeVisible();
+  await finishCelebration(page);
   await expect(page.getByRole("heading", { name: "クリア！" })).toBeVisible();
   if (puzzle.level >= total) {
     await expect(page.getByText("現在遊べるレベルはすべてクリア済みです。")).toBeVisible();

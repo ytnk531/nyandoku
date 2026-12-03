@@ -1,17 +1,30 @@
 import { useEffect, useState } from "react";
+import { ClearDemo } from "./components/ClearDemo.tsx";
+import { EnvBadge } from "./components/EnvBadge.tsx";
+import { FaceDemo } from "./components/FaceDemo.tsx";
 import { GameScreen } from "./components/GameScreen.tsx";
 import { RuleGuide } from "./components/RuleGuide.tsx";
+import { unseenNotes, WhatsNew } from "./components/WhatsNew.tsx";
+import { NOTES_KEY, RULES_KEY } from "./env.ts";
 import { CATALOG, loadPack, metasFor } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
-import { loadSave, updateSave, type SaveFile } from "./storage.ts";
+import { loadSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
-const RULES_KEY = "nyandoku-rules-seen";
+type Demo = "clear" | "faces" | null;
+
+function demoFromLocation(): Demo {
+  const value = new URLSearchParams(window.location.search).get("demo");
+  if (value === "clear" || value === "faces") return value;
+  return null;
+}
 
 export default function App() {
   const [save, setSave] = useState<SaveFile>(() => loadSave());
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [resumed, setResumed] = useState(() => Boolean(loadSave().lastPuzzleId));
-  const [rulesOpen, setRulesOpen] = useState(() => localStorage.getItem(RULES_KEY) !== "1");
+  const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && localStorage.getItem(RULES_KEY) !== "1");
+  const [demo, setDemo] = useState<Demo>(demoFromLocation);
+  const [notesOpen, setNotesOpen] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -26,41 +39,71 @@ export default function App() {
     };
   }, []);
 
-  if (!puzzle) {
-    return <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>;
+  useEffect(() => {
+    if (demo || rulesOpen) return;
+    if (unseenNotes(localStorage.getItem(NOTES_KEY)).length > 0) setNotesOpen(true);
+  }, [demo, rulesOpen]);
+
+  function patchSettings(patch: Partial<Settings>) {
+    setSave(
+      updateSave((file) => {
+        file.settings = { ...file.settings, ...patch };
+      }),
+    );
   }
+
+  function leaveDemo() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("demo");
+    window.history.pushState({}, "", url);
+    setDemo(null);
+  }
+
+  const notes = unseenNotes(localStorage.getItem(NOTES_KEY));
 
   return (
     <>
-      <GameScreen
-        key={puzzle.id}
-        puzzle={puzzle}
-        save={save}
-        resumed={resumed}
-        onPlay={(next) => {
-          setResumed(false);
-          setSave(loadSave());
-          setPuzzle(next);
-        }}
-        onClear={(elapsedMs, hintsUsed) => {
-          updateSave((file) => {
-            const previous = file.cleared[puzzle.id];
-            if (!previous || elapsedMs < previous.elapsedMs) {
-              file.cleared[puzzle.id] = { elapsedMs, hintsUsed };
-            }
-          });
-          setSave(loadSave());
-        }}
-        onRules={() => setRulesOpen(true)}
-      />
-      <RuleGuide
-        open={rulesOpen}
-        onClose={() => {
-          localStorage.setItem(RULES_KEY, "1");
-          setRulesOpen(false);
-        }}
-      />
+      <EnvBadge />
+      {demo === "clear" ? (
+        <ClearDemo settings={save.settings} onSettings={patchSettings} onExit={leaveDemo} />
+      ) : demo === "faces" ? (
+        <FaceDemo onExit={leaveDemo} />
+      ) : !puzzle ? (
+        <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>
+      ) : (
+        <GameScreen
+          key={puzzle.id}
+          puzzle={puzzle}
+          save={save}
+          resumed={resumed}
+          onPlay={(next) => {
+            setResumed(false);
+            setSave(loadSave());
+            setPuzzle(next);
+          }}
+          onClear={(elapsedMs, hintsUsed) => {
+            updateSave((file) => {
+              const previous = file.cleared[puzzle.id];
+              if (!previous || elapsedMs < previous.elapsedMs) {
+                file.cleared[puzzle.id] = { elapsedMs, hintsUsed };
+              }
+            });
+            setSave(loadSave());
+          }}
+          onRules={() => setRulesOpen(true)}
+          onSettings={patchSettings}
+        />
+      )}
+      {demo ? null : (
+        <RuleGuide
+          open={rulesOpen}
+          onClose={() => {
+            localStorage.setItem(RULES_KEY, "1");
+            setRulesOpen(false);
+          }}
+        />
+      )}
+      {notesOpen && notes.length > 0 ? <WhatsNew notes={notes} onClose={() => setNotesOpen(false)} /> : null}
     </>
   );
 }
-
