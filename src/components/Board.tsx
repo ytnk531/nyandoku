@@ -66,7 +66,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
           >
             {state === "mark" ? <MarkX /> : null}
             {state === "cat" || state === "given" ? (
-              <span className={cheer?.hopping.has(index) ? "cat-hop" : undefined}>
+              <span className={`flex h-full w-full items-center justify-center ${cheer?.hopping.has(index) ? "cat-hop" : ""}`}>
                 <CatFace {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
               </span>
             ) : null}

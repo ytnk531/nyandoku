@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { presentMood, isNear, lookVector } from "../src/game/cat-mood.ts";
+import { spriteForMood } from "../src/components/cat-sprites.ts";
 import { CELEBRATION_MS, REDUCED_CELEBRATION_MS, celebrationMarks, cheerOrder, risingNotes } from "../src/game/celebrate.ts";
 import { appEnvFrom, envBadge, storagePrefix } from "../src/env.ts";
 import { commitNote, missingReleaseNotes, trailersOf } from "../src/release/gate.ts";
@@ -24,6 +25,19 @@ describe("cat reactions", () => {
       reaction: { mood: "look", lookX: 2, lookY: 0, until: 20 },
     });
     expect(look).toEqual({ mood: "look", lookX: 2, lookY: 0 });
+  });
+
+  it("picks one approved sprite per reaction", () => {
+    expect(spriteForMood("calm")).toBe("normal");
+    expect(spriteForMood("look")).toBe("normal");
+    expect(spriteForMood("tilt")).toBe("normal");
+    expect(spriteForMood("smile")).toBe("smile");
+    expect(spriteForMood("excited")).toBe("smile");
+    expect(spriteForMood("sleep")).toBe("sleep");
+    expect(spriteForMood("worry")).toBe("worried");
+    expect(spriteForMood("blink")).toBe("blink");
+    expect(spriteForMood("drowsy")).toBe("blink");
+    expect(spriteForMood("startle")).toBe("surprised");
   });
 
   it("points the eyes toward another cell and only startles nearby cats", () => {

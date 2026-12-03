@@ -12,7 +12,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.svg", "pwa-192.png", "pwa-512.png", "pwa-maskable-512.png"],
+      includeAssets: ["favicon.png", "pwa-192.png", "pwa-512.png", "pwa-maskable-512.png"],
       manifest: {
         name: envLabel ? `にゃんどく ${envLabel}` : "にゃんどく",
         short_name: envLabel ? `にゃん${envLabel}` : "にゃんどく",
@@ -34,7 +34,7 @@ export default defineConfig({
       },
       workbox: {
         cacheId: `nyandoku-${appEnv}`,
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,webmanifest}"],
         navigateFallback: "/index.html",
         skipWaiting: true,
         clientsClaim: true,
