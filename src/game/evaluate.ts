@@ -296,7 +296,9 @@ export function shapeScore(puzzle: Puzzle): number {
   const smooth = 1 - clamp((peri - 1.2) / 1.5, 0, 1);
   const blob = 1 - clamp(Math.abs(waste - 1.65) / 1.4, 0, 1);
   const spread = variety < 0.35 ? variety / 0.35 : variety > 1.35 ? Math.max(0, 1 - (variety - 1.35) / 1.1) : 1;
-  return clamp(0.4 * smooth + 0.3 * blob + 0.3 * spread, 0, 1);
+  const singles = sizes.filter((value) => value === 1).length;
+  const lone = Math.max(0.45, 1 - 0.18 * singles);
+  return clamp((0.4 * smooth + 0.3 * blob + 0.3 * spread) * lone, 0, 1);
 }
 
 function substanceScore(puzzle: Puzzle, steps: readonly Step[]): number {

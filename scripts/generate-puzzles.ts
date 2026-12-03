@@ -1,8 +1,10 @@
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalKey } from "../src/game/canonical.ts";
+import { SINGLETON_CAP, singletonCount } from "../src/game/generate.ts";
 import { FUN_MIN, scorePuzzle, type Scores } from "../src/game/evaluate.ts";
 import { arrangeLevels } from "../src/game/order.ts";
 import { QUOTAS, quotaTotal, type Quota } from "../src/game/quotas.ts";
@@ -14,6 +16,22 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const dataDir = resolve(root, "src/data");
 const args = process.argv.slice(2);
+
+if (hasFlag("--only")) {
+  const index = numberFlag(args, "--only");
+  const part = numberFlag(args, "--part") ?? 0;
+  const parts = numberFlag(args, "--parts") ?? 1;
+  if (index === undefined || !QUOTAS[index] || parts < 1 || part < 0 || part >= parts) {
+    throw new Error("usage: --only <quota index> [--part n --parts n]");
+  }
+  const quota = QUOTAS[index]!;
+  const extra = quota.count % parts;
+  const count = Math.floor(quota.count / parts) + (part < extra ? 1 : 0);
+  const seedStart = 90_000_000 + index * 1_000_003 + part * 900_000;
+  const kept = fillQuota({ ...quota, count }, index, [], new Set(), seedStart);
+  console.log(JSON.stringify(kept.map((item) => item.puzzle)));
+  process.exit(0);
+}
 
 if (hasFlag("--size")) {
   const request = readRequest(args);
@@ -51,16 +69,18 @@ const seen = new Set<string>();
 const buckets = new Map<string, Kept[]>();
 const quotaKeys = new Set(QUOTAS.map((quota) => bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier)));
 
+const rebuild = process.env.REBUILD_PUZZLES === "1";
 for (const difficulty of ["normal", "hard", "ultra"] as const) {
   const packPath = resolve(dataDir, `puzzles-${difficulty}.json`);
-  if (!existsSync(packPath)) continue;
+  if (rebuild || !existsSync(packPath)) continue;
   const pack = JSON.parse(readFileSync(packPath, "utf8")) as Puzzle[];
   for (const puzzle of pack) {
     const key = canonicalKey(puzzle);
     seen.add(key);
     const scores = scorePuzzle(puzzle);
-    if (scores.tier === "unsolved" || scores.fun < FUN_MIN[scores.tier]) {
-      console.error(`drop ${puzzle.id} fun ${scores.fun} ${scores.tier}`);
+    const singles = singletonCount(puzzle.regions);
+    if (scores.tier === "unsolved" || scores.fun < FUN_MIN[scores.tier] || singles > SINGLETON_CAP) {
+      console.error(`drop ${puzzle.id} fun ${scores.fun} ${scores.tier} singles ${singles}`);
       continue;
     }
     const bucket = bucketKey(puzzle.difficulty, puzzle.size, puzzle.givens.length, scores.tier);
@@ -74,13 +94,17 @@ for (const difficulty of ["normal", "hard", "ultra"] as const) {
   }
 }
 
-for (const [index, quota] of QUOTAS.entries()) {
-  const key = bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier);
-  const have = buckets.get(key) ?? [];
-  have.sort((a, b) => b.scores.fun - a.scores.fun || a.key.localeCompare(b.key));
-  const kept = have.slice(0, quota.count);
-  console.error(`quota ${key} keep ${kept.length}/${quota.count}`);
-  buckets.set(key, fillQuota(quota, index, kept, seen));
+if (rebuild) {
+  await fillParallel(buckets, seen);
+} else {
+  for (const [index, quota] of QUOTAS.entries()) {
+    const key = bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier);
+    const have = buckets.get(key) ?? [];
+    have.sort((a, b) => b.scores.fun - a.scores.fun || a.key.localeCompare(b.key));
+    const kept = have.slice(0, quota.count);
+    console.error(`quota ${key} keep ${kept.length}/${quota.count}`);
+    buckets.set(key, fillQuota(quota, index, kept, seen));
+  }
 }
 
 const packs: Record<Difficulty, Puzzle[]> = { normal: [], hard: [], ultra: [] };
@@ -163,10 +187,10 @@ console.log(`wrote ${index.length} puzzles in ${(elapsedMs / 1000).toFixed(1)}s`
 
 type Kept = { puzzle: Puzzle; scores: Scores; key: string };
 
-function fillQuota(quota: Quota, index: number, kept: Kept[], seen: Set<string>): Kept[] {
+function fillQuota(quota: Quota, index: number, kept: Kept[], seen: Set<string>, seedStart?: number): Kept[] {
   const key = bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier);
   const accepted = [...kept];
-  let seed = 90_000_000 + index * 1_000_003;
+  let seed = seedStart ?? 90_000_000 + index * 1_000_003;
   let round = 0;
   while (accepted.length < quota.count) {
     round += 1;
@@ -191,7 +215,7 @@ function fillQuota(quota: Quota, index: number, kept: Kept[], seen: Set<string>)
     let added = 0;
     for (const item of found) {
       const scores = scorePuzzle(item.puzzle);
-      if (scores.tier !== quota.tier || scores.fun < FUN_MIN[quota.tier]) continue;
+      if (scores.tier !== quota.tier || scores.fun < FUN_MIN[quota.tier] || singletonCount(item.puzzle.regions) > SINGLETON_CAP) continue;
       accepted.push({ puzzle: item.puzzle, scores, key: canonicalKey(item.puzzle) });
       added += 1;
       if (accepted.length >= quota.count) break;
@@ -200,6 +224,70 @@ function fillQuota(quota: Quota, index: number, kept: Kept[], seen: Set<string>)
     seed += quota.tier === "nested" ? 300_000 : 80_000;
   }
   return accepted.slice(0, quota.count);
+}
+
+async function fillParallel(buckets: Map<string, Kept[]>, seen: Set<string>) {
+  const jobs: { index: number; part: number; parts: number }[] = [];
+  for (const [index, quota] of QUOTAS.entries()) {
+    const parts = Math.max(1, Math.ceil(quota.count / (quota.tier === "nested" ? 8 : 24)));
+    for (let part = 0; part < parts; part += 1) jobs.push({ index, part, parts });
+  }
+  console.error(`rebuild ${jobs.length} parts on 3 workers`);
+  let cursor = 0;
+  async function next(): Promise<void> {
+    const current = cursor;
+    cursor += 1;
+    if (current >= jobs.length) return;
+    const job = jobs[current]!;
+    const quota = QUOTAS[job.index]!;
+    const key = bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier);
+    console.error(`start ${key} part ${job.part + 1}/${job.parts}`);
+    const puzzles = await runOnly(job.index, job.part, job.parts);
+    const list = buckets.get(key) ?? [];
+    for (const puzzle of puzzles) {
+      const id = canonicalKey(puzzle);
+      if (seen.has(id)) continue;
+      const scores = scorePuzzle(puzzle);
+      if (scores.tier !== quota.tier || scores.fun < FUN_MIN[quota.tier] || singletonCount(puzzle.regions) > SINGLETON_CAP) continue;
+      seen.add(id);
+      list.push({ puzzle, scores, key: id });
+    }
+    buckets.set(key, list);
+    console.error(`done ${key} part ${job.part + 1}/${job.parts} now ${list.length}`);
+    await next();
+  }
+  await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, () => next()));
+  for (const [index, quota] of QUOTAS.entries()) {
+    const key = bucketKey(quota.difficulty, quota.size, quota.givens, quota.tier);
+    const have = buckets.get(key) ?? [];
+    if (have.length >= quota.count) {
+      have.sort((a, b) => b.scores.fun - a.scores.fun || a.key.localeCompare(b.key));
+      buckets.set(key, have.slice(0, quota.count));
+      continue;
+    }
+    console.error(`quota ${key} short ${have.length}/${quota.count}`);
+    buckets.set(key, fillQuota(quota, index, have, seen));
+  }
+}
+
+function runOnly(index: number, part: number, parts: number): Promise<Puzzle[]> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "npx",
+      ["tsx", "scripts/generate-puzzles.ts", "--only", String(index), "--part", String(part), "--parts", String(parts)],
+      { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
+    );
+    const chunks: Buffer[] = [];
+    child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code !== 0) {
+        reject(new Error(`quota ${index} part ${part} exited ${code}`));
+        return;
+      }
+      resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")) as Puzzle[]);
+    });
+  });
 }
 
 function compressLevels(levels: number[]): string {

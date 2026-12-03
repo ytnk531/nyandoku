@@ -232,6 +232,67 @@ export function growRegions(
   return region;
 }
 
+/** The original puzzles almost always have zero or one single-cell region. */
+export const SINGLETON_CAP = 1;
+
+export function singletonCount(regions: readonly number[]): number {
+  const sizes = new Map<number, number>();
+  for (const id of regions) sizes.set(id, (sizes.get(id) ?? 0) + 1);
+  let count = 0;
+  for (const size of sizes.values()) if (size === 1) count += 1;
+  return count;
+}
+
+/**
+ * Give a single-cell region one neighboring cell from a region of 3 or more.
+ * Stops once the board is within the cap. When `requireUnique` is set, a
+ * steal that creates a second solution is undone.
+ */
+function trimSingletons(size: number, regions: number[], cats: readonly number[], requireUnique: boolean): boolean {
+  for (let guard = 0; guard < size * 2 && singletonCount(regions) > SINGLETON_CAP; guard += 1) {
+    if (!stealForSingleton(size, regions, cats, requireUnique)) return false;
+  }
+  return singletonCount(regions) <= SINGLETON_CAP;
+}
+
+function stealForSingleton(size: number, regions: number[], cats: readonly number[], requireUnique: boolean): boolean {
+  const sizes = Array(size).fill(0);
+  for (const id of regions) sizes[id] += 1;
+  const homes: number[] = [];
+  for (let index = 0; index < regions.length; index += 1) {
+    if (sizes[regions[index]!] === 1) homes.push(index);
+  }
+  const options: { home: number; index: number }[] = [];
+  for (const home of homes) {
+    const row = Math.floor(home / size);
+    const col = home % size;
+    for (const [dr, dc] of DIRS) {
+      const rr = row + dr;
+      const cc = col + dc;
+      if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+      const index = rr * size + cc;
+      const donor = regions[index]!;
+      if (sizes[donor]! < 3 || cats[rr] === cc) continue;
+      options.push({ home, index });
+    }
+  }
+  options.sort((a, b) => sizes[regions[b.index]!]! - sizes[regions[a.index]!]!);
+  for (const option of options) {
+    const previous = regions[option.index]!;
+    regions[option.index] = regions[option.home]!;
+    const connected = regionsAreConnected(size, regions) && keepsOurCats(size, regions, cats);
+    const unique =
+      !requireUnique ||
+      (() => {
+        const found = countSolutions(size, regions, [], 2);
+        return found.count === 1 && !!found.solution && found.solution.every((col, row) => col === cats[row]);
+      })();
+    if (connected && unique) return true;
+    regions[option.index] = previous;
+  }
+  return false;
+}
+
 export function permuteRegions(size: number, regions: readonly number[], rng: Rng): number[] {
   const order = shuffle(
     Array.from({ length: size }, (_, index) => index),
@@ -373,7 +434,10 @@ export function repairToUnique(size: number, regions: readonly number[], cats: r
   for (let round = 0; round < rounds; round += 1) {
     const found = countSolutions(size, current, [], 2);
     if (found.count === 0 || !found.solution) return null;
-    if (found.count === 1) return matches(found.solution) ? current : null;
+    if (found.count === 1) {
+      if (!matches(found.solution)) return null;
+      return trimSingletons(size, current, cats, true) ? current : null;
+    }
     const alternate = found.other && !matches(found.other) ? found.other : !matches(found.solution) ? found.solution : null;
     if (!alternate) return null;
     const impostors: number[] = [];
@@ -390,7 +454,7 @@ export function repairToUnique(size: number, regions: readonly number[], cats: r
     if (!moved) return null;
   }
   const found = countSolutions(size, current, [], 2);
-  if (found.count === 1 && found.solution && matches(found.solution)) return current;
+  if (found.count === 1 && found.solution && matches(found.solution) && trimSingletons(size, current, cats, true)) return current;
   return null;
 }
 
@@ -429,6 +493,9 @@ export function borderNeighbors(puzzle: Puzzle, rng: Rng, limit: number, attempt
     if (!onSolution) continue;
     const seen = new Set(counted.solution.map((col, row) => next[row * size + col]));
     if (seen.size !== size) continue;
+    const beforeOnes = singletonCount(regions);
+    const afterOnes = singletonCount(next);
+    if (afterOnes > beforeOnes || afterOnes > SINGLETON_CAP) continue;
     found.push({ ...puzzle, regions: next, solution: counted.solution });
   }
   return found;
@@ -481,6 +548,7 @@ function attemptRaw(spec: GenerateSpec, seed: number): Puzzle | null {
   const givens = pickGivens(spec.givens, catCells, rng);
   const counted = countSolutions(spec.size, regions, givens, 2);
   if (counted.count !== 1 || !counted.solution) return null;
+  if (!trimSingletons(spec.size, regions, counted.solution, true)) return null;
   return {
     id: `random-${spec.difficulty}-${seed}`,
     difficulty: spec.difficulty,

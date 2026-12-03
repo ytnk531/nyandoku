@@ -1,0 +1,77 @@
+import { readFileSync } from "node:fs";
+import type { Puzzle } from "../src/game/types.ts";
+import { expect, test } from "./fixture.ts";
+import { levelTitle } from "./helpers.ts";
+
+type Meta = { id: string; difficulty: Puzzle["difficulty"]; level: number; size: number; hash: string };
+
+const CATALOG = JSON.parse(readFileSync(new URL("../src/data/catalog-index.json", import.meta.url), "utf8")) as Meta[];
+const LEGACY_MAP = JSON.parse(readFileSync(new URL("../src/data/legacy-map.json", import.meta.url), "utf8")) as Record<string, string>;
+const legacy = JSON.parse(readFileSync(new URL("../src/data/legacy-puzzles.json", import.meta.url), "utf8")) as Puzzle[];
+
+test("今の保存形式のクリアは新しい版を開いても残る", async ({ page }) => {
+  const puzzle = CATALOG.find((item) => item.id === "normal-1");
+  expect(puzzle).toBeTruthy();
+  await page.addInitScript(
+    (payload) => {
+      localStorage.setItem("nyandoku-rules-seen", "1");
+      localStorage.setItem("nyandoku-save-v2", payload);
+    },
+    JSON.stringify({
+      version: 2,
+      settings: {},
+      lastPuzzleId: "normal-1",
+      games: {},
+      cleared: { "normal-1": { elapsedMs: 4200, hintsUsed: 1 } },
+    }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: levelTitle(puzzle!), exact: true })).toBeVisible();
+  await page.getByTestId("levels").click();
+  await expect(page.getByTestId("level-normal-1")).toContainText("クリア済み");
+  const saved = await page.evaluate(() => localStorage.getItem("nyandoku-save-v2"));
+  const parsed = JSON.parse(saved ?? "{}") as { version: number; cleared: Record<string, { elapsedMs: number }> };
+  expect(parsed.version).toBe(2);
+  expect(parsed.cleared["normal-1"]?.elapsedMs).toBe(4200);
+});
+
+test("指紋が残っている古いクリアだけを引き継ぐ", async ({ page }) => {
+  const old = legacy.find((puzzle) => LEGACY_MAP[puzzle.id]);
+  const dropped = legacy.find((puzzle) => !LEGACY_MAP[puzzle.id]);
+  expect(dropped).toBeTruthy();
+  const hash = old ? LEGACY_MAP[old.id] : undefined;
+  const meta = hash ? CATALOG.find((item) => item.hash === hash) : undefined;
+  await page.addInitScript(
+    (payload) => {
+      localStorage.setItem("nyandoku-rules-seen", "1");
+      localStorage.setItem("nyandoku-save-v2", payload);
+    },
+    JSON.stringify({
+      version: 1,
+      settings: {},
+      lastPuzzleId: old?.id ?? null,
+      games: {},
+      cleared: {
+        ...(old ? { [old.id]: { elapsedMs: 4200, hintsUsed: 1 } } : {}),
+        [dropped!.id]: { elapsedMs: 1000, hintsUsed: 0 },
+      },
+    }),
+  );
+  await page.goto("/");
+  await expect(page.getByTestId("play-screen")).toBeVisible();
+  const saved = await page.evaluate(() => localStorage.getItem("nyandoku-save-v2"));
+  const parsed = JSON.parse(saved ?? "{}") as {
+    version: number;
+    cleared: Record<string, { elapsedMs: number }>;
+    lastPuzzleId: string | null;
+  };
+  expect(parsed.version).toBe(2);
+  expect(Object.values(parsed.cleared).some((record) => record.elapsedMs === 1000)).toBe(false);
+  if (meta) {
+    expect(parsed.cleared[meta.id]?.elapsedMs).toBe(4200);
+    await page.getByTestId("levels").click();
+    await expect(page.getByTestId(`level-${meta.id}`)).toContainText("クリア済み");
+  } else {
+    expect(parsed.cleared).toEqual({});
+  }
+});

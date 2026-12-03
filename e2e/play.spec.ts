@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
+import { expect, test } from "./fixture.ts";
 
 const PUZZLES = [
   ...JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")),
@@ -12,16 +13,26 @@ const normal = required("normal-1");
 const hard = required("hard-1");
 const ultra = required("ultra-1");
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
+test.beforeEach(async ({ page }, testInfo) => {
+  if (!testInfo.title.includes("遊び方")) {
+    await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
+  }
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
 });
 
-test("clears one puzzle of each difficulty", async ({ page }) => {
-  test.setTimeout(120_000);
+test("遊び方から問題一覧を経て、通常・ハード・超難問をクリアして次へ進む", async ({ page }) => {
+  test.setTimeout(180_000);
+  await expect(page.getByRole("dialog", { name: "にゃんどくの遊び方" })).toBeVisible();
+  await page.getByRole("button", { name: "スキップ" }).click();
   await expect(page.getByTestId("play-screen")).toBeVisible();
+  await expect(page.getByText("にゃんどく").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
+  await page.getByTestId("levels").click();
+  await expect(page.getByRole("heading", { name: "通常レベル" })).toBeVisible();
+  await expect(page.getByTestId("level-normal-1")).toBeVisible();
+  await page.getByTestId("levels").click();
+  await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByText("難易度")).toBeVisible();
   await expect(page.getByTestId("progress")).toContainText(`/${normal.size}`);
   await expect(page.getByTestId("status")).toContainText("固定されたネコから始めましょう。");
@@ -35,13 +46,50 @@ test("clears one puzzle of each difficulty", async ({ page }) => {
   await page.getByTestId("mode-hard").click();
   await expect(page.getByRole("heading", { name: "ハード レベル 1" })).toBeVisible();
   await expect(page.getByTestId("progress")).toContainText(`/${hard.size}`);
+  await page.getByTestId("levels").click();
+  await expect(page.getByRole("heading", { name: "ハードレベル" })).toBeVisible();
+  await page.getByTestId("levels").click();
   await solve(page, hard, "docs/screenshots/hard-mid.png", "docs/screenshots/hard-clear.png");
+  await page.getByTestId("next-level").click();
+  await expect(page.getByRole("heading", { name: "ハード レベル 2" })).toBeVisible();
 
   await page.getByTestId("mode-ultra").click();
   await expect(page.getByRole("heading", { name: "超難問 レベル 1" })).toBeVisible();
   await expect(page.getByTestId("status")).toContainText("今回は固定ネコがありません。");
   await expect(page.getByTestId("progress")).toContainText(`/${ultra.size}`);
+  await page.getByTestId("levels").click();
+  await expect(page.getByRole("heading", { name: "超難問レベル" })).toBeVisible();
+  await page.getByTestId("levels").click();
+  await expect(page.getByTestId("board")).toBeVisible();
+  await page.screenshot({ path: "docs/screenshots/ultra-board.png" });
   await solve(page, ultra, "docs/screenshots/ultra-mid.png", "docs/screenshots/ultra-clear.png");
+  await page.getByTestId("next-level").click();
+  await expect(page.getByRole("heading", { name: "超難問 レベル 2" })).toBeVisible();
+});
+
+test("オフラインでも盤面が開く", async ({ page }) => {
+  test.setTimeout(90_000);
+  await expect(page.getByTestId("play-screen")).toBeVisible();
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    return Boolean(registration?.active);
+  });
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await expect(page.getByTestId("board")).toBeVisible();
+  await page.context().setOffline(true);
+  // Chromium reports the navigation as offline even when the service worker serves the page.
+  await page.reload({ waitUntil: "commit" }).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes("ERR_INTERNET_DISCONNECTED")) throw error;
+  });
+  await expect(page.getByTestId("play-screen")).toBeVisible();
+  await expect(page.getByTestId("board")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
+  const id = await page.locator("[data-cell='true'][data-state='empty']").first().getAttribute("data-testid");
+  if (!id) throw new Error("no empty cell");
+  await page.getByTestId(id).click();
+  await expect(page.getByTestId(id)).toHaveAttribute("data-state", "mark");
 });
 
 test("locks levels beyond the first ten", async ({ page }) => {
@@ -119,6 +167,11 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
     deviceScaleFactor: 2,
   });
   const page = await context.newPage();
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
   const cleared: Record<string, { elapsedMs: number; hintsUsed: number }> = {};
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
@@ -143,6 +196,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   await expectNoHorizontalScroll(page);
   await page.getByTestId("hint").click();
   await expectNoHorizontalScroll(page);
+  expect(problems, problems.join("\n")).toEqual([]);
   await context.close();
 });
 

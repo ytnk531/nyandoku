@@ -1,0 +1,34 @@
+import { test as base, expect } from "@playwright/test";
+
+/** Fail the test when the page throws, logs an error, or a puzzle chunk fails to load. */
+export const test = base.extend({
+  page: async ({ page }, run, testInfo) => {
+    const problems: string[] = [];
+    const offline = testInfo.title.includes("オフライン");
+    page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+    page.on("console", (message) => {
+      if (message.type() !== "error") return;
+      const text = message.text();
+      if (offline && /Failed to fetch|net::ERR_|ServiceWorker/i.test(text)) return;
+      problems.push(`console: ${text}`);
+    });
+    page.on("requestfailed", (request) => {
+      const reason = request.failure()?.errorText ?? "failed";
+      if (offline && /ERR_|INTERNET_DISCONNECTED|Failed/i.test(reason)) return;
+      problems.push(`request failed: ${reason} ${request.url()}`);
+    });
+    page.on("response", (response) => {
+      if (response.status() < 400) return;
+      const type = response.request().resourceType();
+      if (!["document", "script", "stylesheet", "fetch", "xhr"].includes(type)) return;
+      problems.push(`HTTP ${response.status()} ${response.url()}`);
+    });
+    await run(page);
+    if (problems.length > 0) {
+      await testInfo.attach("browser-problems", { body: problems.join("\n"), contentType: "text/plain" });
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+  },
+});
+
+export { expect };

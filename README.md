@@ -48,15 +48,19 @@ npm run dev
 ```bash
 npm test          # ルール・唯一解・ヒント経路
 npm run check     # 難しさ・楽しさ・解きごたえが並びの条件を満たすか
-npm run test:e2e  # Pixel 7 サイズでの通しプレイ
+npm run test:e2e  # 公開前の確認。ビルドしてから Pixel 7 サイズで通し、通信エラーとオフラインも見る
+NYANDOKU_E2E_ALL=1 npm run test:e2e  # 1000問すべてに答えを置いてクリアまで進む
+npm run deploy    # test:e2e が通ってから公開する
 npm run generate  # 1000問を作り直す。ソースが同じならすぐ終わる
 npm run generate -- --size 9 --tier lock --count 50 --seed 123
 npm run build     # 問題を確認してから dist/ に静的ファイルを出力
 npm run preview   # ビルド結果を同じポートで確認
 ```
 
+`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request でも `.github/workflows/e2e.yml` が同じコマンドを走らせます。
+
 ## 公開
 
-`npm run build` の `dist/` を、そのまま静的ホスティングの公開ディレクトリに置きます。Netlify、Cloudflare Pages、GitHub Pages のルート配信で動きます。サーバー側の処理はありません。
+公開は `npm run deploy` です。先に `npm run test:e2e` が通り、その `dist/` を静的ホスティングへ置きます。サーバー側の処理はありません。
 
 Android の Chrome では、メニューの「ホーム画面に追加」または「アプリをインストール」でホーム画面に置けます。マニフェストと Service Worker が入っているので、追加したあとはオフラインでも開けます。

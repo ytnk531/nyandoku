@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { canonicalKey } from "../src/game/canonical.ts";
 import { CATALOG, LEGACY_MAP, unlockedCount } from "../src/game/catalog.ts";
 import { nextGuidance, tracePuzzle } from "../src/game/deduce.ts";
-import { attemptPuzzle, regionsAreConnected, SPECS } from "../src/game/generate.ts";
+import { attemptPuzzle, generateUnique, regionsAreConnected, singletonCount, SPECS } from "../src/game/generate.ts";
 import { QUOTAS, quotaTotal } from "../src/game/quotas.ts";
 import { ratePuzzle } from "../src/game/rate.ts";
 import { describeReport, evaluateBoard, formatTime, placedCats, solutionIndexes } from "../src/game/rules.ts";
@@ -115,22 +115,42 @@ describe("built-in puzzles", () => {
 
   it("keeps an old clear when the level numbers move", () => {
     const legacy = JSON.parse(readFileSync(new URL("../src/data/legacy-puzzles.json", import.meta.url), "utf8")) as Puzzle[];
-    const old = legacy.find((puzzle) => LEGACY_MAP[puzzle.id]);
+    const kept = legacy.find((puzzle) => LEGACY_MAP[puzzle.id]);
     const dropped = legacy.find((puzzle) => !LEGACY_MAP[puzzle.id]);
-    if (!old || !dropped) throw new Error("legacy map should keep some puzzles and drop the dull ones");
+    expect(dropped).toBeTruthy();
     const migrated = migrateSave({
       version: 1,
       cleared: {
-        [old.id]: { elapsedMs: 4200, hintsUsed: 1 },
-        [dropped.id]: { elapsedMs: 1000, hintsUsed: 0 },
+        ...(kept ? { [kept.id]: { elapsedMs: 4200, hintsUsed: 1 } } : {}),
+        [dropped!.id]: { elapsedMs: 1000, hintsUsed: 0 },
       },
       games: {},
-      lastPuzzleId: old.id,
+      lastPuzzleId: kept?.id ?? dropped!.id,
     });
     expect(migrated.version).toBe(2);
-    const nextId = migrated.lastPuzzleId;
-    expect(nextId).toBeTruthy();
-    expect(migrated.cleared[nextId!]?.elapsedMs).toBe(4200);
+    expect(Object.values(migrated.cleared).some((record) => record.elapsedMs === 1000)).toBe(false);
+    if (kept) {
+      expect(migrated.cleared[migrated.lastPuzzleId!]?.elapsedMs).toBe(4200);
+    } else {
+      expect(migrated.lastPuzzleId).toBeNull();
+      expect(migrated.cleared).toEqual({});
+    }
+  });
+
+  it("remaps a version-1 clear when the fingerprint is still in the catalog", () => {
+    const meta = CATALOG[0]!;
+    const migrated = migrateSave(
+      {
+        version: 1,
+        cleared: { "old-1": { elapsedMs: 4200, hintsUsed: 1 }, "old-2": { elapsedMs: 1000, hintsUsed: 0 } },
+        games: {},
+        lastPuzzleId: "old-1",
+      },
+      { "old-1": meta.hash },
+      CATALOG,
+    );
+    expect(migrated.lastPuzzleId).toBe(meta.id);
+    expect(migrated.cleared[meta.id]?.elapsedMs).toBe(4200);
     expect(Object.values(migrated.cleared).some((record) => record.elapsedMs === 1000)).toBe(false);
   });
 });
@@ -141,6 +161,18 @@ describe("generator", () => {
     const lock = puzzle.find((item) => item.id === "hard-1");
     expect(lock).toBeTruthy();
     expect(polishPuzzle(lock!, "lock", mulberry32(1))).toBe(lock);
+  });
+
+  it("keeps at most one single cell on a unique board", () => {
+    const spec = { difficulty: "normal" as const, size: 6, givens: 0, style: "skew" as const, minRegion: 1, maxRegion: 36 };
+    let checked = 0;
+    for (let seed = 1; seed < 40 && checked < 12; seed += 1) {
+      const puzzle = generateUnique(spec, seed);
+      if (!puzzle) continue;
+      checked += 1;
+      expect(singletonCount(puzzle.regions)).toBeLessThanOrEqual(1);
+    }
+    expect(checked).toBeGreaterThanOrEqual(8);
   });
 
   it("repeats a seeded search", () => {
