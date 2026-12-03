@@ -1,4 +1,5 @@
-import { REGION_META, type Puzzle, type Step, type Technique } from "./types.ts";
+import { paintFor } from "./palette.ts";
+import type { Puzzle, Step, Technique } from "./types.ts";
 
 const UNKNOWN = 0;
 const CAT = 1;
@@ -51,7 +52,7 @@ export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
         index,
         kind: "mark",
         technique,
-        reason: explain(technique, row, col, puzzle.regions[index]!),
+        reason: explain(puzzle, technique, row, col, puzzle.regions[index]!),
         ...markMeta,
       });
       markMeta = undefined;
@@ -71,7 +72,7 @@ export function tracePuzzle(puzzle: Puzzle, options: Options): Trace {
         index,
         kind: "cat",
         technique,
-        reason: explain(technique, row, col, puzzle.regions[index]!),
+        reason: explain(puzzle, technique, row, col, puzzle.regions[index]!),
       });
     } else if (technique === "given") {
       note("given");
@@ -582,9 +583,9 @@ function buildGroups(size: number, regions: readonly number[]): Group[] {
   return groups;
 }
 
-export function explain(technique: Technique, row: number, col: number, region: number): string {
+export function explain(puzzle: Puzzle, technique: Technique, row: number, col: number, region: number): string {
   const place = `${row + 1}行${col + 1}列`;
-  const color = REGION_META[region]?.name ?? "この色";
+  const color = paintFor(puzzle)[region]?.name ?? "この色";
   switch (technique) {
     case "given":
       return "はじめからいるねこです。";
@@ -601,7 +602,7 @@ export function explain(technique: Technique, row: number, col: number, region: 
     case "col-single":
       return `${col + 1}列目で残っているのは${place}だけです。`;
     case "region-single":
-      return `この色で残っているのは${place}だけです。`;
+      return `${color}で残っているのは${place}だけです。`;
     case "region-lock-row":
       return `ある色の候補が${row + 1}行目にそろっています。${place}は別の色なので置けません。`;
     case "region-lock-col":

@@ -1,5 +1,6 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { REGION_META, type CellUser, type Puzzle } from "../game/types.ts";
+import { paintFor } from "../game/palette.ts";
+import type { CellUser, Puzzle } from "../game/types.ts";
 import { CatFace, ConflictMark, MarkX } from "./CatFace.tsx";
 
 export type VisualState = "given" | "cat" | "mark" | "empty";
@@ -18,6 +19,7 @@ type BoardProps = {
 
 export function Board({ puzzle, user, conflicts, hintIndex, preview, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
   const given = new Set(puzzle.givens);
+  const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
 
   return (
@@ -51,10 +53,11 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, onPointerDo
             data-state={state}
             data-hint={hinted ? "true" : "false"}
             data-conflict={conflict ? "true" : "false"}
+            data-color={paints[region]?.color ?? ""}
             aria-label={cellLabel(row, col, state)}
             className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center shadow-[0_1px_2px_rgba(78,64,55,0.16)] ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}
             style={{
-              backgroundColor: REGION_META[region]?.color ?? "#f3e2b3",
+              backgroundColor: paints[region]?.color,
               boxShadow: hinted
                 ? "0 0 0 3px #e2b43a, 0 1px 2px rgba(78,64,55,0.16)"
                 : state === "given"

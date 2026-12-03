@@ -1,4 +1,5 @@
-import { REGION_META, type CellUser, type Puzzle } from "./types.ts";
+import { paintFor } from "./palette.ts";
+import type { CellUser, Puzzle } from "./types.ts";
 
 export type Issue =
   | { type: "row-empty"; row: number }
@@ -142,7 +143,7 @@ export function describeReport(puzzle: Puzzle, report: BoardReport): string[] {
       continue;
     }
     if (issue.type === "adjacent") continue;
-    lines.push(issueLine(issue));
+    lines.push(issueLine(puzzle, issue));
   }
   const touches = report.issues.filter((issue) => issue.type === "adjacent").length;
   if (touches === 1) lines.push("ねこ同士が辺か角でふれています。");
@@ -155,7 +156,8 @@ export function describeReport(puzzle: Puzzle, report: BoardReport): string[] {
   return lines.slice(0, 6);
 }
 
-function issueLine(issue: Issue): string {
+function issueLine(puzzle: Puzzle, issue: Issue): string {
+  const regionName = (region: number) => paintFor(puzzle)[region]?.name ?? "この";
   switch (issue.type) {
     case "row-empty":
       return `${issue.row + 1}行目にねこがいません。`;
@@ -166,9 +168,9 @@ function issueLine(issue: Issue): string {
     case "col-multi":
       return `${issue.col + 1}列目にねこが${issue.count}匹います。`;
     case "region-empty":
-      return `${REGION_META[issue.region]?.name ?? "この"}のエリアにねこがいません。`;
+      return `${regionName(issue.region)}のエリアにねこがいません。`;
     case "region-multi":
-      return `${REGION_META[issue.region]?.name ?? "この"}のエリアにねこが${issue.count}匹います。`;
+      return `${regionName(issue.region)}のエリアにねこが${issue.count}匹います。`;
     case "adjacent":
       return "ねこ同士がふれています。";
   }

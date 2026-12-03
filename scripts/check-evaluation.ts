@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { canonicalKey } from "../src/game/canonical.ts";
+import { regionsAreConnected } from "../src/game/generate.ts";
 import { FUN_MIN, scorePuzzle, type Scores } from "../src/game/evaluate.ts";
 import { orderProblems, substanceBands } from "../src/game/order.ts";
 import { QUOTAS } from "../src/game/quotas.ts";
@@ -26,6 +27,9 @@ for (const rows of packs) {
   for (const row of rows) {
     if (row.scores.tier === "unsolved" || row.scores.fun < FUN_MIN[row.scores.tier]) {
       problems.push(`${row.puzzle.id}: fun ${row.scores.fun} below ${row.scores.tier} bar`);
+    }
+    if (!regionsAreConnected(row.puzzle.size, row.puzzle.regions)) {
+      problems.push(`${row.puzzle.id}: a region is not 4-connected`);
     }
   }
   for (const problem of orderProblems(rows.map((row) => ({ ...row, key: canonicalKey(row.puzzle) })))) {

@@ -41,17 +41,6 @@ export type Step = {
   candidates?: number;
 };
 
-export const REGION_META = [
-  { name: "あおみどり", color: "#67C5BF" },
-  { name: "もも", color: "#DD84CB" },
-  { name: "そら", color: "#6CB6DC" },
-  { name: "きいろ", color: "#E8C94F" },
-  { name: "ピンク", color: "#D896B3" },
-  { name: "みどり", color: "#A9D893" },
-  { name: "みかん", color: "#F0A36A" },
-  { name: "ふじ", color: "#C9B6E8" },
-] as const;
-
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   normal: "通常",
   hard: "ハード",

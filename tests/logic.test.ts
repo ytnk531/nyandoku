@@ -7,6 +7,7 @@ import { attemptPuzzle, generateUnique, regionsAreConnected, singletonCount, SPE
 import { QUOTAS, quotaTotal } from "../src/game/quotas.ts";
 import { ratePuzzle } from "../src/game/rate.ts";
 import { describeReport, evaluateBoard, formatTime, placedCats, solutionIndexes } from "../src/game/rules.ts";
+import { adjacentPaintGap, paintFor, REGION_PALETTE } from "../src/game/palette.ts";
 import { polishPuzzle } from "../src/game/polish.ts";
 import { mulberry32 } from "../src/game/rng.ts";
 import { searchPuzzles } from "../src/game/search.ts";
@@ -37,6 +38,20 @@ describe("rules", () => {
     expect(diagonal.solved).toBe(false);
     expect(diagonal.conflictCells.sort((a, b) => a - b)).toEqual([1, 4]);
     expect(describeReport(sample, diagonal).some((line) => line.includes("ふれ"))).toBe(true);
+  });
+
+  it("uses a different color for every region", () => {
+    expect(new Set(REGION_PALETTE.map((paint) => paint.color)).size).toBe(11);
+    const puzzles = ["normal", "hard", "ultra"].flatMap(
+      (name) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${name}.json`, import.meta.url), "utf8")) as Puzzle[],
+    );
+    const ultra12 = puzzles.find((puzzle) => puzzle.id === "ultra-12");
+    expect(ultra12?.size).toBe(11);
+    for (const puzzle of puzzles) {
+      const paints = paintFor(puzzle);
+      expect(new Set(paints.map((paint) => paint.color)).size, puzzle.id).toBe(puzzle.size);
+      expect(adjacentPaintGap(puzzle), puzzle.id).toBeGreaterThan(0.05);
+    }
   });
 
   it("formats the timer", () => {
