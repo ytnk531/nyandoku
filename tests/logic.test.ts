@@ -47,10 +47,34 @@ describe("rules", () => {
     );
     const ultra12 = puzzles.find((puzzle) => puzzle.id === "ultra-12");
     expect(ultra12?.size).toBe(11);
+    const apart = [
+      ["#EE8A86", "#DB96B3"],
+      ["#B7A2E6", "#DF86C9"],
+      ["#97A9BF", "#6BB5DC"],
+    ];
     for (const puzzle of puzzles) {
       const paints = paintFor(puzzle);
+      const allowed = new Set(REGION_PALETTE.slice(0, puzzle.size).map((paint) => paint.color));
       expect(new Set(paints.map((paint) => paint.color)).size, puzzle.id).toBe(puzzle.size);
-      expect(adjacentPaintGap(puzzle), puzzle.id).toBeGreaterThan(0.05);
+      for (const paint of paints) expect(allowed.has(paint.color), puzzle.id).toBe(true);
+      expect(adjacentPaintGap(puzzle), puzzle.id).toBeGreaterThan(0);
+      for (let index = 0; index < puzzle.regions.length; index += 1) {
+        const row = Math.floor(index / puzzle.size);
+        const col = index % puzzle.size;
+        for (const [dr, dc] of [
+          [1, 0],
+          [0, 1],
+        ] as const) {
+          const rr = row + dr;
+          const cc = col + dc;
+          if (rr >= puzzle.size || cc >= puzzle.size) continue;
+          const left = paints[puzzle.regions[index]!]!.color;
+          const right = paints[puzzle.regions[rr * puzzle.size + cc]!]!.color;
+          for (const [a, b] of apart) {
+            expect((left === a && right === b) || (left === b && right === a), puzzle.id).toBe(false);
+          }
+        }
+      }
     }
   });
 

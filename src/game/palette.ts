@@ -9,23 +9,30 @@ type View = [number, number, number];
 type Swatch = RegionPaint & { views: View[] };
 
 /**
- * Eleven soft colors, ordered so a smaller board uses a prefix.
- * Separation is measured in OKLab for normal vision and for protanopia,
- * deuteranopia, and tritanopia, so a pair that collapses for one of them
- * is not treated as distinct.
+ * Eleven colors in a fixed order. A board of size N uses the first N,
+ * so 6×6, 7×7, and 8×8 stay on the front of the list.
+ * Neighboring regions are still placed by OKLab distance for normal vision
+ * and for protanopia, deuteranopia, and tritanopia. The pairs below are
+ * close enough that they are treated as the worst possible neighbors.
  */
 export const REGION_PALETTE: readonly RegionPaint[] = [
-  { name: "むらさき", color: "#7A4EA8" },
-  { name: "きいろ", color: "#F2CE3B" },
-  { name: "あか", color: "#E2665C" },
-  { name: "みず", color: "#41C6CC" },
-  { name: "あお", color: "#2789B3" },
-  { name: "わかば", color: "#9CCA72" },
-  { name: "みどり", color: "#3DA582" },
-  { name: "ちゃ", color: "#A5613C" },
-  { name: "ふじ", color: "#CFB4F9" },
-  { name: "みかん", color: "#F08731" },
-  { name: "ピンク", color: "#F199AF" },
+  { name: "青", color: "#6BB5DC" },
+  { name: "黄緑", color: "#A8D98F" },
+  { name: "黄", color: "#E8C94F" },
+  { name: "青緑", color: "#66C6C0" },
+  { name: "くすんだピンク", color: "#DB96B3" },
+  { name: "マゼンタ", color: "#DF86C9" },
+  { name: "オレンジ", color: "#F2A766" },
+  { name: "ラベンダー", color: "#B7A2E6" },
+  { name: "コーラル", color: "#EE8A86" },
+  { name: "ベージュ", color: "#C9A47E" },
+  { name: "グレー青", color: "#97A9BF" },
+];
+
+const KEPT_APART: readonly (readonly [string, string])[] = [
+  ["#EE8A86", "#DB96B3"],
+  ["#B7A2E6", "#DF86C9"],
+  ["#97A9BF", "#6BB5DC"],
 ];
 
 const NEIGHBORS = [
@@ -134,7 +141,7 @@ function greedy(order: readonly number[], links: readonly number[][], swatches: 
 
 function improve(chosen: number[], links: readonly number[][], swatches: readonly Swatch[]) {
   let baseline = gapOf(chosen, links, swatches);
-  for (let pass = 0; pass < 3; pass += 1) {
+  for (let pass = 0; pass < 8; pass += 1) {
     let changed = false;
     for (let left = 0; left < chosen.length; left += 1) {
       for (let right = left + 1; right < chosen.length; right += 1) {
@@ -168,11 +175,16 @@ function gapOf(chosen: readonly number[], links: readonly number[][], swatches: 
 }
 
 function swatchGap(left: Swatch, right: Swatch): number {
+  if (keptApart(left.color, right.color)) return 0;
   let worst = Infinity;
   for (let view = 0; view < left.views.length; view += 1) {
     worst = Math.min(worst, distance(left.views[view]!, right.views[view]!));
   }
   return worst;
+}
+
+function keptApart(left: string, right: string): boolean {
+  return KEPT_APART.some((pair) => (pair[0] === left && pair[1] === right) || (pair[0] === right && pair[1] === left));
 }
 
 function viewsOf(color: string): View[] {

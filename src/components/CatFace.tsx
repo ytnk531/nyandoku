@@ -42,10 +42,16 @@ export function MarkX({ className }: { className?: string }) {
       <path
         d="M18 18 L46 46 M46 18 L18 46"
         fill="none"
-        stroke="#fff"
-        strokeWidth="7"
+        stroke="#3d302c"
+        strokeWidth="12"
         strokeLinecap="round"
-        style={{ filter: "drop-shadow(0 1px 1px rgba(61,48,44,.35))" }}
+      />
+      <path
+        d="M18 18 L46 46 M46 18 L18 46"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="6"
+        strokeLinecap="round"
       />
     </svg>
   );

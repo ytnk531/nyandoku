@@ -59,7 +59,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, onPointerDo
             style={{
               backgroundColor: paints[region]?.color,
               boxShadow: hinted
-                ? "0 0 0 3px #e2b43a, 0 1px 2px rgba(78,64,55,0.16)"
+                ? "0 0 0 2px #fffdf8, 0 0 0 5px #3d302c, 0 1px 2px rgba(78,64,55,0.16)"
                 : state === "given"
                   ? "inset 0 0 0 2px rgba(255,255,255,0.92), 0 1px 2px rgba(78,64,55,0.16)"
                   : undefined,
