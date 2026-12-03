@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { presentMood, isNear, lookVector } from "../src/game/cat-mood.ts";
+import { canReplace, nextIdleAt, presentMood, isNear, lookVector } from "../src/game/cat-mood.ts";
 import { spriteForMood } from "../src/components/cat-sprites.ts";
 import { CELEBRATION_MS, REDUCED_CELEBRATION_MS, celebrationMarks, cheerOrder, risingNotes } from "../src/game/celebrate.ts";
 import { appEnvFrom, envBadge, storagePrefix } from "../src/env.ts";
@@ -38,6 +38,19 @@ describe("cat reactions", () => {
     expect(spriteForMood("blink")).toBe("blink");
     expect(spriteForMood("drowsy")).toBe("blink");
     expect(spriteForMood("startle")).toBe("surprised");
+  });
+
+  it("lets a tap replace a weaker face, and keeps idle blinks from piling up", () => {
+    const look = { mood: "look" as const, lookX: 1, lookY: 0, until: 100 };
+    expect(canReplace(null, "blink", 0)).toBe(true);
+    expect(canReplace(look, "blink", 50)).toBe(false);
+    expect(canReplace(look, "startle", 50)).toBe(true);
+    expect(canReplace({ mood: "startle", lookX: 0, lookY: 0, until: 100 }, "look", 50)).toBe(true);
+    expect(canReplace(look, "blink", 100)).toBe(true);
+    const first = nextIdleAt([0, 4, 8], 0, 0);
+    const second = nextIdleAt([0, 4, 8], 0, (first?.at ?? 0) + 1);
+    expect(first?.index).toBe(0);
+    expect((second?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(900);
   });
 
   it("points the eyes toward another cell and only startles nearby cats", () => {

@@ -13,7 +13,7 @@ type BoardProps = {
   hintIndex: number | null;
   preview: ReadonlySet<number>;
   cheer?: { smiled: ReadonlySet<number>; hopping: ReadonlySet<number> } | null;
-  moods?: ReadonlyMap<number, CatLook> | null;
+  moods?: ReadonlyMap<number, CatLook & { replay?: number }> | null;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
@@ -64,12 +64,12 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
               boxShadow: cellShadow(hinted, state === "given", conflict),
             }}
           >
-            {state === "mark" ? <MarkX /> : null}
-            {state === "cat" || state === "given" ? (
-              <span className={`flex h-full w-full items-center justify-center ${cheer?.hopping.has(index) ? "cat-hop" : ""}`}>
-                <CatFace {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
-              </span>
-            ) : null}
+            <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}>
+              {state === "mark" ? <MarkX /> : null}
+              {state === "cat" || state === "given" ? (
+                <CatFace hop={cheer?.hopping.has(index) ?? false} {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
+              ) : null}
+            </span>
           </button>
         );
       })}
@@ -87,10 +87,16 @@ function cellShadow(hinted: boolean, given: boolean, conflict: boolean): string 
   return `inset 0 0 0 2.5px rgba(214, 96, 104, 0.5), ${base}`;
 }
 
-function catLook(state: VisualState, index: number, smiling: boolean, moods: ReadonlyMap<number, CatLook> | null): CatLook {
-  if (smiling) return { mood: "smile", lookX: 0, lookY: 0 };
-  if (state === "given") return { mood: "sleep", lookX: 0, lookY: 0 };
-  return moods?.get(index) ?? { mood: "calm", lookX: 0, lookY: 0 };
+function catLook(
+  state: VisualState,
+  index: number,
+  smiling: boolean,
+  moods: ReadonlyMap<number, CatLook & { replay?: number }> | null,
+): CatLook & { replay: number } {
+  if (smiling) return { mood: "smile", lookX: 0, lookY: 0, replay: 0 };
+  if (state === "given") return { mood: "sleep", lookX: 0, lookY: 0, replay: 0 };
+  const look = moods?.get(index);
+  return { mood: look?.mood ?? "calm", lookX: look?.lookX ?? 0, lookY: look?.lookY ?? 0, replay: look?.replay ?? 0 };
 }
 
 function cellLabel(row: number, col: number, state: VisualState): string {

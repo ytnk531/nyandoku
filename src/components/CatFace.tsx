@@ -1,12 +1,17 @@
 import type { CSSProperties } from "react";
 import { cn } from "../lib/utils.ts";
-import type { CatMood } from "../game/cat-mood.ts";
+import { REACTION_MS, type CatMood } from "../game/cat-mood.ts";
 import { catSprite, spriteForMood } from "./cat-sprites.ts";
 
 type CatFaceProps = {
   mood?: CatMood;
   lookX?: number;
   lookY?: number;
+  /** Changes when a tap restarts the same motion, so the animation plays again. */
+  replay?: number;
+  hop?: boolean;
+  /** Shift this face without changing its sprite. Used by the conflict samples. */
+  lean?: boolean;
   /** @deprecated Use mood="sleep". */
   sleep?: boolean;
   className?: string;
@@ -14,34 +19,31 @@ type CatFaceProps = {
   sizes?: string;
 };
 
-/** Approved bicolor face. Expressions are sprite swaps plus a small transform. */
-export function CatFace({ mood = "calm", lookX = 0, lookY = 0, sleep = false, className, sizes = "32px" }: CatFaceProps) {
+/** Approved bicolor face. The sprite and the motion start on the same frame. */
+export function CatFace({ mood = "calm", lookX = 0, lookY = 0, replay = 0, hop = false, lean = false, sleep = false, className, sizes = "32px" }: CatFaceProps) {
   const face: CatMood = sleep ? "sleep" : mood;
   const sprite = catSprite(spriteForMood(face));
-  const motion = motionClass(face);
-  const style: CSSProperties | undefined =
-    face === "look" ? ({ "--look-x": clampUnit(lookX), "--look-y": clampUnit(lookY) } as CSSProperties) : undefined;
+  const looking = face === "look" || lean;
+  const motion = motionClass(face, looking);
+  const replayKey = replay > 0 && (face === "startle" || face === "tilt") ? replay : undefined;
+  const duration = face === "startle" ? REACTION_MS.startle : face === "tilt" ? REACTION_MS.tilt : undefined;
+  const style: CSSProperties = {
+    ...(looking ? { "--look-x": clampUnit(lookX), "--look-y": clampUnit(lookY) } : {}),
+    ...(duration ? { animationDuration: `${duration}ms` } : {}),
+  };
 
   return (
-    <img
-      src={sprite.src}
-      srcSet={sprite.srcSet}
-      sizes={sizes}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      data-mood={face}
-      style={style}
-      className={cn("cat-face pointer-events-none h-[88%] w-[88%] object-contain select-none", motion, className)}
-    />
+    <span key={replayKey} data-mood={face} style={style} className={cn("cat-slot pointer-events-none inline-flex h-[72%] w-[72%] items-center justify-center", motion, hop && "cat-hop", className)}>
+      <img src={sprite.src} srcSet={sprite.srcSet} sizes={sizes} alt="" aria-hidden="true" draggable={false} className="h-full w-full object-contain select-none" />
+    </span>
   );
 }
 
-function motionClass(mood: CatMood): string | undefined {
-  if (mood === "look") return "cat-look";
+function motionClass(mood: CatMood, looking: boolean): string | undefined {
   if (mood === "startle") return "cat-startle";
   if (mood === "tilt") return "cat-tilt";
   if (mood === "excited") return "cat-bounce";
+  if (looking) return "cat-look";
   return undefined;
 }
 

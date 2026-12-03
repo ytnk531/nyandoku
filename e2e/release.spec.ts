@@ -14,6 +14,15 @@ test("クリア演出のデモを通常と超難問で再生できる", async ({
   await expect(page.getByTestId("clear-celebration")).toHaveCount(0);
 });
 
+test("ぶつかり方の案が並ぶ", async ({ page }) => {
+  await page.goto("/?demo=conflict");
+  await expect(page.getByTestId("conflict-demo")).toBeVisible();
+  await expect(page.getByTestId("conflict-away")).toBeVisible();
+  await expect(page.getByTestId("conflict-link")).toBeVisible();
+  await expect(page.getByTestId("conflict-hatch")).toBeVisible();
+  await expect(page.getByTestId("conflict-note")).toBeVisible();
+});
+
 test("表情の見本が並ぶ", async ({ page }) => {
   await page.goto("/?demo=faces");
   await expect(page.getByTestId("face-smile")).toBeVisible();

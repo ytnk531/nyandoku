@@ -107,6 +107,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   });
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [puzzle.id]);
+
+  useEffect(() => {
     if (!runningSince) return;
     const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
@@ -334,9 +338,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);
 
   return (
-    <main data-testid="play-screen" className="mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <main data-testid="play-screen" className={`mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] ${report.solved && upcomingOpen ? "pb-24" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>
       <div className="flex items-center gap-2 px-1">
-        <CatFace className="h-8 w-8" />
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden">
+          <CatFace className="h-8 w-8" />
+        </span>
         <p className="text-sm font-black tracking-tight">にゃんどく</p>
         <button
           type="button"
@@ -350,7 +356,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <div className="flex h-10 items-center gap-1 rounded-full bg-white px-2.5 shadow-[0_4px_10px_rgba(78,64,55,0.08)] ring-1 ring-[#f0e4dc]">
-          <CatFace className="h-6 w-6" />
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden">
+            <CatFace className="h-6 w-6" />
+          </span>
           <p className="text-sm font-black" data-testid="progress">
             <span className="text-[#2f8f6e]">{report.catCount}</span>
             <span className="text-[#7a635c]">/{puzzle.size}</span>
@@ -455,26 +463,13 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               クリアタイム {formatTime(shown)}
             </p>
             <p className="mt-2 text-sm leading-6 text-[#7a635c]">すべての行・列・色分けエリアにネコが1匹ずつ配置されています。</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {upcomingOpen && upcoming ? (
-                <button
-                  type="button"
-                  data-testid="next-level"
-                  className="h-11 rounded-full bg-[#3d302c] text-sm font-black text-white"
-                  onClick={() => onPlay(upcoming)}
-                >
-                  次のレベル
-                </button>
-              ) : (
-                <p className="col-span-2 text-sm font-bold text-[#7a635c]">
+            <div className="mt-3 grid gap-2">
+              {upcomingOpen ? null : (
+                <p className="text-sm font-bold text-[#7a635c]">
                   {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
                 </p>
               )}
-              <button
-                type="button"
-                className={`h-11 rounded-full bg-white text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf] ${upcomingOpen ? "" : "col-span-2"}`}
-                onClick={() => void share()}
-              >
+              <button type="button" className="h-11 rounded-full bg-white text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf]" onClick={() => void share()}>
                 シェア
               </button>
             </div>
@@ -490,6 +485,18 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           </p>
         )}
       </section>
+      {report.solved && upcomingOpen && upcoming ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            data-testid="next-level"
+            className="h-12 w-full max-w-[536px] rounded-full bg-[#3d302c] text-base font-black text-white shadow-[0_10px_24px_rgba(61,48,44,0.28)]"
+            onClick={() => onPlay(upcoming)}
+          >
+            次へ
+          </button>
+        </div>
+      ) : null}
       {playing ? (
         <ClearCelebration
           elapsed={cheer.elapsed}

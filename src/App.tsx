@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ClearDemo } from "./components/ClearDemo.tsx";
+import { ConflictDemo } from "./components/ConflictDemo.tsx";
 import { EnvBadge } from "./components/EnvBadge.tsx";
 import { FaceDemo } from "./components/FaceDemo.tsx";
 import { GameScreen } from "./components/GameScreen.tsx";
@@ -10,11 +11,11 @@ import { CATALOG, loadPack, metasFor } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
 import { loadSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
-type Demo = "clear" | "faces" | null;
+type Demo = "clear" | "faces" | "conflict" | null;
 
 function demoFromLocation(): Demo {
   const value = new URLSearchParams(window.location.search).get("demo");
-  if (value === "clear" || value === "faces") return value;
+  if (value === "clear" || value === "faces" || value === "conflict") return value;
   return null;
 }
 
@@ -68,6 +69,8 @@ export default function App() {
         <ClearDemo settings={save.settings} onSettings={patchSettings} onExit={leaveDemo} />
       ) : demo === "faces" ? (
         <FaceDemo onExit={leaveDemo} />
+      ) : demo === "conflict" ? (
+        <ConflictDemo onExit={leaveDemo} />
       ) : !puzzle ? (
         <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>
       ) : (
