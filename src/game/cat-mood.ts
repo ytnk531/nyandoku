@@ -19,7 +19,7 @@ export function lookVector(size: number, from: number, to: number): { x: number;
   const dx = (to % size) - (from % size);
   const dy = Math.floor(to / size) - Math.floor(from / size);
   const length = Math.hypot(dx, dy) || 1;
-  return { x: (dx / length) * 3.2, y: (dy / length) * 3.2 };
+  return { x: (dx / length) * 0.7, y: (dy / length) * 0.7 };
 }
 
 export function isNear(size: number, from: number, to: number, reach = 2): boolean {

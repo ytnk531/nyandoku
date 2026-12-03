@@ -2,7 +2,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { CatLook } from "../game/cat-mood.ts";
 import { paintFor } from "../game/palette.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
-import { CatFace, ConflictMark, MarkX } from "./CatFace.tsx";
+import { CatFace, MarkX } from "./CatFace.tsx";
 
 export type VisualState = "given" | "cat" | "mark" | "empty";
 
@@ -61,11 +61,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
             className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center shadow-[0_1px_2px_rgba(78,64,55,0.16)] ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}
             style={{
               backgroundColor: paints[region]?.color,
-              boxShadow: hinted
-                ? "0 0 0 2px #fffdf8, 0 0 0 5px #3d302c, 0 1px 2px rgba(78,64,55,0.16)"
-                : state === "given"
-                  ? "inset 0 0 0 2px rgba(255,255,255,0.92), 0 1px 2px rgba(78,64,55,0.16)"
-                  : undefined,
+              boxShadow: cellShadow(hinted, state === "given", conflict),
             }}
           >
             {state === "mark" ? <MarkX /> : null}
@@ -74,12 +70,21 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
                 <CatFace {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
               </span>
             ) : null}
-            {conflict ? <ConflictMark /> : null}
           </button>
         );
       })}
     </div>
   );
+}
+
+function cellShadow(hinted: boolean, given: boolean, conflict: boolean): string {
+  const base = hinted
+    ? "0 0 0 2px #fffdf8, 0 0 0 5px #3d302c, 0 1px 2px rgba(78,64,55,0.16)"
+    : given
+      ? "inset 0 0 0 2px rgba(255,255,255,0.92), 0 1px 2px rgba(78,64,55,0.16)"
+      : "0 1px 2px rgba(78,64,55,0.16)";
+  if (!conflict) return base;
+  return `inset 0 0 0 2.5px rgba(214, 96, 104, 0.5), ${base}`;
 }
 
 function catLook(state: VisualState, index: number, smiling: boolean, moods: ReadonlyMap<number, CatLook> | null): CatLook {

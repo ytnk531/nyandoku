@@ -4,7 +4,7 @@ import { CatFace } from "./CatFace.tsx";
 const FACES: { mood: CatMood; label: string; lookX?: number; lookY?: number }[] = [
   { mood: "calm", label: "ふつう" },
   { mood: "sleep", label: "ねむり" },
-  { mood: "look", label: "みる", lookX: 3.2, lookY: 1.4 },
+  { mood: "look", label: "みる", lookX: 0.45, lookY: 0.2 },
   { mood: "startle", label: "びくっ" },
   { mood: "blink", label: "まばたき" },
   { mood: "smile", label: "えがお" },

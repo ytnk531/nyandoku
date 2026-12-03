@@ -1,4 +1,5 @@
 import clearNote from "../../docs/release-notes/2026-12-03-cats-and-clear.json";
+import softerCat from "../../docs/release-notes/2026-12-03-softer-cat.json";
 
 export type ReleaseNote = {
   id: string;
@@ -7,7 +8,7 @@ export type ReleaseNote = {
   body: string[];
 };
 
-export const RELEASE_NOTES: readonly ReleaseNote[] = [clearNote];
+export const RELEASE_NOTES: readonly ReleaseNote[] = [clearNote, softerCat];
 
 export function releaseNoteIds(): string[] {
   return RELEASE_NOTES.map((note) => note.id);
