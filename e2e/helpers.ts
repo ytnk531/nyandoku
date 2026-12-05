@@ -41,14 +41,49 @@ export async function openPuzzle(page: Page, puzzle: Puzzle) {
   await expect(page.getByTestId("board")).toBeVisible();
 }
 
+export async function touchTap(page: Page, testId: string, times: 1 | 2) {
+  const cell = page.getByTestId(testId);
+  await cell.scrollIntoViewIfNeeded();
+  const box = await cell.boundingBox();
+  if (!box) throw new Error(`${testId} has no box`);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.evaluate(
+    ({ x, y, times }) => {
+      const board = document.querySelector("[data-testid='board']");
+      if (!board) throw new Error("no board");
+      const fire = (type: string) => {
+        board.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 1,
+            pointerType: "touch",
+            isPrimary: true,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: type === "pointerdown" ? 1 : 0,
+          }),
+        );
+      };
+      for (let count = 0; count < times; count += 1) {
+        fire("pointerdown");
+        fire("pointerup");
+      }
+    },
+    { x, y, times },
+  );
+}
+
 export async function placeSolution(page: Page, puzzle: Puzzle) {
   for (let row = 0; row < puzzle.size; row += 1) {
     const col = puzzle.solution[row]!;
     if (puzzle.givens.includes(row * puzzle.size + col)) continue;
-    const cell = page.getByTestId(`cell-${row}-${col}`);
-    await cell.click();
-    await cell.click();
-    await expect(cell).toHaveAttribute("data-state", "cat");
+    const id = `cell-${row}-${col}`;
+    await touchTap(page, id, 2);
+    await expect(page.getByTestId(id)).toHaveAttribute("data-state", "cat");
   }
 }
 
