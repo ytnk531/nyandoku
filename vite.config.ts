@@ -8,9 +8,10 @@ const appEnv = process.env.VITE_NYANDOKU_ENV === "development" || process.env.VI
 const envLabel = appEnv === "development" ? "DEV" : appEnv === "staging" ? "STG" : "";
 const unlockAll = process.env.VITE_UNLOCK_ALL === "1";
 const levelSample = fileURLToPath(new URL(unlockAll ? "./src/level-sample/enabled.tsx" : "./src/level-sample/disabled.tsx", import.meta.url));
+const accessorySheet = fileURLToPath(new URL(appEnv === "production" ? "./src/debug/sheet-disabled.tsx" : "./src/debug/sheet-enabled.tsx", import.meta.url));
 
 export default defineConfig({
-  resolve: { alias: { "@nyandoku/level-sample": levelSample } },
+  resolve: { alias: { "@nyandoku/level-sample": levelSample, "@nyandoku/accessory-sheet": accessorySheet } },
   plugins: [
     react(),
     tailwindcss(),

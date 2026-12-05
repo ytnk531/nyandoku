@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ACCESSORY_SHEET, AccessoryDebug } from "@nyandoku/accessory-sheet";
 import { AvatarProvider } from "./components/AvatarContext.tsx";
 import { ClearDemo } from "./components/ClearDemo.tsx";
 import { ConflictDemo } from "./components/ConflictDemo.tsx";
@@ -29,6 +30,13 @@ export default function App() {
   const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && localStorage.getItem(RULES_KEY) !== "1");
   const [demo, setDemo] = useState<Demo>(demoFromLocation);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [hash, setHash] = useState(() => window.location.hash);
+
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     let cancel = false;
@@ -82,6 +90,8 @@ export default function App() {
   }
 
   const notes = unseenNotes(localStorage.getItem(NOTES_KEY));
+
+  if (ACCESSORY_SHEET && hash === "#/debug/accessories") return <AccessoryDebug />;
 
   return (
     <AvatarProvider look={{ avatar: save.avatars.selected, equipped: save.accessories.equipped }}>

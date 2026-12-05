@@ -1,4 +1,7 @@
 import art from "../data/accessory-art.json";
+import { placeAccessory } from "./placement.ts";
+
+export { placeAccessory };
 
 export const ACCESSORIES = [
   { id: "collar-red-bell", name: "赤いくびわ", slot: "neck", price: 40 },
@@ -22,41 +25,18 @@ export type Equipped = {
   neck?: string;
 };
 
-type Art = { cx: number; cy: number; width: number; pixelWidth: number; pixelHeight: number };
-const ART = art as Record<string, Art>;
-
-export type AccessoryBox = { x: number; y: number; w: number; h: number };
+const ART = art as Record<string, { pixelWidth: number; pixelHeight: number }>;
 
 export function accessoryById(id: string): (typeof ACCESSORIES)[number] | undefined {
   return ACCESSORIES.find((item) => item.id === id);
 }
 
-/** Percentages of the 256px sprite box. Aspect stays, and the box is shifted inside the sprite. */
-export function accessoryBox(id: string): AccessoryBox | null {
+export function accessoryPixels(id: string): { pixelWidth: number; pixelHeight: number } | null {
   const item = ART[id];
   if (!item || item.pixelWidth <= 0 || item.pixelHeight <= 0) return null;
-  const aspect = item.pixelHeight / item.pixelWidth;
-  let w = item.width;
-  let h = w * aspect;
-  if (w > 256) {
-    h *= 256 / w;
-    w = 256;
-  }
-  if (h > 256) {
-    w *= 256 / h;
-    h = 256;
-  }
-  const x = clamp(item.cx - w / 2, 0, 256 - w);
-  const y = clamp(item.cy - h / 2, 0, 256 - h);
-  return { x: (x / 256) * 100, y: (y / 256) * 100, w: (w / 256) * 100, h: (h / 256) * 100 };
+  return item;
 }
 
 export function accessorySrc(id: string): string {
   return `/accessories/${id}.webp`;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  if (value < min) return min;
-  if (value > max) return max;
-  return value;
 }

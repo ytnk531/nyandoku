@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessoryBox } from "../src/game/accessories.ts";
+import { placeAccessory } from "../src/game/placement.ts";
 import { CATALOG } from "../src/game/catalog.ts";
 import { awardFor } from "../src/game/points.ts";
 import { buyAccessory, buyAvatar, isCleared, migrateSave, planLoad, recordClear, recordRating, SCHEMA_VERSION, type SaveFile } from "../src/storage.ts";
@@ -112,7 +112,7 @@ describe("save", () => {
 
 describe("accessory box", () => {
   it("keeps the straw hat inside the sprite", () => {
-    const box = accessoryBox("straw-hat");
+    const box = placeAccessory("straw-hat", "hachiware", "normal");
     expect(box).toBeTruthy();
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.h).toBeLessThanOrEqual(100.01);

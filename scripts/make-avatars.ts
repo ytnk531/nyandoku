@@ -31,16 +31,16 @@ for (const id of cats) {
   }
 }
 
-const placement = JSON.parse(readFileSync(resolve(artRoot, "cat-accessories/placement.json"), "utf8")) as Record<string, [number, number, number]>;
-const art: Record<string, { cx: number; cy: number; width: number; pixelWidth: number; pixelHeight: number }> = {};
-for (const [id, box] of Object.entries(placement)) {
+const accessoryIds = JSON.parse(readFileSync(resolve(root, "src/data/accessory-fit.json"), "utf8")) as Record<string, unknown>;
+const art: Record<string, { pixelWidth: number; pixelHeight: number }> = {};
+for (const id of Object.keys(accessoryIds)) {
   const source = resolve(artRoot, "cat-accessories", `${id}.png`);
   const image = sharp(source);
   const meta = await image.metadata();
   if (!meta.width || !meta.height) throw new Error(`${id} has no size`);
   const webp = await image.webp({ lossless: true, effort: 6, alphaQuality: 100 }).toBuffer();
   writeFileSync(resolve(root, "public/accessories", `${id}.webp`), webp);
-  art[id] = { cx: box[0], cy: box[1], width: box[2], pixelWidth: meta.width, pixelHeight: meta.height };
+  art[id] = { pixelWidth: meta.width, pixelHeight: meta.height };
   console.log(`accessories/${id}.webp`, webp.length, `${meta.width}x${meta.height}`);
 }
 writeFileSync(resolve(root, "src/data/accessory-art.json"), `${JSON.stringify(art, null, 2)}\n`);

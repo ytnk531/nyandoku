@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { accessoryBox, accessoryById, accessorySrc } from "../game/accessories.ts";
+import { accessoryById, accessorySrc, type Equipped } from "../game/accessories.ts";
+import { placeAccessory } from "../game/placement.ts";
 import { REACTION_MS, type CatMood } from "../game/cat-mood.ts";
 import { cn } from "../lib/utils.ts";
 import { useAvatarLook } from "./AvatarContext.tsx";
@@ -20,14 +21,21 @@ type CatFaceProps = {
   className?: string;
   /** Displayed width hint for the 64/128 srcset. Cells are about 32px. */
   sizes?: string;
+  /** Overrides the selected avatar. The debug sheet draws every cat this way. */
+  avatar?: string;
+  /** Overrides what is worn. The board, the room, and the clear card leave this unset. */
+  equipped?: Equipped;
 };
 
 /** Approved bicolor face. The sprite and the motion start on the same frame. */
-export function CatFace({ mood = "calm", lookX = 0, lookY = 0, replay = 0, hop = false, lean = false, sleep = false, className, sizes = "32px" }: CatFaceProps) {
+export function CatFace({ mood = "calm", lookX = 0, lookY = 0, replay = 0, hop = false, lean = false, sleep = false, className, sizes = "32px", avatar, equipped }: CatFaceProps) {
   const face: CatMood = sleep ? "sleep" : mood;
   const look = useAvatarLook();
-  const sprite = catSprite(spriteForMood(face), look.avatar);
-  const worn = [look.equipped.head, look.equipped.face, look.equipped.neck].filter((id): id is string => Boolean(id));
+  const cat = avatar ?? look.avatar;
+  const wornItems = equipped ?? look.equipped;
+  const spriteName = spriteForMood(face);
+  const sprite = catSprite(spriteName, cat);
+  const worn = [wornItems.head, wornItems.face, wornItems.neck].filter((id): id is string => Boolean(id));
   const looking = face === "look" || lean;
   const motion = motionClass(face, looking);
   const replayKey = replay > 0 && (face === "startle" || face === "tilt") ? replay : undefined;
@@ -39,11 +47,11 @@ export function CatFace({ mood = "calm", lookX = 0, lookY = 0, replay = 0, hop =
 
   return (
     <span key={replayKey} data-mood={face} style={style} className={cn("cat-slot pointer-events-none inline-flex h-[72%] w-[72%] items-center justify-center", motion, hop && "cat-hop", className)}>
-      <img src={sprite.src} srcSet={sprite.srcSet} sizes={sizes} alt="" aria-hidden="true" draggable={false} data-avatar={look.avatar} data-testid="cat-sprite" className="h-full w-full object-contain select-none" />
+      <img src={sprite.src} srcSet={sprite.srcSet} sizes={sizes} alt="" aria-hidden="true" draggable={false} data-avatar={cat} data-testid="cat-sprite" className="h-full w-full object-contain select-none" />
       {worn.map((id) => {
-        const box = accessoryBox(id);
+        const box = placeAccessory(id, cat, spriteName);
         if (!box || !accessoryById(id)) return null;
-        const strong = look.avatar === "kuro" && id === "glasses";
+        const strong = cat === "kuro" && id === "glasses";
         return (
           <img
             key={id}

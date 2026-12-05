@@ -23,7 +23,8 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@nyandoku/level-sample": ["./src/level-sample/enabled.tsx"]
+      "@nyandoku/level-sample": ["./src/level-sample/enabled.tsx"],
+      "@nyandoku/accessory-sheet": ["./src/debug/sheet-enabled.tsx"]
     }
   },
   "include": ["src"]
