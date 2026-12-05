@@ -11,6 +11,7 @@ import fiftyNote from "../../docs/release-notes/2026-12-05-fifty.json";
 import doubleTapNote from "../../docs/release-notes/2026-12-05-double-tap.json";
 import livesNote from "../../docs/release-notes/2026-12-05-lives.json";
 import lookNote from "../../docs/release-notes/2026-12-06-look.json";
+import clearerNote from "../../docs/release-notes/2026-12-06-clearer.json";
 
 export type ReleaseNote = {
   id: string;
@@ -19,7 +20,7 @@ export type ReleaseNote = {
   body: string[];
 };
 
-export const RELEASE_NOTES: readonly ReleaseNote[] = [clearNote, softerCat, spriteCat, nextTap, conflictNote, avatarsNote, ratingsNote, clearBannerNote, accessoriesNote, fiftyNote, doubleTapNote, livesNote, lookNote];
+export const RELEASE_NOTES: readonly ReleaseNote[] = [clearNote, softerCat, spriteCat, nextTap, conflictNote, avatarsNote, ratingsNote, clearBannerNote, accessoriesNote, fiftyNote, doubleTapNote, livesNote, lookNote, clearerNote];
 
 export function releaseNoteIds(): string[] {
   return RELEASE_NOTES.map((note) => note.id);

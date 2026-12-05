@@ -448,72 +448,51 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   return (
     <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}>
-      <p className="text-center text-[11px] font-black tracking-tight text-[#ae704b]">にゃんどく</p>
-      <header className="mt-1 grid grid-cols-[2.4rem_minmax(0,1fr)_2.4rem] items-center gap-1">
+      <header className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1">
         <button
           type="button"
           data-testid="levels"
           aria-label="レベル一覧"
           aria-pressed={levelsOpen}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
           onClick={() => setLevelsOpen((open) => !open)}
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft className="h-6 w-6" />
         </button>
-        <div className="grid grid-cols-3 items-start text-center text-[#8d5e4a]">
+        <div className="grid grid-cols-3 items-center text-center text-[#8d5e4a]">
           <div>
-            <p className="text-[10px] font-black leading-none">レベル</p>
-            <h1 className="mt-0.5 text-lg font-black leading-none">
+            <p className="text-lg font-black leading-none">レベル</p>
+            <h1 className="mt-1 text-[1.7rem] font-black leading-none">
               <span className="sr-only">{levelTitle(puzzle)}</span>
               <span aria-hidden="true">{puzzle.level}</span>
             </h1>
           </div>
           <div>
-            <p className="text-[10px] font-black leading-none">スコア</p>
-            <button type="button" data-testid="cat-room-open" aria-label="ねこ部屋" className="mt-0.5 text-lg font-black leading-none" onClick={() => setRoomOpen(true)}>
+            <p className="text-lg font-black leading-none">スコア</p>
+            <button type="button" data-testid="cat-room-open" aria-label="ねこ部屋" className="mt-1 text-[1.7rem] font-black leading-none" onClick={() => setRoomOpen(true)}>
               <span data-testid="paw-points">{save.wallet.points}</span>
             </button>
           </div>
           <div>
-            <p className="text-[10px] font-black leading-none">難易度</p>
-            <div className="mt-0.5 flex flex-col items-center">
-              {(["normal", "hard", "ultra"] as const).map((difficulty) => {
-                const selected = puzzle.difficulty === difficulty;
-                return (
-                  <button
-                    key={difficulty}
-                    type="button"
-                    data-testid={`mode-${difficulty}`}
-                    aria-pressed={selected}
-                    className={`flex items-center gap-0.5 text-[10px] leading-tight font-black ${selected ? "text-[#8d5e4a]" : "font-bold text-[#d7c4ba]"}`}
-                    onClick={() => {
-                      if (selected) return;
-                      void loadPack(difficulty).then((pack) => {
-                        const next = pack[0];
-                        if (next) onPlay(next);
-                      });
-                    }}
-                  >
-                    {selected ? <Flame className="h-2.5 w-2.5" aria-hidden="true" /> : null}
-                    {DIFFICULTY_LABEL[difficulty]}
-                  </button>
-                );
-              })}
-            </div>
+            <p className="text-lg font-black leading-none">難易度</p>
+            <p className="mt-1 flex items-center justify-center gap-0.5 text-xl font-black leading-none" data-testid="difficulty-label">
+              <Flame className="h-5 w-5 shrink-0" aria-hidden="true" />
+              {DIFFICULTY_LABEL[puzzle.difficulty]}
+            </p>
           </div>
         </div>
         <button
           type="button"
           data-testid="settings"
           aria-label="設定"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
+          className="flex h-12 w-12 items-center justify-center justify-self-end rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
           onClick={() => setSettingsOpen(true)}
         >
-          <Gear className="h-5 w-5" />
+          <Gear className="h-6 w-6" />
         </button>
       </header>
 
-      <div className="mx-auto mt-1.5 flex items-center gap-1 rounded-full bg-white px-3 py-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]" data-testid="lives" data-lives={lives}>
+      <div className="mx-auto mt-2 flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)]" data-testid="lives" data-lives={lives}>
         {Array.from({ length: STARTING_LIVES }, (_, index) => {
           const filled = index < lives;
           const dropped = !filled && index === lives && shakeToken > 0;
@@ -523,9 +502,22 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
       <RuleStrip />
 
-      <section className={`mt-2 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
+      <section className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
         {levelsOpen ? (
-          SAMPLE_LEVELS ? (
+          <>
+          <DifficultySwitch
+            current={puzzle.difficulty}
+            onPick={(difficulty) => {
+              if (difficulty === puzzle.difficulty) return;
+              void loadPack(difficulty).then((pack) => {
+                const next = pack[0];
+                if (!next) return;
+                setLevelsOpen(false);
+                onPlay(next);
+              });
+            }}
+          />
+          {SAMPLE_LEVELS ? (
             <LevelSampler
               difficulty={puzzle.difficulty}
               levels={levels}
@@ -565,12 +557,13 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
                 if (full && full.id !== puzzle.id) onPlay(full);
               }}
             />
-          )
+          )}
+          </>
         ) : (
           <>
           <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
             <div className={showClear ? "board-fit" : "relative mx-auto w-full"}>
-              <div className="rounded-[22px] bg-white px-1.5 pt-1 pb-1.5 shadow-[0_8px_20px_rgba(120,80,60,0.08)]">
+              <div className="relative rounded-[22px] bg-white px-1.5 pt-2 pb-1.5 shadow-[0_8px_20px_rgba(120,80,60,0.08)]">
                 {showClear ? (
                   <span className="sr-only" data-testid="progress">
                     {report.catCount}/{puzzle.size}
@@ -599,7 +592,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
                   {over ? (
                     <div data-testid="game-over" className="absolute inset-0 z-10 flex items-center justify-center bg-[#3d302c]/20 p-2">
                       <div data-testid="game-over-card" className="clear-banner w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
-                        <CatFace mood="worry" className="mx-auto h-14 w-14" sizes="56px" />
+                        <CatFace mood="worry" className="mx-auto h-16 w-16" sizes="64px" />
                         <h2 className="mt-1 text-2xl font-black whitespace-nowrap leading-none">ゲームオーバー</h2>
                         <div className="mt-3 grid gap-2">
                           <button type="button" data-testid="retry" className="h-10 rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={reset}>
@@ -912,6 +905,28 @@ function RoundTool({ label, testId, count, pressed = false, onClick, children }:
   );
 }
 
+function DifficultySwitch({ current, onPick }: { current: Difficulty; onPick: (difficulty: Difficulty) => void }) {
+  return (
+    <div className="mb-3 flex justify-center gap-1 rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]">
+      {(["normal", "hard", "ultra"] as const).map((difficulty) => {
+        const selected = current === difficulty;
+        return (
+          <button
+            key={difficulty}
+            type="button"
+            data-testid={`mode-${difficulty}`}
+            aria-pressed={selected}
+            className={`rounded-full px-3 py-2 text-xs font-black ${selected ? "bg-[#8d5e4a] text-white" : "text-[#8d5e4a]"}`}
+            onClick={() => onPick(difficulty)}
+          >
+            {DIFFICULTY_LABEL[difficulty]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly CellUser[]; catCount: number }) {
   const paints = paintFor(puzzle);
   const given = new Set(puzzle.givens);
@@ -921,13 +936,22 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
     if (state === "cat" || state === "given") placed[puzzle.regions[index]!] = true;
   }
   return (
-    <div data-testid="progress" className="mb-1 flex items-end justify-center gap-px">
+    <div data-testid="progress" className="pointer-events-none absolute inset-x-0 top-0 z-10 flex -translate-y-[62%] items-end justify-center">
       <span className="sr-only">
         {catCount}/{puzzle.size}
       </span>
       {paints.map((paint, region) => (
-        <svg key={paint.color} viewBox="0 0 32 26" className="h-4 w-4 shrink-0" data-placed={placed[region] ? "true" : "false"} aria-hidden="true">
-          <path d="M6 16 9 5l6 8 5-8 6 11c2 4-1 8-8 8s-14-4-12-14Z" fill={paint.color} opacity={placed[region] ? 1 : 0.38} />
+        <svg
+          key={paint.color}
+          viewBox="0 0 32 28"
+          className="h-auto shrink-0"
+          style={{ width: `${60 / puzzle.size}%` }}
+          data-placed={placed[region] ? "true" : "false"}
+          aria-hidden="true"
+        >
+          <path d="M5 16 8.5 4.5 13 11 16 5.5 19 11 23.5 4.5 27 16c1.6 6-2 10-11 10S3.4 22 5 16Z" fill={paint.color} opacity={placed[region] ? 1 : 0.45} />
+          <path d="M9.2 8.2 12.2 12.2 9.6 11.2Z" fill="#fff" opacity={placed[region] ? 0.55 : 0.3} />
+          <path d="M22.8 8.2 19.8 12.2 22.4 11.2Z" fill="#fff" opacity={placed[region] ? 0.55 : 0.3} />
         </svg>
       ))}
     </div>
@@ -936,36 +960,38 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
 
 function RuleStrip() {
   return (
-    <div className="rule-strip mt-2 grid grid-cols-3 gap-1.5">
-      <RuleCard title="1色に1匹">
-        <MiniCells cells={["#ae704b", "#ae704b", "#6dbce7", "#ae704b", "cat", "#6dbce7", "#b0d995", "#b0d995", "#6dbce7"]} />
-      </RuleCard>
-      <RuleCard title={"行と列に\n1匹ずつ"}>
-        <MiniCells cells={["x", "x", "cat", "x", "cat", "x", "cat", "x", "x"]} />
-      </RuleCard>
-      <RuleCard title={"ネコ同士は\n隣接不可"}>
-        <MiniCells cells={["x", "x", "x", "x", "cat", "x", "x", "x", "x"]} />
-      </RuleCard>
+    <div className="rule-strip mt-2 rounded-[18px] bg-white px-2 py-2 shadow-[0_4px_14px_rgba(120,80,60,0.08)]">
+      <div className="grid grid-cols-3 gap-1.5">
+        <RuleCard title="1色に1匹">
+          <MiniCells cells={["#ae704b", "#ae704b", "#6dbce7", "#ae704b", "cat", "#6dbce7", "#b0d995", "#b0d995", "#6dbce7"]} />
+        </RuleCard>
+        <RuleCard title={"行と列に\n1匹ずつ"}>
+          <MiniCells cells={["x", "x", "cat", "x", "cat", "x", "cat", "x", "x"]} />
+        </RuleCard>
+        <RuleCard title={"ネコ同士は\n隣接不可"}>
+          <MiniCells cells={["x", "x", "x", "x", "cat", "x", "x", "x", "x"]} />
+        </RuleCard>
+      </div>
     </div>
   );
 }
 
 function RuleCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-1 rounded-xl bg-white px-1.5 py-1 shadow-[0_3px_8px_rgba(120,80,60,0.06)]">
+    <div className="flex items-center gap-1.5 px-0.5">
       {children}
-      <p className="min-w-0 text-[9px] leading-tight font-black whitespace-pre-line text-[#8d5e4a]">{title}</p>
+      <p className="min-w-0 text-[11px] leading-tight font-black whitespace-pre-line text-[#8d5e4a]">{title}</p>
     </div>
   );
 }
 
 function MiniCells({ cells }: { cells: string[] }) {
   return (
-    <div className="grid shrink-0 grid-cols-3 gap-px">
+    <div className="grid shrink-0 grid-cols-3 gap-0.5">
       {cells.map((cell, index) => (
-        <span key={index} className="flex h-2.5 w-2.5 items-center justify-center rounded-[2px]" style={{ background: cell === "x" || cell === "cat" ? "#c4a090" : cell }}>
-          {cell === "x" ? <span className="text-[7px] leading-none font-black text-[#f2ffff]">×</span> : null}
-          {cell === "cat" ? <span className="h-1.5 w-1.5 rounded-full bg-[#3d302c]" /> : null}
+        <span key={index} className="flex h-3.5 w-3.5 items-center justify-center rounded-[3px]" style={{ background: cell === "x" || cell === "cat" ? "#c4a090" : cell }}>
+          {cell === "x" ? <span className="text-[9px] leading-none font-black text-[#f2ffff]">×</span> : null}
+          {cell === "cat" ? <span className="h-2 w-2 rounded-full bg-[#3d302c]" /> : null}
         </span>
       ))}
     </div>

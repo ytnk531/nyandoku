@@ -28,7 +28,7 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await page.getByRole("button", { name: "スキップ" }).click();
   await expect(page.getByTestId("play-screen")).toBeVisible();
   await expect(page.getByTestId("env-badge")).toHaveCount(0);
-  await expect(page.getByText("にゃんどく").first()).toBeVisible();
+  await expect(page.getByTestId("difficulty-label")).toContainText("通常");
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
   await page.getByTestId("levels").click();
   await expect(page.getByRole("heading", { name: "通常レベル" })).toBeVisible();
@@ -45,6 +45,7 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: "レベル 2" })).toBeVisible();
 
+  await page.getByTestId("levels").click();
   await page.getByTestId("mode-hard").click();
   await expect(page.getByRole("heading", { name: "ハード レベル 1" })).toBeVisible();
   await expect(page.getByTestId("progress")).toContainText(`/${hard.size}`);
@@ -55,6 +56,7 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: "ハード レベル 2" })).toBeVisible();
 
+  await page.getByTestId("levels").click();
   await page.getByTestId("mode-ultra").click();
   await expect(page.getByRole("heading", { name: "超難問 レベル 1" })).toBeVisible();
   await expect(page.getByTestId("status")).toContainText("今回は固定ネコがありません。");
@@ -184,14 +186,16 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-look");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-clearer");
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
   await page.goto("/");
   await expectNoHorizontalScroll(page);
+  await page.getByTestId("levels").click();
   await page.getByTestId("mode-ultra").click();
   await expect(page.getByTestId("board")).toBeVisible();
   await expectNoHorizontalScroll(page);
+  await page.getByTestId("levels").click();
   await page.getByTestId("mode-hard").click();
   await page.getByTestId("levels").click();
   const wide = PUZZLES.filter((puzzle) => puzzle.difficulty === "hard" && puzzle.size === 11 && puzzle.level <= 100).sort(

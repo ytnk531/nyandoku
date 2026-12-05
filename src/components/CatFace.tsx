@@ -47,7 +47,7 @@ export function CatFace({ mood = "calm", lookX = 0, lookY = 0, replay = 0, hop =
 
   return (
     <span key={replayKey} data-mood={face} style={style} className={cn("cat-slot pointer-events-none inline-flex h-[72%] w-[72%] items-center justify-center", motion, hop && "cat-hop", className)}>
-      <img src={sprite.src} srcSet={sprite.srcSet} sizes={sizes} alt="" aria-hidden="true" draggable={false} data-avatar={cat} data-testid="cat-sprite" className="h-full w-full object-contain select-none" />
+      <img src={sprite.src} srcSet={sprite.srcSet} sizes={sizes} alt="" aria-hidden="true" draggable={false} data-avatar={cat} data-testid="cat-sprite" data-sprite={spriteName} className="h-full w-full object-contain select-none" />
       {worn.map((id) => {
         const box = placeAccessory(id, cat, spriteName);
         if (!box || !accessoryById(id)) return null;
@@ -112,7 +112,7 @@ export function MarkX({ className }: { className?: string }) {
 export function Niboshi({ className, filled }: { className?: string; filled: boolean }) {
   const body = filled ? "#f6af23" : "#c4bbb4";
   return (
-    <svg viewBox="0 0 52 24" aria-hidden="true" data-testid="life-heart" data-filled={filled ? "true" : "false"} className={cn("h-6 w-11", className)} opacity={filled ? 1 : 0.4}>
+    <svg viewBox="0 0 52 24" aria-hidden="true" data-testid="life-heart" data-filled={filled ? "true" : "false"} className={cn("h-9 w-16", className)} opacity={filled ? 1 : 0.4}>
       <path d="M6 12c1.2-5 8-8 18-7.2 6 .5 11 2.4 14 4.2-3 2-8 4.6-14 5.2C14 15.2 7.2 17 6 12Z" fill={body} />
       <path d="M37 12.2 50 5.2l-6.2 7 6.2 6.6-13-6.6Z" fill={body} />
       <circle cx="14" cy="10.5" r="1.3" fill={filled ? "#6a4524" : "#8d847c"} />

@@ -11,7 +11,7 @@ if (!puzzle) throw new Error("normal-1 is missing");
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-look");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-clearer");
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();
@@ -118,6 +118,9 @@ test("違うねこで煮干しが減り、3回でゲームオーバー、もう�
   await touchTap(page, wrong[1]!, 2);
   await expect(page.getByTestId("game-over")).toBeVisible();
   await expect(page.getByRole("heading", { name: "ゲームオーバー" })).toBeVisible();
+  const overCat = page.getByTestId("game-over").locator("[data-testid='cat-sprite']");
+  await expect(overCat).toHaveAttribute("data-sprite", "worried");
+  await expect(overCat).toHaveAttribute("src", /cat-worried/);
   await expect(page.getByTestId("game-over").locator("[data-mood='worry']")).toBeVisible();
   await expect(page.getByTestId("rating-row")).toHaveCount(0);
   await expect(page.getByTestId("paw-points")).toHaveText("0");
@@ -148,7 +151,7 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-look");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-clearer");
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();
