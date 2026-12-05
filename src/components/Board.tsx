@@ -2,7 +2,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { CatLook } from "../game/cat-mood.ts";
 import { paintFor } from "../game/palette.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
-import { CatFace, MarkX } from "./CatFace.tsx";
+import { CatFace, MarkX, SweatDrop } from "./CatFace.tsx";
 
 export type VisualState = "given" | "cat" | "mark" | "empty";
 
@@ -61,7 +61,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
             className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center shadow-[0_1px_2px_rgba(78,64,55,0.16)] ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}
             style={{
               backgroundColor: paints[region]?.color,
-              boxShadow: cellShadow(hinted, state === "given", conflict),
+              boxShadow: cellShadow(hinted, state === "given"),
             }}
           >
             <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}>
@@ -69,6 +69,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
               {state === "cat" || state === "given" ? (
                 <CatFace hop={cheer?.hopping.has(index) ?? false} {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
               ) : null}
+              {conflict ? <SweatDrop /> : null}
             </span>
           </button>
         );
@@ -77,14 +78,10 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
   );
 }
 
-function cellShadow(hinted: boolean, given: boolean, conflict: boolean): string {
-  const base = hinted
-    ? "0 0 0 2px #fffdf8, 0 0 0 5px #3d302c, 0 1px 2px rgba(78,64,55,0.16)"
-    : given
-      ? "inset 0 0 0 2px rgba(255,255,255,0.92), 0 1px 2px rgba(78,64,55,0.16)"
-      : "0 1px 2px rgba(78,64,55,0.16)";
-  if (!conflict) return base;
-  return `inset 0 0 0 2.5px rgba(214, 96, 104, 0.5), ${base}`;
+function cellShadow(hinted: boolean, given: boolean): string {
+  if (hinted) return "0 0 0 2px #fffdf8, 0 0 0 5px #3d302c, 0 1px 2px rgba(78,64,55,0.16)";
+  if (given) return "inset 0 0 0 2px rgba(255,255,255,0.92), 0 1px 2px rgba(78,64,55,0.16)";
+  return "0 1px 2px rgba(78,64,55,0.16)";
 }
 
 function catLook(

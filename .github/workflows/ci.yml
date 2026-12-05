@@ -1,0 +1,81 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy-dev:
+    name: deploy dev
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Publish nyandoku-dev, or skip when the token is missing
+        env:
+          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
+        run: |
+          if [ -z "${DEED_PAGE_TOKEN}" ]; then
+            echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、開発環境への公開を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加すると、次の main への push から自動で出ます。"
+            exit 0
+          fi
+          npm ci
+          npm run build:dev
+          npx tsx scripts/deploy-site.ts --site=nyandoku-dev
+
+  deploy-staging:
+    name: deploy staging
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Publish nyandoku-stg, or skip when the token is missing
+        env:
+          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
+        run: |
+          if [ -z "${DEED_PAGE_TOKEN}" ]; then
+            echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、ステージングへの公開を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加すると、次の main への push から自動で出ます。"
+            exit 0
+          fi
+          npm ci
+          npm run build:stg
+          npx tsx scripts/deploy-site.ts --site=nyandoku-stg

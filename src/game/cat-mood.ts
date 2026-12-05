@@ -94,7 +94,6 @@ export function isNear(size: number, from: number, to: number, reach = 2): boole
 
 export function presentMood(input: {
   given: boolean;
-  conflict: boolean;
   oneLeft: boolean;
   celebrate: boolean;
   drowsy: boolean;
@@ -106,7 +105,6 @@ export function presentMood(input: {
   if (input.reaction && input.reaction.until > input.now) {
     return { mood: input.reaction.mood, lookX: input.reaction.lookX, lookY: input.reaction.lookY };
   }
-  if (input.conflict) return { mood: "worry", lookX: 0, lookY: -0.5 };
   if (input.oneLeft) return { mood: "excited", lookX: 0, lookY: 0 };
   if (input.drowsy) return { mood: "drowsy", lookX: 0, lookY: 1.3 };
   return CALM;

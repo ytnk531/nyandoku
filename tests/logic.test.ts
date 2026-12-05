@@ -6,7 +6,7 @@ import { nextGuidance, tracePuzzle } from "../src/game/deduce.ts";
 import { attemptPuzzle, generateUnique, regionsAreConnected, singletonCount, SPECS } from "../src/game/generate.ts";
 import { QUOTAS, quotaTotal } from "../src/game/quotas.ts";
 import { ratePuzzle } from "../src/game/rate.ts";
-import { describeReport, evaluateBoard, formatTime, placedCats, solutionIndexes } from "../src/game/rules.ts";
+import { conflictStatus, describeReport, evaluateBoard, formatTime, placedCats, solutionIndexes } from "../src/game/rules.ts";
 import { adjacentPaintGap, paintFor, REGION_PALETTE } from "../src/game/palette.ts";
 import { polishPuzzle } from "../src/game/polish.ts";
 import { mulberry32 } from "../src/game/rng.ts";
@@ -38,6 +38,15 @@ describe("rules", () => {
     expect(diagonal.solved).toBe(false);
     expect(diagonal.conflictCells.sort((a, b) => a - b)).toEqual([1, 4]);
     expect(describeReport(sample, diagonal).some((line) => line.includes("ふれ"))).toBe(true);
+  });
+
+  it("names one broken rule, and says nothing once the cats fit", () => {
+    expect(conflictStatus(evaluateBoard(sample, [1]))).toBeNull();
+    expect(conflictStatus(evaluateBoard(sample, [1, 9]))).toBe("同じ列に2匹います");
+    expect(conflictStatus(evaluateBoard(sample, [1, 9, 13]))).toBe("同じ列に3匹います");
+    expect(conflictStatus(evaluateBoard(sample, [0, 2]))).toBe("同じ行に2匹います");
+    expect(conflictStatus(evaluateBoard(sample, [2, 11]))).toBe("同じ色に2匹います");
+    expect(conflictStatus(evaluateBoard(sample, [0, 5]))).toBe("隣り合っています");
   });
 
   it("uses a different color for every region", () => {

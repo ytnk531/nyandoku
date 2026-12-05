@@ -181,12 +181,11 @@ export function useCatLife({ size, given, awake, reduced }: UseCatLifeArgs) {
     redraw();
   }
 
-  function lookOf(index: number, flags: { conflict: boolean; oneLeft: boolean; celebrate: boolean }): CatLook & { replay: number } {
+  function lookOf(index: number, flags: { oneLeft: boolean; celebrate: boolean }): CatLook & { replay: number } {
     const now = Date.now();
     const reaction = reactions.current.get(index) ?? null;
     const look = presentMood({
       given: given.includes(index),
-      conflict: flags.conflict,
       oneLeft: flags.oneLeft,
       celebrate: flags.celebrate,
       drowsy: drowsy.current,

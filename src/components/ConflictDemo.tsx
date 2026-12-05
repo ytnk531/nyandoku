@@ -1,5 +1,5 @@
 import { REGION_PALETTE } from "../game/palette.ts";
-import { CatFace } from "./CatFace.tsx";
+import { CatFace, SweatDrop } from "./CatFace.tsx";
 
 const SIZE = 5;
 const TOP = 2;
@@ -81,7 +81,7 @@ function MiniBoard({ option }: { option: Option }) {
                 sizes="64px"
               />
             ) : null}
-            {option === "note" && cat ? <Sweat /> : null}
+            {option === "note" && cat ? <SweatDrop /> : null}
           </div>
         );
       })}
@@ -94,14 +94,6 @@ function lean(index: number): { x: number; y: number } {
   if (index === TOP) return { x: -0.85, y: -1 };
   if (index === BOTTOM) return { x: 0.85, y: 1 };
   return { x: 0, y: 0 };
-}
-
-function Sweat() {
-  return (
-    <svg viewBox="0 0 16 20" aria-hidden="true" className="absolute top-0.5 right-0.5 h-3.5 w-3">
-      <path d="M8 1.2 C8 1.2 2.2 9 2.2 12.2 a5.8 5.8 0 0 0 11.6 0 C13.8 9 8 1.2 8 1.2Z" fill="#b9e4f2" stroke="#5c3d32" strokeWidth="1.4" />
-    </svg>
-  );
 }
 
 function Link() {

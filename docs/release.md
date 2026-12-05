@@ -1,11 +1,11 @@
 # リリース
 
-にゃんどくは3つの公開先を分けます。
+にゃんどくは3つの公開先を分けます。公開の本体は GitHub の https://github.com/ytnk531/nyandoku です。`main` への push と pull request で検査が走り、`main` で検査が通ったあと開発とステージングへ出します。
 
 | 環境 | URL | いつ出るか |
 | --- | --- | --- |
-| 開発 | https://nyandoku-dev.deed.page/ | `main` へ push するたび。画面右上に DEV |
-| ステージング | https://nyandoku-stg.deed.page/ | `npm run check` と `npm run test:e2e` が通ったもの。画面右上に STG |
+| 開発 | https://nyandoku-dev.deed.page/ | `main` で検査が通ったあと。画面右上に DEV |
+| ステージング | https://nyandoku-stg.deed.page/ | `main` で検査が通ったあと。画面右上に STG |
 | 本番 | https://nyandoku.deed.page/ | 1日10回、その時点のステージングを昇格。印は出さない |
 
 開発のクリア演出は <https://nyandoku-stg.deed.page/?demo=clear> で、通常と超難問を切り替えて「もう一度」で再生できます。表情の見本は <https://nyandoku-stg.deed.page/?demo=faces> です。
@@ -22,7 +22,7 @@
 | 9:40、14:40、19:40 | 0:40、5:40、10:40 |
 | 11:20、16:20、21:20 | 2:20、7:20、12:20 |
 
-ステージングの `release.json` と本番の `release.json` の git の sha が同じなら、何もしません。違うときは、そのステージングの sha をチェックアウトし、本番向けビルドで e2e をもう一度通してから本番へ出します。ステージングのビルドをそのままコピーはしません。DEV や STG の印と、保存キーの違いが本番に入らないようにするためです。
+ステージングの `release.json` と本番の `release.json` の git の sha が同じなら、何もしません。違うときは、そのステージングの sha をチェックアウトし、`npm run check` と e2e をもう一度通してから本番へ出します。ステージングのビルドをそのままコピーはしません。DEV や STG の印と、保存キーの違いが本番に入らないようにするためです。昇格は `nyandoku-release-prod` のひとつだけが同時に走り、重なった回は待ちます。
 
 ## 大きく変わる変更
 
@@ -47,6 +47,24 @@ Release-Note: 2026-12-03-cats-and-clear
 
 どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。`Experience-Change` の無いコミットは止めません。
 
-## CI に必要なもの
+## GitHub Actions
 
-deed.page へ出すには、サイト所有者のトークンが要ります。トークンはリポジトリに置きません。GitHub Actions のシークレット `DEED_PAGE_TOKEN` に入れてください。これが無いと、開発・ステージング・本番の自動公開は失敗します。トークンは一度しか表示されないので、失うと今の URL を更新できません。
+| ワークフロー | いつ | すること |
+| --- | --- | --- |
+| `ci` | push と pull request | `npm ci`、Playwright の Chromium、`npm run check`、`npm run test:e2e`。依存とブラウザはキャッシュします。失敗したときは Playwright のレポートを残します |
+| `ci` の deploy dev | `main` で検査が通ったあと | https://nyandoku-dev.deed.page/ |
+| `ci` の deploy staging | `main` で検査が通ったあと | https://nyandoku-stg.deed.page/ |
+| `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
+
+## 所有者がやること
+
+履歴は SHA-1 です。GitHub のリポジトリも SHA-1 で作ってください。SHA-256 で作った空リポジトリには、この履歴を push できません。ハッシュアルゴリズムは作成後に変えられません。2026-12-03 に作られた https://github.com/ytnk531/nyandoku は SHA-256 です。空のままなら削除し、Private、SHA-1、デフォルトブランチ `main` で同じ名前を作り直してください。作り直したあとに、この `main` を push すると Actions が動きます。
+
+deed.page へ出すには、サイト所有者のトークンが要ります。トークンはリポジトリに置きません。次の場所へ、名前 `DEED_PAGE_TOKEN` で入れてください。
+
+1. https://github.com/ytnk531/nyandoku/settings/secrets/actions を開く
+2. 「New repository secret」を押す
+3. Name に `DEED_PAGE_TOKEN`、Secret に deed.page の所有者トークンを入れる
+4. 「Add secret」を押す
+
+トークンが無いあいだ、開発・ステージング・本番の公開ジョブは失敗せず、緑のまま通知を出して飛ばします。入れたあとの次の `main` への push から、開発とステージングは自動で出ます。本番は上の時刻か、「Actions」の `release prod` から「Run workflow」で昇格します。トークンは一度しか表示されないので、失うと今の URL を更新できません。

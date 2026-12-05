@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { cn } from "../lib/utils.ts";
 import { REACTION_MS, type CatMood } from "../game/cat-mood.ts";
 import { catSprite, spriteForMood } from "./cat-sprites.ts";
+import { useReducedMotion } from "./useReducedMotion.ts";
 
 type CatFaceProps = {
   mood?: CatMood;
@@ -51,6 +52,22 @@ function clampUnit(value: number): number {
   if (value > 1) return 1;
   if (value < -1) return -1;
   return value;
+}
+
+/** Small drop kept inside the cell. Still when the player prefers reduced motion. */
+export function SweatDrop() {
+  const reduced = useReducedMotion();
+  return (
+    <svg
+      viewBox="0 0 16 20"
+      aria-hidden="true"
+      data-testid="sweat"
+      data-sweat="true"
+      className={cn("pointer-events-none absolute top-[6%] right-[8%] h-[22%] w-[16%]", !reduced && "cat-sweat")}
+    >
+      <path d="M8 1.2 C8 1.2 2.2 9 2.2 12.2 a5.8 5.8 0 0 0 11.6 0 C13.8 9 8 1.2 8 1.2Z" fill="#b9e4f2" stroke="#5c3d32" strokeWidth="1.4" />
+    </svg>
+  );
 }
 
 export function MarkX({ className }: { className?: string }) {

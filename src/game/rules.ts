@@ -133,6 +133,26 @@ export function shadedCells(puzzle: Puzzle, cats: readonly number[]): Set<number
   return shade;
 }
 
+/** One line for the status bar. Null when no placed cat breaks a rule. */
+export function conflictStatus(report: BoardReport): string | null {
+  const column = widest(report, "col-multi");
+  if (column) return `同じ列に${column}匹います`;
+  const row = widest(report, "row-multi");
+  if (row) return `同じ行に${row}匹います`;
+  const region = widest(report, "region-multi");
+  if (region) return `同じ色に${region}匹います`;
+  if (report.issues.some((issue) => issue.type === "adjacent")) return "隣り合っています";
+  return null;
+}
+
+function widest(report: BoardReport, type: "col-multi" | "row-multi" | "region-multi"): number | null {
+  let count = 0;
+  for (const issue of report.issues) {
+    if (issue.type === type) count = Math.max(count, issue.count);
+  }
+  return count > 1 ? count : null;
+}
+
 export function describeReport(puzzle: Puzzle, report: BoardReport): string[] {
   if (report.solved) return ["すべての条件がそろいました。"];
 

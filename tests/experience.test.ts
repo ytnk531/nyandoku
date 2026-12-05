@@ -9,15 +9,14 @@ import { releaseNoteIds } from "../src/release/notes.ts";
 
 describe("cat reactions", () => {
   it("keeps a fixed cat asleep unless the clear celebration smiles", () => {
-    expect(presentMood({ given: true, conflict: true, oneLeft: true, celebrate: false, drowsy: true, now: 10, reaction: null }).mood).toBe("sleep");
-    expect(presentMood({ given: true, conflict: false, oneLeft: false, celebrate: true, drowsy: false, now: 10, reaction: null }).mood).toBe("smile");
+    expect(presentMood({ given: true, oneLeft: true, celebrate: false, drowsy: true, now: 10, reaction: null }).mood).toBe("sleep");
+    expect(presentMood({ given: true, oneLeft: false, celebrate: true, drowsy: false, now: 10, reaction: null }).mood).toBe("smile");
   });
 
-  it("lets a conflict win over excitement, and a short reaction win over both", () => {
-    expect(presentMood({ given: false, conflict: true, oneLeft: true, celebrate: false, drowsy: true, now: 10, reaction: null }).mood).toBe("worry");
+  it("keeps the ordinary face when a rule is broken, and lets a short reaction play", () => {
+    expect(presentMood({ given: false, oneLeft: true, celebrate: false, drowsy: true, now: 10, reaction: null }).mood).toBe("excited");
     const look = presentMood({
       given: false,
-      conflict: true,
       oneLeft: true,
       celebrate: false,
       drowsy: false,

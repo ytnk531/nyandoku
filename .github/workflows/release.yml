@@ -1,0 +1,98 @@
+name: release prod
+
+on:
+  schedule:
+    # 日本時間 8:00, 9:40, 11:20, 13:00, 14:40, 16:20, 18:00, 19:40, 21:20, 23:00
+    - cron: "0 23 * * *"
+    - cron: "40 0 * * *"
+    - cron: "20 2 * * *"
+    - cron: "0 4 * * *"
+    - cron: "40 5 * * *"
+    - cron: "20 7 * * *"
+    - cron: "0 9 * * *"
+    - cron: "40 10 * * *"
+    - cron: "20 12 * * *"
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nyandoku-release-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop when DEED_PAGE_TOKEN is missing
+        id: token
+        env:
+          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
+        run: |
+          if [ -z "${DEED_PAGE_TOKEN}" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、本番への昇格を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加してください。"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.token.outputs.present == 'true'
+        run: npm ci
+
+      - id: plan
+        if: steps.token.outputs.present == 'true'
+        run: npx tsx scripts/promote.ts
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+        with:
+          ref: ${{ steps.plan.outputs.sha }}
+          fetch-depth: 0
+
+      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+        run: npm ci
+
+      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+        run: npm run check
+
+      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+        run: npm run test:e2e
+        env:
+          VITE_NYANDOKU_ENV: production
+
+      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+        run: npx tsx scripts/deploy-site.ts --site=nyandoku
+        env:
+          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
+
+      - if: failure() && steps.token.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

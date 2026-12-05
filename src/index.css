@@ -146,6 +146,16 @@ button {
   50% { transform: translateY(-4%); }
 }
 
+.cat-sweat {
+  transform-origin: 50% 0;
+  animation: cat-sweat 480ms ease;
+}
+
+@keyframes cat-sweat {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+
 @keyframes clear-pop {
   0% { transform: scale(0.45); opacity: 0; }
   70% { transform: scale(1.06); opacity: 1; }
@@ -167,6 +177,7 @@ button {
   .cat-look,
   .cat-startle,
   .cat-bounce,
+  .cat-sweat,
   .clear-pop,
   .win-pop,
   .confetti-piece {

@@ -5,7 +5,7 @@ import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { nextGuidance } from "../game/deduce.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
-import { evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
+import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from "../game/types.ts";
 import { freshUser, recordFor, updateSave, type Change, type SaveFile, type Settings } from "../storage.ts";
 import { Board } from "./Board.tsx";
@@ -98,7 +98,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const moods = new Map(
     cats
       .filter((index) => !puzzle.givens.includes(index))
-      .map((index) => [index, life.lookOf(index, { conflict: conflictSet.has(index), oneLeft, celebrate: smiled.has(index) })] as const),
+      .map((index) => [index, life.lookOf(index, { oneLeft, celebrate: smiled.has(index) })] as const),
   );
 
   useEffect(() => {
@@ -477,11 +477,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         ) : (
           <p
             data-testid="status"
-            className={`mt-3 rounded-full px-4 py-3 text-center text-sm font-bold ${
-              conflictSet.size > 0 ? "bg-[#fde8ec] text-[#b14b5c]" : "bg-white text-[#7a635c] ring-1 ring-[#f0e4dc]"
-            }`}
+            aria-live="polite"
+            className="mt-3 rounded-full bg-white px-4 py-3 text-center text-sm font-bold text-[#7a635c] ring-1 ring-[#f0e4dc]"
           >
-            {status}
+            {conflictStatus(report) ?? status}
           </p>
         )}
       </section>
