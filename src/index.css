@@ -70,8 +70,17 @@ button {
 }
 
 .cat-slot {
+  position: relative;
   transform-origin: 50% 62%;
   transition: transform 140ms ease;
+}
+
+.cat-accessory {
+  filter: drop-shadow(0 0 0.6px #fffdf8) drop-shadow(0 0 0.6px #fffdf8);
+}
+
+.cat-accessory[data-outline="strong"] {
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fffdf8);
 }
 
 .cat-look {

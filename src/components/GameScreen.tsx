@@ -1,6 +1,7 @@
 import { CircleHelp, LayoutGrid, Lightbulb, Lock, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
+import { awardFor } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { nextGuidance } from "../game/deduce.ts";
@@ -9,10 +10,14 @@ import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/r
 import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from "../game/types.ts";
 import { UNLOCK_ALL } from "../env.ts";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
-import { freshUser, recordFor, updateSave, type Change, type SaveFile, type Settings } from "../storage.ts";
+import { flushOutbox } from "../feedback/flush.ts";
+import { buyAccessory, buyAvatar, clearedPuzzleIds, freshUser, isCleared, ratingFor, recordFor, recordRating, selectAvatar, stablePuzzleId, toggleAccessory, updateSave, type Change, type RatingValue, type SaveFile, type Settings } from "../storage.ts";
 import { Board } from "./Board.tsx";
-import { CatFace } from "./CatFace.tsx";
+import { CatFace, PawPrint } from "./CatFace.tsx";
+import { CatRoom } from "./CatRoom.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
+import { RatingBar } from "./RatingBar.tsx";
+import { SaveTools } from "./SaveTools.tsx";
 import { useCatLife } from "./useCatLife.ts";
 import { useCelebration } from "./useCelebration.ts";
 import { useReducedMotion } from "./useReducedMotion.ts";
@@ -22,7 +27,9 @@ type GameScreenProps = {
   save: SaveFile;
   resumed: boolean;
   onPlay: (puzzle: Puzzle) => void;
-  onClear: (elapsedMs: number, hintsUsed: number) => void;
+  onClear: (elapsedMs: number, hintsUsed: number, mistakes: number) => void;
+  onImport: (raw: string) => string | null;
+  onRated: () => void;
   onRules: () => void;
   onSettings: (patch: Partial<Settings>) => void;
 };
@@ -35,7 +42,7 @@ type Drag = {
   paintable: boolean;
 };
 
-export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, onSettings }: GameScreenProps) {
+export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, onSettings, onImport, onRated }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
   const [user, setUser] = useState<CellUser[]>(initial.user);
   const [history, setHistory] = useState<Change[][]>(initial.history);
@@ -43,14 +50,17 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [runningSince, setRunningSince] = useState<number | null>(() => (initial.timerActive ? Date.now() : null));
   const [now, setNow] = useState(() => Date.now());
   const [hintsUsed, setHintsUsed] = useState(initial.hintsUsed);
+  const [mistakes, setMistakes] = useState(initial.mistakes ?? 0);
   const [hintIndex, setHintIndex] = useState<number | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [levelsOpen, setLevelsOpen] = useState(false);
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [status, setStatus] = useState(() => openingStatus(puzzle, resumed, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
-  const [wasCleared] = useState(() => Boolean(save.cleared[puzzle.id]));
+  const [wasCleared] = useState(() => isCleared(save, puzzle.id));
   const [cheerFor, setCheerFor] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const userRef = useRef(user);
@@ -62,7 +72,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const cats = placedCats(puzzle, user);
   const report = evaluateBoard(puzzle, cats);
   const conflictSet = new Set(report.conflictCells);
-  const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed });
+  const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes });
   const levels = metasFor(puzzle.difficulty);
   if (!report.solved) seenUnsolved.current = true;
   if (!report.solved) {
@@ -105,7 +115,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   useEffect(() => {
     userRef.current = user;
-    live.current = { user, history, elapsedMs, runningSince, hintsUsed };
+    live.current = { user, history, elapsedMs, runningSince, hintsUsed, mistakes };
   });
 
   useEffect(() => {
@@ -144,7 +154,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     const frozen = fold(live.current).elapsedMs;
     setRunningSince(null);
     setElapsedMs(frozen);
-    const others = metasFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
+    const others = metasFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && isCleared(save, level.id)).length;
     const total = metasFor(puzzle.difficulty).length;
     const opened = openLevelCount(total, others + 1, UNLOCK_ALL) - openLevelCount(total, others, UNLOCK_ALL);
     setStatus(
@@ -152,8 +162,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
         : "クリアしました。準備ができたら次のレベルへ進みましょう。",
     );
-    onClear(frozen, live.current.hintsUsed);
-  }, [onClear, puzzle.difficulty, puzzle.id, report.solved, save.cleared, wasCleared]);
+    onClear(frozen, live.current.hintsUsed, live.current.mistakes);
+  }, [onClear, puzzle.difficulty, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
 
   function ensureTimer() {
     setRunningSince((current) => current ?? Date.now());
@@ -189,6 +199,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     const change = { index, prev, next };
     writeCells([change]);
     if (next === "cat") {
+      if (puzzle.solution[Math.floor(index / puzzle.size)] !== index % puzzle.size) setMistakes((count) => count + 1);
       primeCheerAudio();
       life.noticeCat(index, placedCats(puzzle, userRef.current));
     } else if (next === "mark") {
@@ -309,6 +320,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setElapsedMs(0);
     setRunningSince(null);
     setHintsUsed(0);
+    setMistakes(0);
     setHintIndex(null);
     won.current = false;
     life.touch();
@@ -328,16 +340,18 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     await navigator.clipboard?.writeText(text);
   }
 
-  const clearedIds = new Set(Object.keys(save.cleared));
-  const completed = levels.filter((level) => save.cleared[level.id] || (report.solved && level.id === puzzle.id)).length;
+  const clearedIds = clearedPuzzleIds(save);
+  const completed = levels.filter((level) => clearedIds.has(level.id) || (report.solved && level.id === puzzle.id)).length;
   const openCount = openLevelCount(levels.length, completed, UNLOCK_ALL);
-  const doneWithout = levels.filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
+  const doneWithout = levels.filter((level) => level.id !== puzzle.id && clearedIds.has(level.id)).length;
   const newly =
     report.solved && !wasCleared
       ? openLevelCount(levels.length, doneWithout + 1, UNLOCK_ALL) - openLevelCount(levels.length, doneWithout, UNLOCK_ALL)
       : 0;
   const upcoming = nextLevel(puzzle);
   const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);
+  const gained = report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
+  const currentRating = ratingFor(save, puzzle.id);
 
   return (
     <main data-testid="play-screen" className={`mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] ${report.solved && upcomingOpen ? "pb-24" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>
@@ -348,8 +362,17 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         <p className="text-sm font-black tracking-tight">にゃんどく</p>
         <button
           type="button"
+          data-testid="cat-room-open"
+          className="ml-auto flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-black text-[#3d302c] ring-1 ring-[#e7dacf]"
+          onClick={() => setRoomOpen(true)}
+        >
+          <PawPrint className="h-4 w-4 text-[#e07a5f]" />
+          <span data-testid="paw-points">{save.wallet.points}</span>
+        </button>
+        <button
+          type="button"
           data-testid="settings"
-          className="ml-auto rounded-full bg-white px-3 py-1.5 text-xs font-black text-[#7a635c] ring-1 ring-[#e7dacf]"
+          className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-[#7a635c] ring-1 ring-[#e7dacf]"
           onClick={() => setSettingsOpen(true)}
         >
           設定
@@ -419,6 +442,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               levels={levels}
               currentId={puzzle.id}
               clearedIds={clearedIds}
+              ratingOf={(id) => ratingFor(save, id)?.rating ?? null}
+              onEditRating={setEditingId}
+              editing={editingId ? <LevelRating puzzleId={editingId} save={save} onRated={onRated} /> : null}
               onPick={(next) => {
                 setLockNote(null);
                 setLevelsOpen(false);
@@ -434,6 +460,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               clearedIds={clearedIds}
               unlocked={openCount}
               lockNote={lockNote}
+              ratingOf={(id) => ratingFor(save, id)?.rating ?? null}
+              onEditRating={setEditingId}
+              editing={editingId ? <LevelRating puzzleId={editingId} save={save} onRated={onRated} /> : null}
               onPick={(next) => {
                 if (next.level > openCount) {
                   const message = `レベル ${next.level}はまだロックされています。`;
@@ -479,6 +508,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
             <p className="mt-2 text-sm font-black" data-testid="clear-time">
               クリアタイム {formatTime(shown)}
             </p>
+            {gained > 0 ? (
+              <p className="mt-1 text-sm font-black text-[#e07a5f]" data-testid="awarded-points">
+                +{gained}
+              </p>
+            ) : null}
             <p className="mt-2 text-sm leading-6 text-[#7a635c]">すべての行・列・色分けエリアにネコが1匹ずつ配置されています。</p>
             <div className="mt-3 grid gap-2">
               {upcomingOpen ? null : (
@@ -501,7 +535,30 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           </p>
         )}
       </section>
-      {report.solved && upcomingOpen && upcoming ? (
+      {report.solved && !playing ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="rounded-3xl bg-[#fffdf8]/95 p-2 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
+            <RatingBar
+              value={currentRating?.rating ?? null}
+              reasons={currentRating?.reasons ?? []}
+              text={currentRating?.text ?? ""}
+              onRate={(rating) => saveRating(puzzle.id, { rating, reasons: [] }, shown, mistakes, onRated)}
+              onReasons={(reasons) => saveRating(puzzle.id, { reasons }, shown, mistakes, onRated)}
+              onText={(text) => saveRating(puzzle.id, { text }, shown, mistakes, onRated)}
+            />
+          </div>
+          {upcomingOpen && upcoming ? (
+            <button
+              type="button"
+              data-testid="next-level"
+              className="h-12 w-full rounded-full bg-[#3d302c] text-base font-black text-white shadow-[0_10px_24px_rgba(61,48,44,0.28)]"
+              onClick={() => onPlay(upcoming)}
+            >
+              次へ
+            </button>
+          ) : null}
+        </div>
+      ) : report.solved && upcomingOpen && upcoming ? (
         <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
@@ -521,7 +578,22 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           fancy={puzzle.difficulty === "ultra"}
           reduced={reduced}
           seed={puzzle.level + cats.length}
+          points={gained}
           onSkip={cheer.skip}
+        />
+      ) : null}
+      {roomOpen ? (
+        <CatRoom
+          save={save}
+          onClose={() => setRoomOpen(false)}
+          onBuyCat={(id) => shop((file) => buyAvatar(file, id), onRated)}
+          onSelectCat={(id) => {
+            shop((file) => selectAvatar(file, id), onRated);
+          }}
+          onBuyItem={(id) => shop((file) => buyAccessory(file, id), onRated)}
+          onToggleItem={(id) => {
+            shop((file) => toggleAccessory(file, id), onRated);
+          }}
         />
       ) : null}
       {settingsOpen ? (
@@ -534,6 +606,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
               <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
             </div>
+            <SaveTools json={JSON.stringify(save)} onImport={onImport} />
             <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#3d302c] text-sm font-black text-white" onClick={() => setSettingsOpen(false)}>
               とじる
             </button>
@@ -541,6 +614,55 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         </div>
       ) : null}
     </main>
+  );
+}
+
+function shop(run: (file: SaveFile) => boolean, onRated: () => void): boolean {
+  let ok = false;
+  updateSave((file) => {
+    ok = run(file);
+  });
+  onRated();
+  return ok;
+}
+
+function saveRating(
+  puzzleId: string,
+  patch: { rating?: RatingValue; reasons?: string[]; text?: string },
+  solveMs: number | null,
+  mistakeCount: number | null,
+  onRated: () => void,
+) {
+  updateSave((file) => {
+    const current = ratingFor(file, puzzleId);
+    const rating = patch.rating ?? current?.rating;
+    if (!rating) return;
+    recordRating(file, puzzleId, {
+      rating,
+      reasons: patch.reasons ?? current?.reasons ?? [],
+      text: patch.text ?? current?.text ?? "",
+      solveMs,
+      mistakes: mistakeCount,
+    });
+  });
+  onRated();
+  void flushOutbox();
+}
+
+function LevelRating({ puzzleId, save, onRated }: { puzzleId: string; save: SaveFile; onRated: () => void }) {
+  const rating = ratingFor(save, puzzleId);
+  const best = save.progress.cleared[stablePuzzleId(puzzleId)]?.bestMs ?? null;
+  return (
+    <div className="mb-3 rounded-2xl bg-[#fff7f4] p-2 ring-1 ring-[#f0e4dc]">
+      <RatingBar
+        value={rating?.rating ?? null}
+        reasons={rating?.reasons ?? []}
+        text={rating?.text ?? ""}
+        onRate={(next) => saveRating(puzzleId, { rating: next, reasons: [] }, best, null, onRated)}
+        onReasons={(reasons) => saveRating(puzzleId, { reasons }, best, null, onRated)}
+        onText={(text) => saveRating(puzzleId, { text }, best, null, onRated)}
+      />
+    </div>
   );
 }
 
@@ -563,6 +685,9 @@ function LevelGrid({
   clearedIds,
   unlocked,
   lockNote,
+  ratingOf,
+  onEditRating,
+  editing,
   onPick,
 }: {
   difficulty: Difficulty;
@@ -571,6 +696,9 @@ function LevelGrid({
   clearedIds: Set<string>;
   unlocked: number;
   lockNote: string | null;
+  ratingOf?: (id: string) => RatingValue | null;
+  onEditRating?: (id: string) => void;
+  editing?: ReactNode;
   onPick: (puzzle: { id: string; level: number }) => void;
 }) {
   return (
@@ -586,35 +714,48 @@ function LevelGrid({
           {lockNote}
         </p>
       ) : null}
+      {editing}
       <div className="max-h-[68vh] overflow-y-auto pr-1">
         <div className="grid grid-cols-5 gap-2">
           {levels.map((level) => {
             const current = level.id === currentId;
             const cleared = clearedIds.has(level.id);
             const locked = level.level > unlocked;
+            const rating = ratingOf?.(level.id) ?? null;
             return (
-              <button
-                key={level.id}
-                type="button"
-                data-testid={`level-${level.id}`}
-                data-locked={locked ? "true" : "false"}
-                aria-current={current ? "true" : undefined}
-                className={`flex h-12 items-center justify-center rounded-2xl text-sm font-black ${
-                  locked
-                    ? "bg-[#f6f1ee] text-[#b7a59d]"
-                    : current
-                      ? "bg-[#3d302c] text-white"
-                      : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
-                }`}
-                onClick={() => onPick(level)}
-              >
-                <span className="flex flex-col items-center leading-none">
-                  <span>{level.level}</span>
-                  {locked ? <Lock className="mt-0.5 h-3 w-3" aria-hidden="true" /> : null}
-                </span>
-                {cleared ? <span className="sr-only">クリア済み</span> : null}
-                {locked ? <span className="sr-only">ロック</span> : null}
-              </button>
+              <div key={level.id} className="relative">
+                <button
+                  type="button"
+                  data-testid={`level-${level.id}`}
+                  data-locked={locked ? "true" : "false"}
+                  aria-current={current ? "true" : undefined}
+                  className={`flex h-12 w-full items-center justify-center rounded-2xl text-sm font-black ${
+                    locked
+                      ? "bg-[#f6f1ee] text-[#b7a59d]"
+                      : current
+                        ? "bg-[#3d302c] text-white"
+                        : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
+                  }`}
+                  onClick={() => onPick(level)}
+                >
+                  <span className="flex flex-col items-center leading-none">
+                    <span>{level.level}</span>
+                    {locked ? <Lock className="mt-0.5 h-3 w-3" aria-hidden="true" /> : null}
+                  </span>
+                  {cleared ? <span className="sr-only">クリア済み</span> : null}
+                  {locked ? <span className="sr-only">ロック</span> : null}
+                </button>
+                {rating && onEditRating ? (
+                  <button
+                    type="button"
+                    data-testid={`rating-mark-${level.id}`}
+                    className="absolute top-0.5 right-0.5 h-4 min-w-4 rounded-full bg-white px-0.5 text-[8px] leading-4 font-black text-[#3d302c]"
+                    onClick={() => onEditRating(level.id)}
+                  >
+                    {rating === "good" ? "G" : rating === "bad" ? "B" : "ふ"}
+                  </button>
+                ) : null}
+              </div>
             );
           })}
         </div>
@@ -701,7 +842,7 @@ function fold(state: { elapsedMs: number; runningSince: number | null }): { elap
   return { elapsedMs: state.elapsedMs + extra };
 }
 
-function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number }) {
+function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number; mistakes: number }) {
   const folded = fold(state);
   updateSave((file) => {
     file.lastPuzzleId = puzzle.id;
@@ -712,6 +853,7 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       elapsedMs: folded.elapsedMs,
       timerActive: state.runningSince !== null,
       hintsUsed: state.hintsUsed,
+      mistakes: state.mistakes,
     };
   });
 }

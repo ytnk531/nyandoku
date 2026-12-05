@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
-import { cn } from "../lib/utils.ts";
+import { accessoryBox, accessoryById, accessorySrc } from "../game/accessories.ts";
 import { REACTION_MS, type CatMood } from "../game/cat-mood.ts";
+import { cn } from "../lib/utils.ts";
+import { useAvatarLook } from "./AvatarContext.tsx";
 import { catSprite, spriteForMood } from "./cat-sprites.ts";
 import { useReducedMotion } from "./useReducedMotion.ts";
 
@@ -23,7 +25,9 @@ type CatFaceProps = {
 /** Approved bicolor face. The sprite and the motion start on the same frame. */
 export function CatFace({ mood = "calm", lookX = 0, lookY = 0, replay = 0, hop = false, lean = false, sleep = false, className, sizes = "32px" }: CatFaceProps) {
   const face: CatMood = sleep ? "sleep" : mood;
-  const sprite = catSprite(spriteForMood(face));
+  const look = useAvatarLook();
+  const sprite = catSprite(spriteForMood(face), look.avatar);
+  const worn = [look.equipped.head, look.equipped.face, look.equipped.neck].filter((id): id is string => Boolean(id));
   const looking = face === "look" || lean;
   const motion = motionClass(face, looking);
   const replayKey = replay > 0 && (face === "startle" || face === "tilt") ? replay : undefined;
@@ -35,7 +39,26 @@ export function CatFace({ mood = "calm", lookX = 0, lookY = 0, replay = 0, hop =
 
   return (
     <span key={replayKey} data-mood={face} style={style} className={cn("cat-slot pointer-events-none inline-flex h-[72%] w-[72%] items-center justify-center", motion, hop && "cat-hop", className)}>
-      <img src={sprite.src} srcSet={sprite.srcSet} sizes={sizes} alt="" aria-hidden="true" draggable={false} className="h-full w-full object-contain select-none" />
+      <img src={sprite.src} srcSet={sprite.srcSet} sizes={sizes} alt="" aria-hidden="true" draggable={false} data-avatar={look.avatar} data-testid="cat-sprite" className="h-full w-full object-contain select-none" />
+      {worn.map((id) => {
+        const box = accessoryBox(id);
+        if (!box || !accessoryById(id)) return null;
+        const strong = look.avatar === "kuro" && id === "glasses";
+        return (
+          <img
+            key={id}
+            src={accessorySrc(id)}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            data-testid="accessory"
+            data-item={id}
+            data-outline={strong ? "strong" : "soft"}
+            className="cat-accessory pointer-events-none absolute max-w-none select-none"
+            style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%` }}
+          />
+        );
+      })}
     </span>
   );
 }

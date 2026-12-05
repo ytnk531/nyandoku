@@ -24,10 +24,11 @@ type ClearCelebrationProps = {
   fancy: boolean;
   reduced: boolean;
   seed: number;
+  points?: number;
   onSkip: () => void;
 };
 
-export function ClearCelebration({ elapsed, burstAt, titleAt, fancy, reduced, seed, onSkip }: ClearCelebrationProps) {
+export function ClearCelebration({ elapsed, burstAt, titleAt, fancy, reduced, seed, points = 0, onSkip }: ClearCelebrationProps) {
   const pieces = useMemo(() => buildPieces(seed, fancy, reduced), [seed, fancy, reduced]);
   const burst = elapsed >= burstAt;
   const title = elapsed >= titleAt;
@@ -64,6 +65,11 @@ export function ClearCelebration({ elapsed, burstAt, titleAt, fancy, reduced, se
             className={`clear-pop rounded-[28px] bg-[#fffdf8]/92 px-8 py-4 text-5xl font-black tracking-tight text-[#3d302c] shadow-[0_16px_40px_rgba(61,48,44,0.18)] ${reduced ? "clear-still" : ""}`}
           >
             クリア！
+            {points > 0 ? (
+              <span data-testid="clear-points" className="mt-1 block text-center text-lg text-[#e07a5f]">
+                +{points}
+              </span>
+            ) : null}
           </span>
         </span>
       ) : null}

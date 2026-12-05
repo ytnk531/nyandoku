@@ -1,0 +1,88 @@
+import { useState } from "react";
+
+type SaveToolsProps = {
+  json: string;
+  onImport: (raw: string) => string | null;
+};
+
+export function SaveTools({ json, onImport }: SaveToolsProps) {
+  const [mode, setMode] = useState<"idle" | "export" | "import">("idle");
+  const [text, setText] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(json);
+      setMessage("コピーしました。");
+    } catch {
+      setMessage("コードを選んでコピーしてください。");
+    }
+  }
+
+  function download() {
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nyandoku-save.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function load(raw: string) {
+    const error = onImport(raw);
+    setMessage(error ?? "読み込みました。");
+    if (!error) setMode("idle");
+  }
+
+  return (
+    <div className="mt-3 grid gap-2">
+      <p data-testid="privacy-note" className="text-[11px] leading-5 font-bold text-[#7a635c]">
+        問題の評価は任意で、匿名です。送るのは問題のID、選んだ理由、自由記述、クリア時間、ミスの回数、ランダムな端末IDだけです。名前やアカウントは使いません。
+      </p>
+      {mode === "idle" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" data-testid="save-export" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => setMode("export")}>
+            セーブデータを書き出す
+          </button>
+          <button type="button" data-testid="save-import-open" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => setMode("import")}>
+            読み込む
+          </button>
+        </div>
+      ) : null}
+      {mode === "export" ? (
+        <div>
+          <textarea data-testid="save-code" readOnly value={json} className="h-24 w-full rounded-2xl bg-white p-2 text-[10px] leading-4 ring-1 ring-[#e7dacf]" />
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" data-testid="save-copy" className="h-10 rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => void copy()}>
+              コピー
+            </button>
+            <button type="button" data-testid="save-download" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={download}>
+              ファイルで保存
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {mode === "import" ? (
+        <div>
+          <textarea data-testid="save-import-text" value={text} placeholder="書き出したコードを貼り付け" className="h-24 w-full rounded-2xl bg-white p-2 text-[10px] leading-4 ring-1 ring-[#e7dacf]" onChange={(event) => setText(event.target.value)} />
+          <input
+            data-testid="save-import-file"
+            type="file"
+            accept="application/json,.json"
+            className="mt-2 block w-full text-xs"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              void file.text().then((raw) => setText(raw));
+            }}
+          />
+          <button type="button" data-testid="save-import" className="mt-2 h-10 w-full rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => load(text)}>
+            このデータに置き換える
+          </button>
+        </div>
+      ) : null}
+      {message ? <p className="text-xs font-bold text-[#2f8f6e]">{message}</p> : null}
+    </div>
+  );
+}

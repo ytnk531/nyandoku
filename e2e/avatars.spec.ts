@@ -1,0 +1,76 @@
+import { existsSync, readFileSync } from "node:fs";
+import type { Puzzle } from "../src/game/types.ts";
+import { expect, test } from "./fixture.ts";
+import { finishCelebration, levelTitle, placeSolution } from "./helpers.ts";
+
+const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
+const scores = JSON.parse(readFileSync(new URL("../src/data/level-scores.json", import.meta.url), "utf8")) as Record<string, { tier?: string }>;
+const TIER_BONUS: Record<string, number> = { singles: 0, lock: 8, contra: 16, nested: 28, unsolved: 0 };
+
+function awardFor(puzzle: Puzzle): number {
+  const tier = scores[puzzle.id]?.tier ?? "singles";
+  return 10 + (TIER_BONUS[tier] ?? 0) + Math.max(0, puzzle.size - 6) * 3 + 5;
+}
+
+test("初めてのクリアでポイントが増え、選んだねこと小物が盤に残る", async ({ page }) => {
+  test.setTimeout(180_000);
+  const first = puzzles.find((puzzle) => puzzle.id === "normal-1");
+  expect(first).toBeTruthy();
+  await page.addInitScript(() => {
+    localStorage.setItem("nyandoku-rules-seen", "1");
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: levelTitle(first!), exact: true })).toBeVisible();
+
+  let expected = 0;
+  for (let level = 1; level <= 8; level += 1) {
+    const puzzle = puzzles.find((item) => item.id === `normal-${level}`);
+    expect(puzzle).toBeTruthy();
+    await placeSolution(page, puzzle!);
+    const gain = awardFor(puzzle!);
+    await expect(page.getByTestId("clear-points")).toHaveText(`+${gain}`);
+    await finishCelebration(page);
+    expected += gain;
+    await expect(page.getByTestId("paw-points")).toHaveText(String(expected));
+    if (level < 8) {
+      await page.getByTestId("next-level").click();
+      await expect(page.getByRole("heading", { name: levelTitle({ difficulty: "normal", level: level + 1 }), exact: true })).toBeVisible();
+    }
+  }
+
+  await page.getByTestId("cat-room-open").click();
+  await expect(page.getByTestId("cat-grid")).toBeVisible();
+  const grid = await page.getByTestId("cat-grid").boundingBox();
+  const viewport = page.viewportSize();
+  expect(grid).toBeTruthy();
+  expect(viewport).toBeTruthy();
+  expect(grid!.y + grid!.height).toBeLessThanOrEqual(viewport!.height);
+  await page.getByTestId("avatar-chatora").click();
+  await page.getByTestId("avatar-buy").click();
+  await page.getByTestId("avatar-chatora").click();
+  await expect(page.getByTestId("avatar-chatora")).toHaveAttribute("data-selected", "true");
+
+  await page.getByTestId("tab-style").click();
+  await expect(page.getByTestId("style-preview")).toBeVisible();
+  const items = await page.getByTestId("item-grid").boundingBox();
+  expect(items).toBeTruthy();
+  expect(items!.y + items!.height).toBeLessThanOrEqual(viewport!.height);
+  await page.getByTestId("item-collar-red-bell").click();
+  await page.getByTestId("avatar-buy").click();
+  await page.getByTestId("item-collar-red-bell").click();
+  await expect(page.getByTestId("item-collar-red-bell")).toHaveAttribute("data-equipped", "true");
+  if (existsSync("/opt/cursor/artifacts")) {
+    await page.screenshot({ path: "/opt/cursor/artifacts/cat-room-pixel7.png" });
+  }
+  await page.getByTestId("cat-room-close").click();
+  await expect(page.locator("[data-avatar='chatora']").first()).toBeVisible();
+  await expect(page.locator("[data-item='collar-red-bell']").first()).toBeVisible();
+  if (existsSync("/opt/cursor/artifacts")) {
+    await page.screenshot({ path: "/opt/cursor/artifacts/board-chatora-pixel7.png" });
+  }
+
+  await page.reload();
+  await expect(page.locator("[data-avatar='chatora']").first()).toBeVisible();
+  await expect(page.locator("[data-item='collar-red-bell']").first()).toBeVisible();
+  await expect(page.getByTestId("paw-points")).toHaveText(String(expected - 80 - 40));
+});

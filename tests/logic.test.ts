@@ -175,13 +175,16 @@ describe("built-in puzzles", () => {
       games: {},
       lastPuzzleId: kept?.id ?? dropped!.id,
     });
-    expect(migrated.version).toBe(2);
-    expect(Object.values(migrated.cleared).some((record) => record.elapsedMs === 1000)).toBe(false);
+    expect(migrated.schemaVersion).toBe(3);
+    expect(Object.values(migrated.progress.cleared).some((record) => record.bestMs === 1000)).toBe(false);
     if (kept) {
-      expect(migrated.cleared[migrated.lastPuzzleId!]?.elapsedMs).toBe(4200);
+      const hash = LEGACY_MAP[kept.id];
+      expect(hash).toBeTruthy();
+      expect(migrated.progress.cleared[hash!]?.bestMs).toBe(4200);
+      expect(migrated.lastPuzzleId).toBe(CATALOG.find((meta) => meta.hash === hash)?.id ?? null);
     } else {
       expect(migrated.lastPuzzleId).toBeNull();
-      expect(migrated.cleared).toEqual({});
+      expect(migrated.progress.cleared).toEqual({});
     }
   });
 
@@ -198,8 +201,8 @@ describe("built-in puzzles", () => {
       CATALOG,
     );
     expect(migrated.lastPuzzleId).toBe(meta.id);
-    expect(migrated.cleared[meta.id]?.elapsedMs).toBe(4200);
-    expect(Object.values(migrated.cleared).some((record) => record.elapsedMs === 1000)).toBe(false);
+    expect(migrated.progress.cleared[meta.hash]?.bestMs).toBe(4200);
+    expect(Object.values(migrated.progress.cleared).some((record) => record.bestMs === 1000)).toBe(false);
   });
 });
 

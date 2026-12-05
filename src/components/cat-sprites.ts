@@ -1,3 +1,5 @@
+import { accessorySrc } from "../game/accessories.ts";
+import { knownAvatar } from "../game/avatars.ts";
 import type { CatMood } from "../game/cat-mood.ts";
 
 export const CAT_SPRITES = ["normal", "smile", "sleep", "worried", "blink", "surprised"] as const;
@@ -15,22 +17,39 @@ export function spriteForMood(mood: CatMood): CatSpriteName {
   return "normal";
 }
 
-export function catSprite(name: CatSpriteName): { src: string; srcSet: string } {
+export function catSprite(name: CatSpriteName, avatar = "hachiware"): { src: string; srcSet: string } {
+  const id = knownAvatar(avatar);
+  const file = (width: number) => (id === "hachiware" ? `/cats/cat-${name}-${width}.webp` : `/cats/${id}/cat-${name}-${width}.webp`);
   return {
-    src: `/cats/cat-${name}-128.webp`,
-    srcSet: WIDTHS.map((width) => `/cats/cat-${name}-${width}.webp ${width}w`).join(", "),
+    src: file(128),
+    srcSet: WIDTHS.map((width) => `${file(width)} ${width}w`).join(", "),
   };
 }
 
-/** Decode every expression before a swap, so the face never flashes empty. */
-export function preloadCatSprites(): void {
+/** Decode the selected cat only, so the face never flashes empty. */
+export function preloadCatSprites(avatar = "hachiware"): void {
   if (typeof window === "undefined") return;
   for (const name of CAT_SPRITES) {
     for (const width of WIDTHS) {
       const image = new Image();
       image.decoding = "async";
-      image.src = `/cats/cat-${name}-${width}.webp`;
+      image.src = spriteFile(avatar, name, width);
       void image.decode?.().catch(() => undefined);
     }
   }
+}
+
+export function preloadAccessories(ids: readonly string[]): void {
+  if (typeof window === "undefined") return;
+  for (const id of ids) {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = accessorySrc(id);
+    void image.decode?.().catch(() => undefined);
+  }
+}
+
+function spriteFile(avatar: string, name: CatSpriteName, width: number): string {
+  const id = knownAvatar(avatar);
+  return id === "hachiware" ? `/cats/cat-${name}-${width}.webp` : `/cats/${id}/cat-${name}-${width}.webp`;
 }

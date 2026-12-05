@@ -1,0 +1,148 @@
+import { useState } from "react";
+import { ACCESSORIES, accessorySrc, type AccessorySlot } from "../game/accessories.ts";
+import { CATS } from "../game/avatars.ts";
+import { CatFace, PawPrint } from "./CatFace.tsx";
+import type { SaveFile } from "../storage.ts";
+
+type CatRoomProps = {
+  save: SaveFile;
+  onClose: () => void;
+  onBuyCat: (id: string) => boolean;
+  onSelectCat: (id: string) => void;
+  onBuyItem: (id: string) => boolean;
+  onToggleItem: (id: string) => void;
+};
+
+type Pending = { kind: "cat" | "item"; id: string; name: string; price: number };
+
+const SLOT_LABEL: Record<AccessorySlot, string> = { head: "あたま", face: "かお", neck: "くび" };
+
+export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onToggleItem }: CatRoomProps) {
+  const [tab, setTab] = useState<"cats" | "style">("cats");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const points = save.wallet.points;
+
+  function ask(next: Pending) {
+    setPending(next);
+  }
+
+  function confirm() {
+    if (!pending) return;
+    const bought = pending.kind === "cat" ? onBuyCat(pending.id) : onBuyItem(pending.id);
+    if (bought) setPending(null);
+  }
+
+  return (
+    <div data-testid="cat-room" className="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-[#fff6f2] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-2">
+        <h2 className="text-lg font-black">ねこ部屋</h2>
+        <p className="flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-black" data-testid="room-points">
+          <PawPrint className="h-4 w-4 text-[#e07a5f]" />
+          {points}
+        </p>
+        <button type="button" data-testid="cat-room-close" className="ml-auto h-9 rounded-full bg-[#3d302c] px-4 text-xs font-black text-white" onClick={onClose}>
+          とじる
+        </button>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" data-testid="tab-cats" aria-selected={tab === "cats"} className={tabClass(tab === "cats")} onClick={() => setTab("cats")}>
+          ねこ
+        </button>
+        <button type="button" data-testid="tab-style" aria-selected={tab === "style"} className={tabClass(tab === "style")} onClick={() => setTab("style")}>
+          おしゃれ
+        </button>
+      </div>
+      {tab === "cats" ? (
+        <div data-testid="cat-grid" className="mt-3 grid grid-cols-4 gap-2">
+          {CATS.map((cat) => {
+            const owned = save.avatars.owned.includes(cat.id);
+            const selected = save.avatars.selected === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                data-testid={`avatar-${cat.id}`}
+                data-owned={owned ? "true" : "false"}
+                data-selected={selected ? "true" : "false"}
+                className={`flex flex-col items-center rounded-2xl bg-white px-1 py-1.5 ring-1 ${selected ? "ring-[#3d302c]" : "ring-[#f0e4dc]"}`}
+                onClick={() => {
+                  if (owned) {
+                    onSelectCat(cat.id);
+                    setPending(null);
+                    return;
+                  }
+                  ask({ kind: "cat", id: cat.id, name: cat.name, price: cat.price });
+                }}
+              >
+                <img src={portrait(cat.id)} alt="" className={`h-12 w-12 object-contain ${owned ? "" : "brightness-0 opacity-70"}`} />
+                <span className="mt-0.5 text-[10px] font-black leading-tight">{cat.name}</span>
+                <span className="text-[10px] font-bold text-[#7a635c]">{owned ? (selected ? "使用中" : "所持") : cat.price}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mt-3">
+          <div data-testid="style-preview" className="mx-auto flex h-28 w-28 items-center justify-center overflow-hidden">
+            <CatFace className="h-28 w-28" sizes="112px" />
+          </div>
+          <div data-testid="item-grid" className="mt-2 grid grid-cols-5 gap-1.5">
+            {ACCESSORIES.map((item) => {
+              const owned = save.accessories.owned.includes(item.id);
+              const equipped = save.accessories.equipped[item.slot] === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`item-${item.id}`}
+                  data-owned={owned ? "true" : "false"}
+                  data-equipped={equipped ? "true" : "false"}
+                  className={`flex flex-col items-center rounded-xl bg-white px-0.5 py-1 ring-1 ${equipped ? "ring-[#3d302c]" : "ring-[#f0e4dc]"}`}
+                  onClick={() => {
+                    if (owned) {
+                      onToggleItem(item.id);
+                      setPending(null);
+                      return;
+                    }
+                    ask({ kind: "item", id: item.id, name: item.name, price: item.price });
+                  }}
+                >
+                  <img src={accessorySrc(item.id)} alt="" className={`h-9 w-9 object-contain ${owned ? "" : "brightness-0 opacity-70"}`} />
+                  <span className="text-[9px] font-bold text-[#8b746d]">{SLOT_LABEL[item.slot]}</span>
+                  <span className="text-[10px] font-black leading-tight">{owned ? (equipped ? "装備" : item.name) : item.price}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {pending ? (
+        <div data-testid="avatar-confirm" className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-3xl bg-white p-3 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
+          {points >= pending.price ? (
+            <p className="text-sm font-black">{pending.name}を {pending.price} にくきゅうで解放します。</p>
+          ) : (
+            <p className="text-sm font-black">
+              {pending.name}は {pending.price} にくきゅうです。あと {pending.price - points} たりません。
+            </p>
+          )}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" data-testid="avatar-cancel" className="h-10 rounded-full bg-[#f3eeeb] text-sm font-black" onClick={() => setPending(null)}>
+              やめる
+            </button>
+            <button type="button" data-testid="avatar-buy" disabled={points < pending.price} className="h-10 rounded-full bg-[#3d302c] text-sm font-black text-white disabled:opacity-40" onClick={confirm}>
+              解放する
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function tabClass(active: boolean): string {
+  return `h-9 rounded-full text-sm font-black ${active ? "bg-[#3d302c] text-white" : "bg-white text-[#7a635c] ring-1 ring-[#e7dacf]"}`;
+}
+
+function portrait(id: string): string {
+  return id === "hachiware" ? "/cats/cat-normal-128.webp" : `/cats/${id}/cat-normal-128.webp`;
+}

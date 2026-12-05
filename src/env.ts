@@ -26,7 +26,9 @@ export function unlockAllFrom(value: string | undefined): boolean {
 export const APP_ENV: AppEnv = appEnvFrom(import.meta.env.VITE_NYANDOKU_ENV);
 export const UNLOCK_ALL = unlockAllFrom(import.meta.env.VITE_UNLOCK_ALL);
 export const STORAGE_PREFIX = storagePrefix(APP_ENV);
-export const STORAGE_KEY = `${STORAGE_PREFIX}-save-v2`;
+export const STORAGE_KEY = `${STORAGE_PREFIX}-save-v3`;
+/** Left in place after migration. Do not delete it. */
+export const LEGACY_SAVE_KEY = `${STORAGE_PREFIX}-save-v2`;
 export const RULES_KEY = `${STORAGE_PREFIX}-rules-seen`;
 export const NOTES_KEY = `${STORAGE_PREFIX}-notes-seen`;
 export const ENV_BADGE = envBadge(APP_ENV);

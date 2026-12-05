@@ -3,9 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
 import { registerServiceWorker } from "./pwa.ts";
-import { preloadCatSprites } from "./components/cat-sprites.ts";
 
-preloadCatSprites();
 registerServiceWorker();
 
 createRoot(document.getElementById("root")!).render(

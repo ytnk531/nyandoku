@@ -10,7 +10,7 @@
 
 開発のクリア演出は <https://nyandoku-stg.deed.page/?demo=clear> で、通常と超難問を切り替えて「もう一度」で再生できます。表情の見本は <https://nyandoku-stg.deed.page/?demo=faces> です。
 
-保存キーと Service Worker のキャッシュ名は環境ごとに違います。本番の保存キーは `nyandoku-save-v2` のままです。開発は `nyandoku-dev-`、ステージングは `nyandoku-stg-` で始まります。サイトのホストも別なので、端末の中では混ざりません。
+保存キーと Service Worker のキャッシュ名は環境ごとに違います。いまの保存キーは `nyandoku-save-v3` です。以前の `nyandoku-save-v2` は移行の控えとして残し、消しません。開発は `nyandoku-dev-`、ステージングは `nyandoku-stg-` で始まります。サイトのホストも別なので、端末の中では混ざりません。形の詳細は `docs/save-data.md` です。
 
 開発とステージングは、帯を見比べられるように全レベルが最初から開きます。レベル一覧には難しさ、解きごたえ、ソルバーの段が出て、番号かスライダーで飛びます。この印と全開放は `VITE_UNLOCK_ALL` を付けた `build:dev` と `build:stg` だけです。本番の `npm run build` には付けないので、解放は最初の10問と、クリアごとに5問のままです。分布は `docs/difficulty-bands.md` です。
 

@@ -1,8 +1,31 @@
-import { STORAGE_KEY } from "./env.ts";
+import aliasesData from "./data/puzzle-aliases.json";
+import { accessoryById, type Equipped } from "./game/accessories.ts";
+import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
+import { awardFor } from "./game/points.ts";
 import type { CellUser, Puzzle } from "./game/types.ts";
+import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
+import { mirrorSave } from "./persist.ts";
 
 export { STORAGE_KEY };
+
+export const SCHEMA_VERSION = 3;
+
+const ALIASES = aliasesData as Record<string, string>;
+const KNOWN_TOP = new Set([
+  "schemaVersion",
+  "createdAt",
+  "updatedAt",
+  "progress",
+  "wallet",
+  "avatars",
+  "accessories",
+  "ratings",
+  "feedback",
+  "settings",
+  "lastPuzzleId",
+  "games",
+]);
 
 export type Settings = {
   shade: boolean;
@@ -25,28 +48,68 @@ export type GameRecord = {
   elapsedMs: number;
   timerActive: boolean;
   hintsUsed: number;
+  mistakes?: number;
 };
 
-export type ClearRecord = {
-  elapsedMs: number;
-  hintsUsed: number;
+export type ClearEntry = {
+  firstClearedAt: string;
+  bestMs?: number;
+  hintsUsed?: number;
+};
+
+export type EarnEntry = {
+  puzzleId: string;
+  points: number;
+  at: string;
+};
+
+export type RatingValue = "good" | "ok" | "bad";
+
+export type RatingRecord = {
+  rating: RatingValue;
+  reasons: string[];
+  text: string;
+  at: string;
+  sentAt?: string;
+};
+
+export type OutboxItem = {
+  puzzleId: string;
+  rating: RatingValue;
+  reasons: string[];
+  text: string;
+  at: string;
+  solveMs: number | null;
+  mistakes: number | null;
 };
 
 export type SaveFile = {
-  version: 2;
+  schemaVersion: 3;
+  createdAt: string;
+  updatedAt: string;
+  progress: { cleared: Record<string, ClearEntry> };
+  wallet: { points: number; earnedLog: EarnEntry[] };
+  avatars: { owned: string[]; selected: string };
+  accessories: { owned: string[]; equipped: Equipped };
+  ratings: Record<string, RatingRecord>;
+  feedback: { installId: string; outbox: OutboxItem[] };
   settings: Settings;
   lastPuzzleId: string | null;
   games: Record<string, GameRecord>;
-  cleared: Record<string, ClearRecord>;
 };
 
-type StoredSave = {
-  version?: number;
-  settings?: Partial<Settings>;
-  lastPuzzleId?: string | null;
-  games?: Record<string, GameRecord>;
-  cleared?: Record<string, ClearRecord>;
+export type LoadPlan = {
+  save: SaveFile;
+  readOnly: boolean;
+  writes: { key: string; value: string }[];
 };
+
+type Store = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+
+let readOnlySave = false;
 
 export const DEFAULT_SETTINGS: Settings = {
   shade: true,
@@ -55,76 +118,232 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
 };
 
-export function emptySave(): SaveFile {
+export function emptySave(now = new Date().toISOString()): SaveFile {
   return {
-    version: 2,
+    schemaVersion: SCHEMA_VERSION,
+    createdAt: now,
+    updatedAt: now,
+    progress: { cleared: {} },
+    wallet: { points: 0, earnedLog: [] },
+    avatars: { owned: ["hachiware"], selected: "hachiware" },
+    accessories: { owned: [], equipped: {} },
+    ratings: {},
+    feedback: { installId: newId(), outbox: [] },
     settings: { ...DEFAULT_SETTINGS },
     lastPuzzleId: null,
     games: {},
-    cleared: {},
   };
 }
 
-/** Map a version-1 save onto the current catalog. Ids that no longer exist are dropped. */
-export function migrateSave(
-  stored: StoredSave,
-  legacyMap: Record<string, string> = LEGACY_MAP,
-  metas: readonly Pick<PuzzleMeta, "id" | "hash">[] = CATALOG,
-): SaveFile {
-  const base = emptySave();
-  const settings = { ...DEFAULT_SETTINGS, ...stored.settings };
-  if (stored.version === 2) {
-    return {
-      version: 2,
-      settings,
-      lastPuzzleId: typeof stored.lastPuzzleId === "string" ? stored.lastPuzzleId : null,
-      games: stored.games ?? {},
-      cleared: stored.cleared ?? {},
-    };
-  }
-  if (stored.version !== 1) return { ...base, settings };
-  const hashToId = new Map(metas.map((meta) => [meta.hash, meta.id]));
-  const remap = (id: string): string | null => {
-    const hash = legacyMap[id];
-    if (!hash) return null;
-    return hashToId.get(hash) ?? null;
-  };
-  const cleared: Record<string, ClearRecord> = {};
-  for (const [id, record] of Object.entries(stored.cleared ?? {})) {
-    const next = remap(id);
-    if (!next || !record) continue;
-    const previous = cleared[next];
-    if (!previous || record.elapsedMs < previous.elapsedMs) cleared[next] = record;
-  }
-  const games: Record<string, GameRecord> = {};
-  for (const [id, game] of Object.entries(stored.games ?? {})) {
-    const next = remap(id);
-    if (!next || !game || games[next]) continue;
-    games[next] = { ...game, puzzleId: next };
-  }
-  const last = typeof stored.lastPuzzleId === "string" ? remap(stored.lastPuzzleId) : null;
-  return { version: 2, settings, lastPuzzleId: last, games, cleared };
+export function stablePuzzleId(puzzleId: string, metas: readonly PuzzleMeta[] = CATALOG): string {
+  return metas.find((meta) => meta.id === puzzleId)?.hash ?? puzzleId;
 }
 
-export function freshUser(size: number): CellUser[] {
-  return Array.from({ length: size * size }, () => "empty");
+export function isCleared(save: SaveFile, puzzleId: string, metas: readonly PuzzleMeta[] = CATALOG, aliases: Record<string, string> = ALIASES): boolean {
+  const stable = stablePuzzleId(puzzleId, metas);
+  if (save.progress?.cleared?.[stable] || save.progress?.cleared?.[puzzleId]) return true;
+  for (const [oldId, nextId] of Object.entries(aliases)) {
+    if (nextId === stable && save.progress?.cleared?.[oldId]) return true;
+  }
+  return false;
+}
+
+export function clearedPuzzleIds(save: SaveFile, metas: readonly PuzzleMeta[] = CATALOG, aliases: Record<string, string> = ALIASES): Set<string> {
+  const ids = new Set<string>();
+  for (const meta of metas) {
+    if (isCleared(save, meta.id, metas, aliases)) ids.add(meta.id);
+  }
+  return ids;
+}
+
+export function ratingFor(save: SaveFile, puzzleId: string, metas: readonly PuzzleMeta[] = CATALOG): RatingRecord | null {
+  const stable = stablePuzzleId(puzzleId, metas);
+  return save.ratings?.[stable] ?? save.ratings?.[puzzleId] ?? null;
+}
+
+export function recordClear(
+  save: SaveFile,
+  puzzleId: string,
+  elapsedMs: number,
+  hintsUsed: number,
+  mistakes: number,
+  now = new Date().toISOString(),
+  metas: readonly PuzzleMeta[] = CATALOG,
+): number {
+  const stable = stablePuzzleId(puzzleId, metas);
+  const existing = matchingClear(save, puzzleId, metas);
+  if (existing) {
+    if (existing.bestMs === undefined || elapsedMs < existing.bestMs) existing.bestMs = elapsedMs;
+    save.updatedAt = now;
+    return 0;
+  }
+  const meta = metas.find((item) => item.id === puzzleId);
+  const awarded = meta ? awardFor(meta, hintsUsed === 0 && mistakes === 0) : 10;
+  save.progress.cleared[stable] = { firstClearedAt: now, bestMs: elapsedMs, hintsUsed };
+  save.wallet.points += awarded;
+  save.wallet.earnedLog.push({ puzzleId: stable, points: awarded, at: now });
+  save.updatedAt = now;
+  return awarded;
+}
+
+export function recordRating(
+  save: SaveFile,
+  puzzleId: string,
+  patch: { rating: RatingValue; reasons: string[]; text: string; solveMs: number | null; mistakes: number | null },
+  now = new Date().toISOString(),
+  metas: readonly PuzzleMeta[] = CATALOG,
+): void {
+  const stable = stablePuzzleId(puzzleId, metas);
+  const text = patch.text.slice(0, 200);
+  const reasons = patch.reasons.filter((reason) => typeof reason === "string").slice(0, 8);
+  const previous = save.ratings[stable];
+  save.ratings[stable] = {
+    ...(previous ?? {}),
+    rating: patch.rating,
+    reasons,
+    text,
+    at: now,
+  };
+  delete save.ratings[stable].sentAt;
+  save.feedback.outbox = save.feedback.outbox.filter((item) => item.puzzleId !== stable);
+  save.feedback.outbox.push({
+    puzzleId: stable,
+    rating: patch.rating,
+    reasons,
+    text,
+    at: now,
+    solveMs: patch.solveMs,
+    mistakes: patch.mistakes,
+  });
+  save.updatedAt = now;
+}
+
+export function markRatingSent(save: SaveFile, puzzleId: string, sentAt: string): void {
+  const rating = save.ratings[puzzleId];
+  if (rating) rating.sentAt = sentAt;
+  save.feedback.outbox = save.feedback.outbox.filter((item) => item.puzzleId !== puzzleId);
+  save.updatedAt = sentAt;
+}
+
+export function buyAvatar(save: SaveFile, id: string): boolean {
+  const cat = catById(id);
+  if (!cat || cat.price <= 0 || save.avatars.owned.includes(id) || save.wallet.points < cat.price) return false;
+  save.wallet.points -= cat.price;
+  save.avatars.owned.push(id);
+  save.updatedAt = new Date().toISOString();
+  return true;
+}
+
+export function selectAvatar(save: SaveFile, id: string): boolean {
+  if (!save.avatars.owned.includes(id)) return false;
+  save.avatars.selected = id;
+  save.updatedAt = new Date().toISOString();
+  return true;
+}
+
+export function buyAccessory(save: SaveFile, id: string): boolean {
+  const item = accessoryById(id);
+  if (!item || save.accessories.owned.includes(id) || save.wallet.points < item.price) return false;
+  save.wallet.points -= item.price;
+  save.accessories.owned.push(id);
+  save.updatedAt = new Date().toISOString();
+  return true;
+}
+
+export function toggleAccessory(save: SaveFile, id: string): boolean {
+  const item = accessoryById(id);
+  if (!item || !save.accessories.owned.includes(id)) return false;
+  if (save.accessories.equipped[item.slot] === id) delete save.accessories.equipped[item.slot];
+  else save.accessories.equipped[item.slot] = id;
+  save.updatedAt = new Date().toISOString();
+  return true;
+}
+
+export function migrateSave(stored: unknown, legacyMap: Record<string, string> = LEGACY_MAP, metas: readonly PuzzleMeta[] = CATALOG, now = new Date().toISOString()): SaveFile {
+  const raw = asRecord(stored) ?? {};
+  const version = typeof raw.schemaVersion === "number" ? raw.schemaVersion : typeof raw.version === "number" ? raw.version : 0;
+  if (version >= SCHEMA_VERSION) return normalizeCurrent(raw, now);
+  const base = emptySave(now);
+  base.settings = readSettings(raw.settings);
+  if (version === 1) {
+    const remapped = remapLegacy(raw, legacyMap, metas);
+    return keepUnknown(finishLegacy(base, remapped.cleared, remapped.games, remapped.lastPuzzleId, now, metas), raw);
+  }
+  return keepUnknown(finishLegacy(base, readLegacyClears(raw.cleared), readGames(raw.games), readId(raw.lastPuzzleId), now, metas), raw);
+}
+
+export function planLoad(
+  input: { current: string | null; legacy: string | null },
+  keys: { current: string; legacy: string } = { current: STORAGE_KEY, legacy: LEGACY_SAVE_KEY },
+  now = new Date().toISOString(),
+  metas: readonly PuzzleMeta[] = CATALOG,
+): LoadPlan {
+  if (input.current) {
+    const parsed = parseJson(input.current);
+    if (!parsed.ok) {
+      const fresh = emptySave(now);
+      return {
+        save: fresh,
+        readOnly: false,
+        writes: [
+          { key: `${keys.current}-corrupt-${stamp(now)}`, value: input.current },
+          { key: keys.current, value: JSON.stringify(fresh) },
+        ],
+      };
+    }
+    const version = typeof parsed.value.schemaVersion === "number" ? parsed.value.schemaVersion : 0;
+    if (version > SCHEMA_VERSION) {
+      return { save: hydrateNewer(parsed.value, now), readOnly: true, writes: [] };
+    }
+    const save = version >= SCHEMA_VERSION ? normalizeCurrent(parsed.value, now) : migrateSave(parsed.value, LEGACY_MAP, metas, now);
+    const writes = version >= SCHEMA_VERSION && !missingPieces(parsed.value) ? [] : [{ key: keys.current, value: JSON.stringify(save) }];
+    return { save, readOnly: false, writes };
+  }
+  if (input.legacy) {
+    const parsed = parseJson(input.legacy);
+    if (!parsed.ok) {
+      const fresh = emptySave(now);
+      return {
+        save: fresh,
+        readOnly: false,
+        writes: [
+          { key: `${keys.legacy}-corrupt-${stamp(now)}`, value: input.legacy },
+          { key: keys.current, value: JSON.stringify(fresh) },
+        ],
+      };
+    }
+    const version = typeof parsed.value.schemaVersion === "number" ? parsed.value.schemaVersion : typeof parsed.value.version === "number" ? parsed.value.version : 0;
+    if (version > SCHEMA_VERSION) return { save: hydrateNewer(parsed.value, now), readOnly: true, writes: [] };
+    const save = migrateSave(parsed.value, LEGACY_MAP, metas, now);
+    return { save, readOnly: false, writes: [{ key: keys.current, value: JSON.stringify(save) }] };
+  }
+  return { save: emptySave(now), readOnly: false, writes: [] };
+}
+
+export function planImport(raw: string, now = new Date().toISOString()): LoadPlan | { error: string } {
+  const parsed = parseJson(raw);
+  if (!parsed.ok) return { error: "読み込めませんでした。" };
+  return planLoad({ current: raw, legacy: null }, { current: STORAGE_KEY, legacy: LEGACY_SAVE_KEY }, now);
 }
 
 export function loadSave(): SaveFile {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptySave();
-    const parsed = JSON.parse(raw) as StoredSave;
-    const migrated = migrateSave(parsed);
-    if (parsed.version !== 2) writeSave(migrated);
-    return migrated;
-  } catch {
-    return emptySave();
+  if (typeof localStorage === "undefined") return emptySave();
+  const plan = planLoad({ current: localStorage.getItem(STORAGE_KEY), legacy: localStorage.getItem(LEGACY_SAVE_KEY) });
+  readOnlySave = plan.readOnly;
+  if (!plan.readOnly) {
+    for (const write of plan.writes) localStorage.setItem(write.key, write.value);
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current) mirrorSave(current);
   }
+  return plan.save;
 }
 
 export function writeSave(save: SaveFile): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+  if (readOnlySave || typeof localStorage === "undefined") return;
+  save.updatedAt = new Date().toISOString();
+  const json = JSON.stringify(save);
+  localStorage.setItem(STORAGE_KEY, json);
+  mirrorSave(json);
 }
 
 export function updateSave(mutate: (save: SaveFile) => void): SaveFile {
@@ -132,6 +351,25 @@ export function updateSave(mutate: (save: SaveFile) => void): SaveFile {
   mutate(save);
   writeSave(save);
   return save;
+}
+
+export function replaceSave(raw: string): { save: SaveFile; error: string | null } {
+  const plan = planImport(raw);
+  if ("error" in plan) return { save: loadSave(), error: plan.error };
+  readOnlySave = plan.readOnly;
+  if (typeof localStorage !== "undefined") {
+    for (const write of plan.writes) localStorage.setItem(write.key, write.value);
+    if (!plan.readOnly && plan.writes.length === 0) localStorage.setItem(STORAGE_KEY, JSON.stringify(plan.save));
+  }
+  return { save: plan.save, error: null };
+}
+
+export function saveIsReadOnly(): boolean {
+  return readOnlySave;
+}
+
+export function freshUser(size: number): CellUser[] {
+  return Array.from({ length: size * size }, () => "empty");
 }
 
 export function resetStoredGame(puzzle: Puzzle): void {
@@ -144,6 +382,7 @@ export function resetStoredGame(puzzle: Puzzle): void {
       elapsedMs: 0,
       timerActive: false,
       hintsUsed: 0,
+      mistakes: 0,
     };
     save.lastPuzzleId = puzzle.id;
   });
@@ -160,5 +399,258 @@ export function recordFor(save: SaveFile, puzzle: Puzzle): GameRecord {
     elapsedMs: 0,
     timerActive: false,
     hintsUsed: 0,
+    mistakes: 0,
   };
+}
+
+function matchingClear(save: SaveFile, puzzleId: string, metas: readonly PuzzleMeta[]): ClearEntry | undefined {
+  const stable = stablePuzzleId(puzzleId, metas);
+  if (save.progress.cleared[stable]) return save.progress.cleared[stable];
+  if (save.progress.cleared[puzzleId]) return save.progress.cleared[puzzleId];
+  for (const [oldId, nextId] of Object.entries(ALIASES)) {
+    if (nextId === stable && save.progress.cleared[oldId]) return save.progress.cleared[oldId];
+  }
+  return undefined;
+}
+
+function finishLegacy(base: SaveFile, cleared: Record<string, { elapsedMs?: number; hintsUsed?: number }>, games: Record<string, GameRecord>, lastPuzzleId: string | null, now: string, metas: readonly PuzzleMeta[]): SaveFile {
+  const seen = new Set<string>();
+  for (const [id, record] of Object.entries(cleared)) {
+    const stable = stablePuzzleId(id, metas);
+    if (seen.has(stable)) continue;
+    seen.add(stable);
+    const meta = metas.find((item) => item.id === id);
+    const points = meta ? awardFor(meta, false) : 10;
+    base.progress.cleared[stable] = {
+      firstClearedAt: now,
+      ...(typeof record.elapsedMs === "number" ? { bestMs: record.elapsedMs } : {}),
+      ...(typeof record.hintsUsed === "number" ? { hintsUsed: record.hintsUsed } : {}),
+    };
+    base.wallet.points += points;
+    base.wallet.earnedLog.push({ puzzleId: stable, points, at: now });
+  }
+  base.games = games;
+  base.lastPuzzleId = lastPuzzleId;
+  return base;
+}
+
+function remapLegacy(raw: Record<string, unknown>, legacyMap: Record<string, string>, metas: readonly PuzzleMeta[]): { cleared: Record<string, { elapsedMs?: number; hintsUsed?: number }>; games: Record<string, GameRecord>; lastPuzzleId: string | null } {
+  const hashToId = new Map(metas.map((meta) => [meta.hash, meta.id]));
+  const remap = (id: string): string | null => {
+    const hash = legacyMap[id];
+    if (!hash) return null;
+    return hashToId.get(hash) ?? null;
+  };
+  const cleared: Record<string, { elapsedMs?: number; hintsUsed?: number }> = {};
+  for (const [id, record] of Object.entries(asRecord(raw.cleared) ?? {})) {
+    const next = remap(id);
+    const item = asRecord(record);
+    if (!next || !item) continue;
+    const elapsedMs = typeof item.elapsedMs === "number" ? item.elapsedMs : undefined;
+    const previous = cleared[next];
+    if (!previous || (elapsedMs !== undefined && (previous.elapsedMs === undefined || elapsedMs < previous.elapsedMs))) {
+      cleared[next] = { elapsedMs, hintsUsed: typeof item.hintsUsed === "number" ? item.hintsUsed : undefined };
+    }
+  }
+  const games: Record<string, GameRecord> = {};
+  for (const [id, game] of Object.entries(readGames(raw.games))) {
+    const next = remap(id);
+    if (!next || games[next]) continue;
+    games[next] = { ...game, puzzleId: next };
+  }
+  const lastRaw = readId(raw.lastPuzzleId);
+  return { cleared, games, lastPuzzleId: lastRaw ? remap(lastRaw) : null };
+}
+
+function normalizeCurrent(raw: Record<string, unknown>, now: string): SaveFile {
+  const save = emptySave(typeof raw.createdAt === "string" ? raw.createdAt : now);
+  save.updatedAt = typeof raw.updatedAt === "string" ? raw.updatedAt : now;
+  save.settings = readSettings(raw.settings);
+  save.lastPuzzleId = readId(raw.lastPuzzleId);
+  save.games = readGames(raw.games);
+  const progress = asRecord(raw.progress);
+  const cleared = asRecord(progress?.cleared) ?? asRecord(raw.cleared) ?? {};
+  for (const [id, value] of Object.entries(cleared)) {
+    const entry = readClear(value, now);
+    if (entry) save.progress.cleared[id] = entry;
+  }
+  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared"]);
+  const wallet = asRecord(raw.wallet);
+  if (wallet) {
+    save.wallet.points = typeof wallet.points === "number" && Number.isFinite(wallet.points) ? wallet.points : 0;
+    save.wallet.earnedLog = Array.isArray(wallet.earnedLog) ? wallet.earnedLog.filter(isEarn).map((item) => item as EarnEntry) : [];
+    keepUnknown(save.wallet as unknown as Record<string, unknown>, wallet, ["points", "earnedLog"]);
+  }
+  const avatars = asRecord(raw.avatars);
+  if (avatars) {
+    save.avatars.owned = stringList(avatars.owned);
+    if (!save.avatars.owned.includes("hachiware")) save.avatars.owned.unshift("hachiware");
+    save.avatars.selected = typeof avatars.selected === "string" ? avatars.selected : "hachiware";
+    keepUnknown(save.avatars as unknown as Record<string, unknown>, avatars, ["owned", "selected"]);
+  }
+  const accessories = asRecord(raw.accessories);
+  if (accessories) {
+    save.accessories.owned = stringList(accessories.owned);
+    save.accessories.equipped = readEquipped(accessories.equipped);
+    keepUnknown(save.accessories as unknown as Record<string, unknown>, accessories, ["owned", "equipped"]);
+  }
+  const ratings = asRecord(raw.ratings);
+  if (ratings) {
+    for (const [id, value] of Object.entries(ratings)) {
+      const rating = readRating(value, now);
+      if (rating) save.ratings[id] = rating;
+    }
+  }
+  const feedback = asRecord(raw.feedback);
+  if (feedback) {
+    save.feedback.installId = typeof feedback.installId === "string" && feedback.installId ? feedback.installId : save.feedback.installId;
+    save.feedback.outbox = Array.isArray(feedback.outbox) ? feedback.outbox.filter(isOutbox).map((item) => item as OutboxItem) : [];
+    keepUnknown(save.feedback as unknown as Record<string, unknown>, feedback, ["installId", "outbox"]);
+  }
+  return keepUnknown(save, raw);
+}
+
+function hydrateNewer(raw: Record<string, unknown>, now: string): SaveFile {
+  const save = normalizeCurrent(raw, now);
+  save.schemaVersion = raw.schemaVersion as 3;
+  return keepUnknown(save, raw);
+}
+
+function missingPieces(raw: Record<string, unknown>): boolean {
+  return !raw.wallet || !raw.avatars || !raw.accessories || !raw.feedback || !raw.ratings || !raw.progress;
+}
+
+function readClear(value: unknown, now: string): ClearEntry | null {
+  const raw = asRecord(value);
+  if (!raw) return null;
+  const entry: ClearEntry = { firstClearedAt: typeof raw.firstClearedAt === "string" ? raw.firstClearedAt : now };
+  if (typeof raw.bestMs === "number") entry.bestMs = raw.bestMs;
+  else if (typeof raw.elapsedMs === "number") entry.bestMs = raw.elapsedMs;
+  if (typeof raw.hintsUsed === "number") entry.hintsUsed = raw.hintsUsed;
+  return entry;
+}
+
+function readRating(value: unknown, now: string): RatingRecord | null {
+  const raw = asRecord(value);
+  if (!raw) return null;
+  if (raw.rating !== "good" && raw.rating !== "ok" && raw.rating !== "bad") return null;
+  const record = {
+    rating: raw.rating,
+    reasons: stringList(raw.reasons).slice(0, 8),
+    text: typeof raw.text === "string" ? raw.text.slice(0, 200) : "",
+    at: typeof raw.at === "string" ? raw.at : now,
+    ...(typeof raw.sentAt === "string" ? { sentAt: raw.sentAt } : {}),
+  } as RatingRecord & Record<string, unknown>;
+  for (const [key, item] of Object.entries(raw)) {
+    if (!(key in record)) record[key] = item;
+  }
+  return record;
+}
+
+function readEquipped(value: unknown): Equipped {
+  const raw = asRecord(value);
+  const equipped: Equipped & Record<string, unknown> = {};
+  if (!raw) return equipped;
+  for (const [key, item] of Object.entries(raw)) {
+    if (typeof item === "string") equipped[key] = item;
+  }
+  return equipped;
+}
+
+function readSettings(value: unknown): Settings {
+  const raw = asRecord(value) ?? {};
+  return keepUnknown({ ...DEFAULT_SETTINGS, ...filterSettings(raw) } as Settings, raw, new Set(["shade", "conflicts", "vibrate", "sound"]));
+}
+
+function filterSettings(raw: Record<string, unknown>): Partial<Settings> {
+  const settings: Partial<Settings> = {};
+  if (typeof raw.shade === "boolean") settings.shade = raw.shade;
+  if (typeof raw.conflicts === "boolean") settings.conflicts = raw.conflicts;
+  if (typeof raw.vibrate === "boolean") settings.vibrate = raw.vibrate;
+  if (typeof raw.sound === "boolean") settings.sound = raw.sound;
+  return settings;
+}
+
+function readGames(value: unknown): Record<string, GameRecord> {
+  const raw = asRecord(value);
+  if (!raw) return {};
+  const games: Record<string, GameRecord> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    const game = asRecord(value);
+    if (!game || !Array.isArray(game.user)) continue;
+    games[id] = game as unknown as GameRecord;
+  }
+  return games;
+}
+
+function readLegacyClears(value: unknown): Record<string, { elapsedMs?: number; hintsUsed?: number }> {
+  const raw = asRecord(value) ?? {};
+  const cleared: Record<string, { elapsedMs?: number; hintsUsed?: number }> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    const item = asRecord(value);
+    if (!item) continue;
+    cleared[id] = {
+      ...(typeof item.elapsedMs === "number" ? { elapsedMs: item.elapsedMs } : {}),
+      ...(typeof item.hintsUsed === "number" ? { hintsUsed: item.hintsUsed } : {}),
+    };
+  }
+  return cleared;
+}
+
+function keepUnknown<T>(target: T, source: Record<string, unknown>, known: readonly string[] | ReadonlySet<string> = KNOWN_TOP): T {
+  const skip = known instanceof Set ? known : new Set(known);
+  const box = target as Record<string, unknown>;
+  for (const [key, value] of Object.entries(source)) {
+    if (!skip.has(key)) box[key] = value;
+  }
+  return target;
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item) => typeof item === "string");
+}
+
+function readId(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function isEarn(value: unknown): boolean {
+  const raw = asRecord(value);
+  return Boolean(raw && typeof raw.puzzleId === "string" && typeof raw.points === "number" && typeof raw.at === "string");
+}
+
+function isOutbox(value: unknown): boolean {
+  const raw = asRecord(value);
+  return Boolean(raw && typeof raw.puzzleId === "string" && (raw.rating === "good" || raw.rating === "ok" || raw.rating === "bad"));
+}
+
+function parseJson(raw: string): { ok: true; value: Record<string, unknown> } | { ok: false } {
+  try {
+    const value = JSON.parse(raw) as unknown;
+    const record = asRecord(value);
+    if (!record) return { ok: false };
+    return { ok: true, value: record };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function newId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `install-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+}
+
+function stamp(now: string): string {
+  return now.replace(/[:.]/g, "-");
+}
+
+export function applyPlan(store: Store, plan: LoadPlan): void {
+  if (plan.readOnly) return;
+  for (const write of plan.writes) store.setItem(write.key, write.value);
 }

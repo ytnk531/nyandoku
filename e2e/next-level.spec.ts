@@ -22,7 +22,7 @@ for (const viewport of viewports) {
     });
     const page = await context.newPage();
     await page.addInitScript(() => {
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-05-conflict-note");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-05-ratings");
       localStorage.setItem("nyandoku-rules-seen", "1");
     });
     await openPuzzle(page, first);

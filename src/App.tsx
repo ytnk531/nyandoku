@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AvatarProvider } from "./components/AvatarContext.tsx";
 import { ClearDemo } from "./components/ClearDemo.tsx";
 import { ConflictDemo } from "./components/ConflictDemo.tsx";
 import { EnvBadge } from "./components/EnvBadge.tsx";
@@ -6,10 +7,12 @@ import { FaceDemo } from "./components/FaceDemo.tsx";
 import { GameScreen } from "./components/GameScreen.tsx";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { unseenNotes, WhatsNew } from "./components/WhatsNew.tsx";
-import { NOTES_KEY, RULES_KEY } from "./env.ts";
+import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY } from "./env.ts";
+import { flushOutbox } from "./feedback/flush.ts";
 import { CATALOG, loadPack, metasFor } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
-import { loadSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { askPersist, readMirror } from "./persist.ts";
+import { loadSave, recordClear, replaceSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 type Demo = "clear" | "faces" | "conflict" | null;
 
@@ -45,6 +48,24 @@ export default function App() {
     if (unseenNotes(localStorage.getItem(NOTES_KEY)).length > 0) setNotesOpen(true);
   }, [demo, rulesOpen]);
 
+  useEffect(() => {
+    askPersist();
+    let cancel = false;
+    void readMirror().then((json) => {
+      if (cancel || !json) return;
+      if (localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY)) return;
+      localStorage.setItem(STORAGE_KEY, json);
+      setSave(loadSave());
+    });
+    void flushOutbox();
+    const online = () => void flushOutbox();
+    window.addEventListener("online", online);
+    return () => {
+      cancel = true;
+      window.removeEventListener("online", online);
+    };
+  }, []);
+
   function patchSettings(patch: Partial<Settings>) {
     setSave(
       updateSave((file) => {
@@ -63,7 +84,7 @@ export default function App() {
   const notes = unseenNotes(localStorage.getItem(NOTES_KEY));
 
   return (
-    <>
+    <AvatarProvider look={{ avatar: save.avatars.selected, equipped: save.accessories.equipped }}>
       <EnvBadge />
       {demo === "clear" ? (
         <ClearDemo settings={save.settings} onSettings={patchSettings} onExit={leaveDemo} />
@@ -84,15 +105,18 @@ export default function App() {
             setSave(loadSave());
             setPuzzle(next);
           }}
-          onClear={(elapsedMs, hintsUsed) => {
+          onClear={(elapsedMs, hintsUsed, mistakes) => {
             updateSave((file) => {
-              const previous = file.cleared[puzzle.id];
-              if (!previous || elapsedMs < previous.elapsedMs) {
-                file.cleared[puzzle.id] = { elapsedMs, hintsUsed };
-              }
+              recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);
             });
             setSave(loadSave());
           }}
+          onImport={(raw) => {
+            const result = replaceSave(raw);
+            setSave(result.save);
+            return result.error;
+          }}
+          onRated={() => setSave(loadSave())}
           onRules={() => setRulesOpen(true)}
           onSettings={patchSettings}
         />
@@ -107,6 +131,6 @@ export default function App() {
         />
       )}
       {notesOpen && notes.length > 0 ? <WhatsNew notes={notes} onClose={() => setNotesOpen(false)} /> : null}
-    </>
+    </AvatarProvider>
   );
 }

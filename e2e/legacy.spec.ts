@@ -29,10 +29,17 @@ test("今の保存形式のクリアは新しい版を開いても残る", async
   await expect(page.getByRole("heading", { name: levelTitle(puzzle!), exact: true })).toBeVisible();
   await page.getByTestId("levels").click();
   await expect(page.getByTestId("level-normal-1")).toContainText("クリア済み");
-  const saved = await page.evaluate(() => localStorage.getItem("nyandoku-save-v2"));
-  const parsed = JSON.parse(saved ?? "{}") as { version: number; cleared: Record<string, { elapsedMs: number }> };
-  expect(parsed.version).toBe(2);
-  expect(parsed.cleared["normal-1"]?.elapsedMs).toBe(4200);
+  const stored = await page.evaluate(() => ({
+    legacy: localStorage.getItem("nyandoku-save-v2"),
+    current: localStorage.getItem("nyandoku-save-v3"),
+  }));
+  const legacy = JSON.parse(stored.legacy ?? "{}") as { version: number; cleared: Record<string, { elapsedMs: number }> };
+  expect(legacy.version).toBe(2);
+  expect(legacy.cleared["normal-1"]?.elapsedMs).toBe(4200);
+  const current = JSON.parse(stored.current ?? "{}") as { schemaVersion: number; progress: { cleared: Record<string, { bestMs?: number }> }; wallet: { points: number } };
+  expect(current.schemaVersion).toBe(3);
+  expect(current.progress.cleared[puzzle!.hash]?.bestMs).toBe(4200);
+  expect(current.wallet.points).toBeGreaterThan(0);
 });
 
 test("指紋が残っている古いクリアだけを引き継ぐ", async ({ page }) => {
@@ -59,19 +66,26 @@ test("指紋が残っている古いクリアだけを引き継ぐ", async ({ pa
   );
   await page.goto("/");
   await expect(page.getByTestId("play-screen")).toBeVisible();
-  const saved = await page.evaluate(() => localStorage.getItem("nyandoku-save-v2"));
-  const parsed = JSON.parse(saved ?? "{}") as {
-    version: number;
-    cleared: Record<string, { elapsedMs: number }>;
+  const stored = await page.evaluate(() => ({
+    legacy: localStorage.getItem("nyandoku-save-v2"),
+    current: localStorage.getItem("nyandoku-save-v3"),
+  }));
+  const backup = JSON.parse(stored.legacy ?? "{}") as { version: number; cleared: Record<string, { elapsedMs: number }> };
+  expect(backup.version).toBe(1);
+  expect(backup.cleared[dropped!.id]?.elapsedMs).toBe(1000);
+  const current = JSON.parse(stored.current ?? "{}") as {
+    schemaVersion: number;
+    progress: { cleared: Record<string, { bestMs?: number }> };
     lastPuzzleId: string | null;
   };
-  expect(parsed.version).toBe(2);
-  expect(Object.values(parsed.cleared).some((record) => record.elapsedMs === 1000)).toBe(false);
+  expect(current.schemaVersion).toBe(3);
+  expect(Object.values(current.progress.cleared).some((record) => record.bestMs === 1000)).toBe(false);
   if (meta) {
-    expect(parsed.cleared[meta.id]?.elapsedMs).toBe(4200);
+    expect(current.progress.cleared[meta.hash]?.bestMs).toBe(4200);
+    expect(current.lastPuzzleId).toBe(meta.id);
     await page.getByTestId("levels").click();
     await expect(page.getByTestId(`level-${meta.id}`)).toContainText("クリア済み");
   } else {
-    expect(parsed.cleared).toEqual({});
+    expect(current.progress.cleared).toEqual({});
   }
 });

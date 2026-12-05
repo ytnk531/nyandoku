@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import scores from "../data/level-scores.json";
+import summaryData from "../data/feedback-summary.json";
 import type { Tier } from "../game/rate.ts";
 import { DIFFICULTY_LABEL } from "../game/types.ts";
 import { useReducedMotion } from "../components/useReducedMotion.ts";
@@ -18,7 +19,7 @@ const TIER_LABEL: Record<Tier, string> = {
 type Score = { difficulty: number; substance: number; tier: Tier };
 const TABLE = scores as Record<string, Score>;
 
-export function LevelSampler({ difficulty, levels, currentId, clearedIds, onPick }: LevelSamplerProps): ReactNode {
+export function LevelSampler({ difficulty, levels, currentId, clearedIds, ratingOf, onEditRating, editing, onPick }: LevelSamplerProps): ReactNode {
   const current = levels.find((level) => level.id === currentId)?.level ?? 1;
   const [jump, setJump] = useState(current);
   const listRef = useRef<HTMLDivElement>(null);
@@ -83,9 +84,19 @@ export function LevelSampler({ difficulty, levels, currentId, clearedIds, onPick
           {bandLabel(jump)}
         </p>
       </div>
+      {editing}
       <div ref={listRef} className="max-h-[52vh] space-y-1.5 overflow-y-auto pr-1">
         {levels.map((level) => (
-          <LevelRow key={level.id} level={level} current={level.id === currentId} cleared={clearedIds.has(level.id)} onPick={onPick} />
+          <LevelRow
+            key={level.id}
+            level={level}
+            current={level.id === currentId}
+            cleared={clearedIds.has(level.id)}
+            rating={ratingOf?.(level.id) ?? null}
+            summary={summaryLabel(level.id)}
+            onEdit={onEditRating}
+            onPick={onPick}
+          />
         ))}
       </div>
     </div>
@@ -96,37 +107,60 @@ function LevelRow({
   level,
   current,
   cleared,
+  rating,
+  summary,
+  onEdit,
   onPick,
 }: {
   level: LevelChoice;
   current: boolean;
   cleared: boolean;
+  rating: "good" | "ok" | "bad" | null;
+  summary: string | null;
+  onEdit?: (id: string) => void;
   onPick: (puzzle: LevelChoice) => void;
 }) {
   const score = TABLE[level.id];
   const tier = score ? TIER_LABEL[score.tier] : "—";
   return (
-    <button
-      type="button"
-      data-testid={`level-${level.id}`}
-      data-level={level.level}
-      data-locked="false"
-      data-tier={score?.tier ?? ""}
-      data-difficulty={score?.difficulty ?? ""}
-      data-substance={score?.substance ?? ""}
-      aria-current={current ? "true" : undefined}
-      className={`grid w-full grid-cols-[2.6rem_1fr_1fr_3.4rem] items-center rounded-2xl px-2 py-2 text-left text-xs font-black ${
-        current ? "bg-[#3d302c] text-white" : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
-      }`}
-      onClick={() => onPick(level)}
-    >
-      <span className="text-base leading-none">{level.level}</span>
-      <span>難 {score?.difficulty ?? "–"}</span>
-      <span>解 {score?.substance ?? "–"}</span>
-      <span className="text-right">{tier}</span>
-      {cleared ? <span className="sr-only">クリア済み</span> : null}
-    </button>
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        data-testid={`level-${level.id}`}
+        data-level={level.level}
+        data-locked="false"
+        data-tier={score?.tier ?? ""}
+        data-difficulty={score?.difficulty ?? ""}
+        data-substance={score?.substance ?? ""}
+        aria-current={current ? "true" : undefined}
+        className={`grid w-full grid-cols-[2.6rem_1fr_1fr_3.4rem] items-center rounded-2xl px-2 py-2 text-left text-xs font-black ${
+          current ? "bg-[#3d302c] text-white" : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
+        }`}
+        onClick={() => onPick(level)}
+      >
+        <span className="text-base leading-none">{level.level}</span>
+        <span>難 {score?.difficulty ?? "–"}</span>
+        <span>解 {score?.substance ?? "–"}</span>
+        <span className="text-right">{tier}</span>
+        {cleared ? <span className="sr-only">クリア済み</span> : null}
+        {summary ? <span className="sr-only">みんなの評価 {summary}</span> : null}
+      </button>
+      {rating && onEdit ? (
+        <button type="button" data-testid={`rating-mark-${level.id}`} className="h-8 shrink-0 rounded-full bg-white px-2 text-[10px] font-black ring-1 ring-[#e7dacf]" onClick={() => onEdit(level.id)}>
+          {rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}
+        </button>
+      ) : null}
+      {summary ? <span className="shrink-0 text-[10px] font-black text-[#8b746d]">{summary}</span> : null}
+    </div>
   );
+}
+
+function summaryLabel(id: string): string | null {
+  const row = (summaryData as Record<string, { good?: number; ok?: number; bad?: number }>)[id];
+  if (!row) return null;
+  const total = (row.good ?? 0) + (row.ok ?? 0) + (row.bad ?? 0);
+  if (total <= 0) return null;
+  return `高${row.good ?? 0}`;
 }
 
 function clampLevel(level: number, total: number): number {
