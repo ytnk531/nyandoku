@@ -1,7 +1,26 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { finishCelebration, levelTitle, placeSolution } from "./helpers.ts";
+
+type Box = { x: number; y: number; width: number; height: number };
+
+function intersects(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+async function expectRatingClearOfMessages(page: Page) {
+  const bar = await page.getByTestId("rating-row").boundingBox();
+  expect(bar).toBeTruthy();
+  for (const id of ["clear-message", "unlocked-note", "clear-time", "awarded-points"]) {
+    const message = page.getByTestId(id);
+    if ((await message.count()) === 0) continue;
+    const box = await message.boundingBox();
+    expect(box, id).toBeTruthy();
+    expect(intersects(box!, bar!), `${id} が評価バーに重なっています`).toBe(false);
+  }
+}
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
 
@@ -22,6 +41,10 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
   expect(box && viewport).toBeTruthy();
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
+  await expectRatingClearOfMessages(page);
+  if (existsSync("/opt/cursor/artifacts")) {
+    await page.screenshot({ path: "/opt/cursor/artifacts/clear-rating-pixel7.png" });
+  }
   await next.click();
   await expect(page.getByRole("heading", { name: levelTitle(second!), exact: true })).toBeVisible();
   const skipped = await page.evaluate(() => JSON.parse(localStorage.getItem("nyandoku-save-v3") ?? "{}") as { ratings?: Record<string, unknown> });
@@ -38,6 +61,7 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
   await expect(page.getByTestId("next-level")).toBeVisible();
   const afterChips = await page.getByTestId("next-level").boundingBox();
   expect(afterChips!.y + afterChips!.height).toBeLessThanOrEqual(viewport!.height + 1);
+  await expectRatingClearOfMessages(page);
   await page.waitForFunction(() => {
     const raw = localStorage.getItem("nyandoku-save-v3") ?? "";
     return raw.includes("spark") && raw.includes("ひらめいた");
@@ -75,5 +99,9 @@ test("360x640でも次へが画面の中にある", async ({ browser }) => {
   const box = await next.boundingBox();
   expect(box).toBeTruthy();
   expect(box!.y + box!.height).toBeLessThanOrEqual(640);
+  await expectRatingClearOfMessages(page);
+  if (existsSync("/opt/cursor/artifacts")) {
+    await page.screenshot({ path: "/opt/cursor/artifacts/clear-rating-360.png" });
+  }
   await context.close();
 });

@@ -1,5 +1,5 @@
 import { CircleHelp, LayoutGrid, Lightbulb, Lock, RotateCcw, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
 import { awardFor } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
@@ -62,6 +62,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [roomOpen, setRoomOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockHeight, setDockHeight] = useState(0);
   const drag = useRef<Drag | null>(null);
   const userRef = useRef(user);
   const won = useRef(false);
@@ -81,6 +83,28 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setCheerFor(puzzle.id);
   }
   const playing = cheerFor === puzzle.id;
+
+  useLayoutEffect(() => {
+    const node = dockRef.current;
+    if (!node) {
+      setDockHeight(0);
+      return;
+    }
+    const measure = () => {
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      setDockHeight((current) => (current === height ? current : height));
+      if (!report.solved || playing) return;
+      const limit = window.innerHeight - height - 12;
+      const bottoms = ["clear-message", "unlocked-note", "clear-time", "awarded-points"]
+        .map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().bottom ?? 0);
+      const overflow = Math.max(0, ...bottoms.map((bottom) => bottom - limit));
+      if (overflow > 0) window.scrollBy(0, overflow);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  });
   const life = useCatLife({
     size: puzzle.size,
     given: puzzle.givens,
@@ -354,7 +378,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const currentRating = ratingFor(save, puzzle.id);
 
   return (
-    <main data-testid="play-screen" className={`mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] ${report.solved && upcomingOpen ? "pb-24" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>
+    <main data-testid="play-screen" className="mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))]" style={{ paddingBottom: Math.max(dockHeight, 24) }}>
       <div className="flex items-center gap-2 px-1">
         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden">
           <CatFace className="h-8 w-8" />
@@ -499,7 +523,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           <div data-testid="win-screen" className="win-pop mt-3 rounded-[24px] bg-[#fff7f4] px-4 py-4 text-center">
             <p className="text-xs font-black tracking-[0.16em] text-[#2f8f6e]">レベルクリア</p>
             <h2 className="mt-1 text-3xl font-black">クリア！</h2>
-            <p className="mt-1 text-sm font-bold text-[#7a635c]">{levelTitle(puzzle)}をクリアしました。</p>
+            <p className="mt-1 text-sm font-bold text-[#7a635c]" data-testid="clear-message">{levelTitle(puzzle)}をクリアしました。</p>
             {newly > 0 ? (
               <p className="mt-2 text-sm font-bold text-[#2f8f6e]" data-testid="unlocked-note">
                 クリアしました。新たに{newly}個のレベルが解放されました。
@@ -535,39 +559,30 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           </p>
         )}
       </section>
-      {report.solved && !playing ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="rounded-3xl bg-[#fffdf8]/95 p-2 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
-            <RatingBar
-              value={currentRating?.rating ?? null}
-              reasons={currentRating?.reasons ?? []}
-              text={currentRating?.text ?? ""}
-              onRate={(rating) => saveRating(puzzle.id, { rating, reasons: [] }, shown, mistakes, onRated)}
-              onReasons={(reasons) => saveRating(puzzle.id, { reasons }, shown, mistakes, onRated)}
-              onText={(text) => saveRating(puzzle.id, { text }, shown, mistakes, onRated)}
-            />
+      {report.solved ? (
+        <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#fffaf8]">
+          <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {playing ? null : (
+              <RatingBar
+                value={currentRating?.rating ?? null}
+                reasons={currentRating?.reasons ?? []}
+                text={currentRating?.text ?? ""}
+                onRate={(rating) => saveRating(puzzle.id, { rating, reasons: [] }, shown, mistakes, onRated)}
+                onReasons={(reasons) => saveRating(puzzle.id, { reasons }, shown, mistakes, onRated)}
+                onText={(text) => saveRating(puzzle.id, { text }, shown, mistakes, onRated)}
+              />
+            )}
+            {upcomingOpen && upcoming ? (
+              <button
+                type="button"
+                data-testid="next-level"
+                className="h-12 w-full rounded-full bg-[#3d302c] text-base font-black text-white"
+                onClick={() => onPlay(upcoming)}
+              >
+                次へ
+              </button>
+            ) : null}
           </div>
-          {upcomingOpen && upcoming ? (
-            <button
-              type="button"
-              data-testid="next-level"
-              className="h-12 w-full rounded-full bg-[#3d302c] text-base font-black text-white shadow-[0_10px_24px_rgba(61,48,44,0.28)]"
-              onClick={() => onPlay(upcoming)}
-            >
-              次へ
-            </button>
-          ) : null}
-        </div>
-      ) : report.solved && upcomingOpen && upcoming ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button
-            type="button"
-            data-testid="next-level"
-            className="h-12 w-full max-w-[536px] rounded-full bg-[#3d302c] text-base font-black text-white shadow-[0_10px_24px_rgba(61,48,44,0.28)]"
-            onClick={() => onPlay(upcoming)}
-          >
-            次へ
-          </button>
         </div>
       ) : null}
       {playing ? (
