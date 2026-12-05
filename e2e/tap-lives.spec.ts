@@ -1,0 +1,213 @@
+import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import type { Puzzle } from "../src/game/types.ts";
+import { expect, test } from "./fixture.ts";
+import { touchTap } from "./helpers.ts";
+
+const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
+const puzzle = puzzles.find((item) => item.id === "normal-1");
+if (!puzzle) throw new Error("normal-1 is missing");
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("nyandoku-rules-seen", "1");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-look");
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("board")).toBeVisible();
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
+});
+
+test("1回タップと2回タップは表の6通りで、戻すは1手", async ({ page }) => {
+  const cells = emptyCells(puzzle);
+  const answers = solutionCells(puzzle);
+  const [emptyOnce, markOnce, left, right] = cells;
+  const [emptyTwice, markTwice, catOnce, catTwice] = answers;
+  if (!emptyOnce || !emptyTwice || !markOnce || !markTwice || !catOnce || !catTwice || !left || !right) throw new Error("need cells");
+
+  await touchTap(page, emptyOnce, 1);
+  await expect(page.getByTestId(emptyOnce)).toHaveAttribute("data-state", "mark");
+
+  await touchTap(page, emptyTwice, 2);
+  await expect(page.getByTestId(emptyTwice)).toHaveAttribute("data-state", "cat");
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId(emptyTwice)).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId("status")).toContainText("直前の手を戻しました。");
+
+  await touchTap(page, markOnce, 1);
+  await page.waitForTimeout(350);
+  await touchTap(page, markOnce, 1);
+  await expect(page.getByTestId(markOnce)).toHaveAttribute("data-state", "empty");
+
+  await touchTap(page, markTwice, 1);
+  await page.waitForTimeout(350);
+  await touchTap(page, markTwice, 2);
+  await expect(page.getByTestId(markTwice)).toHaveAttribute("data-state", "cat");
+
+  await touchTap(page, catOnce, 2);
+  await touchTap(page, catOnce, 1);
+  await expect(page.getByTestId(catOnce)).toHaveAttribute("data-state", "mark");
+
+  await touchTap(page, catTwice, 2);
+  await touchTap(page, catTwice, 2);
+  await expect(page.getByTestId(catTwice)).toHaveAttribute("data-state", "empty");
+
+  await page.evaluate(
+    ({ left, right }) => {
+      const board = document.querySelector("[data-testid='board']");
+      if (!board) throw new Error("no board");
+      const point = (id: string) => {
+        const node = document.querySelector(`[data-testid='${id}']`);
+        if (!(node instanceof HTMLElement)) throw new Error(id);
+        const rect = node.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      };
+      const fire = (x: number, y: number) => {
+        for (const type of ["pointerdown", "pointerup"]) {
+          board.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              pointerId: 1,
+              pointerType: "touch",
+              isPrimary: true,
+              clientX: x,
+              clientY: y,
+              button: 0,
+              buttons: type === "pointerdown" ? 1 : 0,
+            }),
+          );
+        }
+      };
+      const a = point(left);
+      const b = point(right);
+      fire(a.x, a.y);
+      fire(b.x, b.y);
+    },
+    { left, right },
+  );
+  await expect(page.getByTestId(left)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId(right)).toHaveAttribute("data-state", "mark");
+
+  const action = await page.getByTestId("board").evaluate((node) => getComputedStyle(node).touchAction);
+  expect(action).toBe("none");
+  const scale = await page.evaluate(() => window.visualViewport?.scale ?? 1);
+  expect(scale).toBe(1);
+});
+
+test("違うねこで煮干しが減り、3回でゲームオーバー、もう一度で戻る", async ({ page }) => {
+  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/play-pixel7.png" });
+  const wrong = wrongCells(puzzle, 3);
+  await touchTap(page, wrong[0]!, 2);
+  await expect(page.getByTestId(wrong[0]!)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "2");
+  await expect(page.locator("[data-testid='life-heart'][data-filled='true']")).toHaveCount(2);
+  await expect(page.getByTestId("paw-points")).toHaveText("0");
+  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/lives-hearts-pixel7.png" });
+
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId(wrong[0]!)).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "2");
+
+  await page.reload();
+  await expect(page.getByTestId("board")).toBeVisible();
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "2");
+
+  await touchTap(page, wrong[0]!, 2);
+  await touchTap(page, wrong[1]!, 2);
+  await expect(page.getByTestId("game-over")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ゲームオーバー" })).toBeVisible();
+  await expect(page.getByTestId("game-over").locator("[data-mood='worry']")).toBeVisible();
+  await expect(page.getByTestId("rating-row")).toHaveCount(0);
+  await expect(page.getByTestId("paw-points")).toHaveText("0");
+
+  const frozen = await page.getByTestId(wrong[2]!).getAttribute("data-state");
+  await touchTap(page, wrong[2]!, 2);
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId(wrong[2]!)).toHaveAttribute("data-state", frozen ?? "empty");
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "0");
+
+  await expectNoOverlap(page);
+  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/lives-game-over-pixel7.png" });
+
+  await page.getByTestId("retry").click();
+  await expect(page.getByTestId("game-over")).toHaveCount(0);
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
+  await expect(page.getByTestId(wrong[0]!)).toHaveAttribute("data-state", "empty");
+});
+
+test("360x640でもハートとゲームオーバーが重ならない", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 640 },
+    baseURL: "http://127.0.0.1:4318",
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem("nyandoku-rules-seen", "1");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-look");
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("board")).toBeVisible();
+  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/play-360.png" });
+  for (const id of wrongCells(puzzle, 3)) await touchTap(page, id, 2);
+  await expect(page.getByTestId("game-over")).toBeVisible();
+  await expectNoOverlap(page);
+  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/lives-game-over-360.png" });
+  await context.close();
+});
+
+function solutionCells(board: Puzzle): string[] {
+  const ids: string[] = [];
+  for (let row = 0; row < board.size; row += 1) {
+    const col = board.solution[row]!;
+    const index = row * board.size + col;
+    if (board.givens.includes(index)) continue;
+    ids.push(`cell-${row}-${col}`);
+  }
+  return ids;
+}
+
+function emptyCells(board: Puzzle): string[] {
+  const ids: string[] = [];
+  for (let index = 0; index < board.regions.length; index += 1) {
+    if (board.givens.includes(index)) continue;
+    const row = Math.floor(index / board.size);
+    const col = index % board.size;
+    if (board.solution[row] === col) continue;
+    ids.push(`cell-${row}-${col}`);
+  }
+  return ids;
+}
+
+function wrongCells(board: Puzzle, count: number): string[] {
+  return emptyCells(board).slice(0, count);
+}
+
+function existsArtifacts(): boolean {
+  return true;
+}
+
+async function expectNoOverlap(page: Page) {
+  const viewport = page.viewportSize();
+  const hearts = await page.getByTestId("lives").boundingBox();
+  const card = await page.getByTestId("game-over-card").boundingBox();
+  const retry = await page.getByTestId("retry").boundingBox();
+  const list = await page.getByTestId("to-levels").boundingBox();
+  expect(hearts && card && retry && list && viewport).toBeTruthy();
+  for (const box of [hearts!, card!, retry!, list!]) {
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport!.height + 1);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport!.width + 1);
+  }
+  expect(intersects(hearts!, card!)).toBe(false);
+  expect(intersects(retry!, list!)).toBe(false);
+}
+
+function intersects(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}

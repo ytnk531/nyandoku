@@ -57,9 +57,9 @@ describe("rules", () => {
     const ultra12 = puzzles.find((puzzle) => puzzle.id === "ultra-12");
     expect(ultra12?.size).toBe(11);
     const apart = [
-      ["#EE8A86", "#DB96B3"],
-      ["#B7A2E6", "#DF86C9"],
-      ["#97A9BF", "#6BB5DC"],
+      ["#5c76b3", "#6dbce7"],
+      ["#e5bb4b", "#ffab6d"],
+      ["#b0d995", "#4bb5b3"],
     ];
     for (const puzzle of puzzles) {
       const paints = paintFor(puzzle);

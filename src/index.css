@@ -2,7 +2,7 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
-  --color-paper: #fffaf8;
+  --color-paper: #f7f2ef;
 }
 
 html,
@@ -12,14 +12,14 @@ body,
 }
 
 html {
-  background: #fffaf8;
+  background: #f7f2ef;
 }
 
 body {
   margin: 0;
   overflow-x: hidden;
-  background: #fffaf8;
-  color: #3d302c;
+  background: #f7f2ef;
+  color: #8d5e4a;
   font-family: var(--font-sans);
 }
 
@@ -205,6 +205,37 @@ button {
   100% { transform: none; opacity: 1; }
 }
 
+.cell-shake {
+  animation: cell-shake 280ms ease;
+}
+
+.heart-drop {
+  animation: heart-drop 280ms ease;
+}
+
+.mark-x {
+  filter: drop-shadow(0 0 0.6px rgba(90, 58, 40, 0.35));
+}
+
+@media (max-height: 700px) {
+  .rule-strip {
+    display: none;
+  }
+}
+
+@keyframes cell-shake {
+  0%,
+  100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@keyframes heart-drop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
 @keyframes clear-pop {
   0% { transform: scale(0.45); opacity: 0; }
   70% { transform: scale(1.06); opacity: 1; }
@@ -230,7 +261,9 @@ button {
   .clear-pop,
   .win-pop,
   .clear-banner,
-  .confetti-piece {
+  .confetti-piece,
+  .cell-shake,
+  .heart-drop {
     animation: none;
     transition: none;
     transform: none;

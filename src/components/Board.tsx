@@ -14,13 +14,15 @@ type BoardProps = {
   preview: ReadonlySet<number>;
   cheer?: { smiled: ReadonlySet<number>; hopping: ReadonlySet<number> } | null;
   moods?: ReadonlyMap<number, CatLook & { replay?: number }> | null;
+  shakeIndex?: number | null;
+  shakeToken?: number;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
 };
 
-export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = null, moods = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
@@ -48,7 +50,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
         const hinted = hintIndex === index;
         return (
           <button
-            key={index}
+            key={shakeIndex === index ? `${index}-${shakeToken}` : index}
             type="button"
             data-testid={`cell-${row}-${col}`}
             data-cell="true"
@@ -58,13 +60,14 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
             data-conflict={conflict ? "true" : "false"}
             data-color={paints[region]?.color ?? ""}
             aria-label={cellLabel(row, col, state)}
-            className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center shadow-[0_1px_2px_rgba(78,64,55,0.16)] ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}
+            className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"} ${shakeIndex === index ? "cell-shake" : ""}`}
+            data-shake={shakeIndex === index ? String(shakeToken) : "0"}
             style={{
               backgroundColor: paints[region]?.color,
               boxShadow: cellShadow(hinted, state === "given"),
             }}
           >
-            <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[8px]" : "rounded-[12px]"}`}>
+            <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"}`}>
               {state === "mark" ? <MarkX /> : null}
               {state === "cat" || state === "given" ? (
                 <CatFace hop={cheer?.hopping.has(index) ?? false} {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
@@ -79,9 +82,9 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
 }
 
 function cellShadow(hinted: boolean, given: boolean): string {
-  if (hinted) return "0 0 0 2px #fffdf8, 0 0 0 5px #3d302c, 0 1px 2px rgba(78,64,55,0.16)";
-  if (given) return "inset 0 0 0 2px rgba(255,255,255,0.92), 0 1px 2px rgba(78,64,55,0.16)";
-  return "0 1px 2px rgba(78,64,55,0.16)";
+  if (hinted) return "0 0 0 2px #fffdf8, 0 0 0 4px #8d5e4a";
+  if (given) return "inset 0 0 0 2px rgba(255,255,255,0.92)";
+  return "none";
 }
 
 function catLook(

@@ -1,4 +1,4 @@
-import { CircleHelp, LayoutGrid, Lightbulb, Lock, RotateCcw, Undo2 } from "lucide-react";
+import { ArrowLeft, Flame, Lightbulb, Lock, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
 import { awardFor } from "../game/points.ts";
@@ -6,14 +6,16 @@ import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { nextGuidance } from "../game/deduce.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
+import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from "../game/types.ts";
 import { UNLOCK_ALL } from "../env.ts";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { flushOutbox } from "../feedback/flush.ts";
 import { buyAccessory, buyAvatar, clearedPuzzleIds, freshUser, isCleared, ratingFor, recordFor, recordRating, selectAvatar, stablePuzzleId, toggleAccessory, updateSave, type Change, type RatingValue, type SaveFile, type Settings } from "../storage.ts";
+import { paintFor } from "../game/palette.ts";
 import { Board } from "./Board.tsx";
-import { CatFace, PawPrint } from "./CatFace.tsx";
+import { CatFace, Niboshi } from "./CatFace.tsx";
 import { CatRoom } from "./CatRoom.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
 import { RatingBar } from "./RatingBar.tsx";
@@ -50,7 +52,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [runningSince, setRunningSince] = useState<number | null>(() => (initial.timerActive ? Date.now() : null));
   const [now, setNow] = useState(() => Date.now());
   const [hintsUsed, setHintsUsed] = useState(initial.hintsUsed);
-  const [mistakes, setMistakes] = useState(initial.mistakes ?? 0);
+  const [lives, setLives] = useState(() => livesIn(initial));
+  const [mistakes, setMistakes] = useState(() => STARTING_LIVES - livesIn(initial));
+  const [shakeIndex, setShakeIndex] = useState<number | null>(null);
+  const [shakeToken, setShakeToken] = useState(0);
   const [hintIndex, setHintIndex] = useState<number | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [levelsOpen, setLevelsOpen] = useState(false);
@@ -67,6 +72,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [dockHeight, setDockHeight] = useState(0);
   const drag = useRef<Drag | null>(null);
   const userRef = useRef(user);
+  const livesRef = useRef(lives);
+  const pendingTap = useRef<{ index: number; before: CellUser; at: number; timer: number } | null>(null);
   const won = useRef(false);
 
   const reduced = useReducedMotion();
@@ -75,7 +82,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const cats = placedCats(puzzle, user);
   const report = evaluateBoard(puzzle, cats);
   const conflictSet = new Set(report.conflictCells);
-  const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes });
+  const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives });
   const levels = metasFor(puzzle.difficulty);
   if (!report.solved) seenUnsolved.current = true;
   if (!report.solved) {
@@ -140,12 +147,15 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   useEffect(() => {
     userRef.current = user;
-    live.current = { user, history, elapsedMs, runningSince, hintsUsed, mistakes };
+    livesRef.current = lives;
+    live.current = { user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives };
   });
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [puzzle.id]);
+
+  useEffect(() => () => cancelPending(), []);
 
   useEffect(() => {
     if (!runningSince) return;
@@ -161,7 +171,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       window.removeEventListener("pagehide", persist);
       persist();
     };
-  }, [puzzle, user, history, hintsUsed, elapsedMs, runningSince]);
+  }, [puzzle, user, history, hintsUsed, elapsedMs, runningSince, lives]);
 
   useEffect(() => {
     if (!runningSince) return;
@@ -211,29 +221,76 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setUser(next);
   }
 
-  function cycle(index: number) {
-    if (report.solved) {
-      setStatus("ボードはクリア済みです。");
+  function cancelPending() {
+    const pending = pendingTap.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingTap.current = null;
+  }
+
+  function remember(change: Change, taps: 1 | 2, message: string) {
+    ensureTimer();
+    setHintIndex(null);
+    setStatus(message);
+    if (taps === 1) {
+      setHistory((current) => [...current, [change]].slice(-200));
       return;
     }
-    if (puzzle.givens.includes(index)) {
-      setStatus("固定ネコは動かせません。");
-      return;
-    }
-    const prev = userRef.current[index] ?? "empty";
-    const next: CellUser = prev === "empty" ? "mark" : prev === "mark" ? "cat" : "empty";
-    const change = { index, prev, next };
+    setHistory((current) => {
+      const last = current[current.length - 1];
+      const entry = last?.[0];
+      if (last?.length === 1 && entry && entry.index === change.index && entry.prev === change.prev) {
+        return [...current.slice(0, -1), [change]];
+      }
+      return [...current, [change]].slice(-200);
+    });
+  }
+
+  function settle(index: number, before: CellUser, taps: 1 | 2) {
+    const placed = tapResult(before, taps);
+    const wrong = placed === "cat" && puzzle.solution[Math.floor(index / puzzle.size)] !== index % puzzle.size;
+    const applied = settleTap(before, taps, livesRef.current, wrong);
+    const change = { index, prev: before, next: applied.cell };
     writeCells([change]);
-    if (next === "cat") {
-      if (puzzle.solution[Math.floor(index / puzzle.size)] !== index % puzzle.size) setMistakes((count) => count + 1);
+    remember(change, taps, applied.lostLife ? lostMessage(puzzle, index, applied.lives) : actionMessage(puzzle, index, applied.cell));
+    if (applied.lostLife) {
+      livesRef.current = applied.lives;
+      setLives(applied.lives);
+      setMistakes(STARTING_LIVES - applied.lives);
+      setShakeIndex(index);
+      setShakeToken((token) => token + 1);
+    }
+    if (applied.cell === "cat") {
       primeCheerAudio();
       life.noticeCat(index, placedCats(puzzle, userRef.current));
-    } else if (next === "mark") {
+    } else if (applied.cell === "mark") {
       life.noticeMarks([index]);
     } else {
       life.touch();
     }
-    commit([change], actionMessage(puzzle, index, next));
+  }
+
+  function tapCell(index: number) {
+    if (report.solved || livesRef.current <= 0) return;
+    if (puzzle.givens.includes(index)) {
+      setStatus("固定ネコは動かせません。");
+      return;
+    }
+    const now = Date.now();
+    const pending = pendingTap.current;
+    if (pending && pending.index === index && now - pending.at <= DOUBLE_TAP_MS) {
+      window.clearTimeout(pending.timer);
+      pendingTap.current = null;
+      settle(index, pending.before, 2);
+      return;
+    }
+    cancelPending();
+    const before = userRef.current[index] ?? "empty";
+    settle(index, before, 1);
+    const timer = window.setTimeout(() => {
+      if (pendingTap.current?.at === now) pendingTap.current = null;
+    }, DOUBLE_TAP_MS);
+    pendingTap.current = { index, before, at: now, timer };
   }
 
   function canPaint(index: number): boolean {
@@ -243,6 +300,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!boardRef.current || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (livesRef.current <= 0) return;
     if (report.solved) {
       if (bannerOpen) setBannerOpen(false);
       return;
@@ -281,9 +339,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
         if (index !== current.origin) return;
       }
-      if (commitStroke) cycle(current.origin);
+      if (commitStroke) tapCell(current.origin);
       return;
     }
+    cancelPending();
     const changes: Change[] = [];
     for (const index of current.path) {
       if (puzzle.givens.includes(index)) continue;
@@ -309,6 +368,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   }
 
   function undo() {
+    if (livesRef.current <= 0) {
+      setStatus("ゲームオーバーです。");
+      return;
+    }
+    cancelPending();
     life.noticeUndo();
     setHistory((current) => {
       const last = current[current.length - 1];
@@ -327,6 +391,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   }
 
   function hint() {
+    if (livesRef.current <= 0) {
+      setStatus("ゲームオーバーです。");
+      return;
+    }
     if (report.solved) {
       setStatus("ボードはクリア済みです。");
       return;
@@ -343,14 +411,18 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   }
 
   function reset() {
+    cancelPending();
     const blank = freshUser(puzzle.size);
     userRef.current = blank;
+    livesRef.current = STARTING_LIVES;
     setUser(blank);
     setHistory([]);
     setElapsedMs(0);
     setRunningSince(null);
     setHintsUsed(0);
+    setLives(STARTING_LIVES);
     setMistakes(0);
+    setShakeIndex(null);
     setHintIndex(null);
     won.current = false;
     life.touch();
@@ -368,93 +440,90 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       : 0;
   const upcoming = nextLevel(puzzle);
   const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);
-  const gained = report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
+  const gained = report.solved && !wasCleared ? awardFor(puzzle, lives === STARTING_LIVES) : 0;
+  const over = lives <= 0;
   const currentRating = ratingFor(save, puzzle.id);
   const showBanner = report.solved && !playing && bannerOpen;
   const showClear = report.solved && !playing && !levelsOpen;
 
   return (
-    <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-3 pt-[max(0.75rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: Math.max(dockHeight, 24) }}>
-      <div className="flex items-center gap-2 px-1">
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden">
-          <CatFace className="h-8 w-8" />
-        </span>
-        <p className="text-sm font-black tracking-tight">にゃんどく</p>
+    <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}>
+      <p className="text-center text-[11px] font-black tracking-tight text-[#ae704b]">にゃんどく</p>
+      <header className="mt-1 grid grid-cols-[2.4rem_minmax(0,1fr)_2.4rem] items-center gap-1">
         <button
           type="button"
-          data-testid="cat-room-open"
-          className="ml-auto flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-black text-[#3d302c] ring-1 ring-[#e7dacf]"
-          onClick={() => setRoomOpen(true)}
+          data-testid="levels"
+          aria-label="レベル一覧"
+          aria-pressed={levelsOpen}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
+          onClick={() => setLevelsOpen((open) => !open)}
         >
-          <PawPrint className="h-4 w-4 text-[#e07a5f]" />
-          <span data-testid="paw-points">{save.wallet.points}</span>
+          <ArrowLeft className="h-5 w-5" />
         </button>
+        <div className="grid grid-cols-3 items-start text-center text-[#8d5e4a]">
+          <div>
+            <p className="text-[10px] font-black leading-none">レベル</p>
+            <h1 className="mt-0.5 text-lg font-black leading-none">
+              <span className="sr-only">{levelTitle(puzzle)}</span>
+              <span aria-hidden="true">{puzzle.level}</span>
+            </h1>
+          </div>
+          <div>
+            <p className="text-[10px] font-black leading-none">スコア</p>
+            <button type="button" data-testid="cat-room-open" aria-label="ねこ部屋" className="mt-0.5 text-lg font-black leading-none" onClick={() => setRoomOpen(true)}>
+              <span data-testid="paw-points">{save.wallet.points}</span>
+            </button>
+          </div>
+          <div>
+            <p className="text-[10px] font-black leading-none">難易度</p>
+            <div className="mt-0.5 flex flex-col items-center">
+              {(["normal", "hard", "ultra"] as const).map((difficulty) => {
+                const selected = puzzle.difficulty === difficulty;
+                return (
+                  <button
+                    key={difficulty}
+                    type="button"
+                    data-testid={`mode-${difficulty}`}
+                    aria-pressed={selected}
+                    className={`flex items-center gap-0.5 text-[10px] leading-tight font-black ${selected ? "text-[#8d5e4a]" : "font-bold text-[#d7c4ba]"}`}
+                    onClick={() => {
+                      if (selected) return;
+                      void loadPack(difficulty).then((pack) => {
+                        const next = pack[0];
+                        if (next) onPlay(next);
+                      });
+                    }}
+                  >
+                    {selected ? <Flame className="h-2.5 w-2.5" aria-hidden="true" /> : null}
+                    {DIFFICULTY_LABEL[difficulty]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
         <button
           type="button"
           data-testid="settings"
-          className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-[#7a635c] ring-1 ring-[#e7dacf]"
+          aria-label="設定"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
           onClick={() => setSettingsOpen(true)}
         >
-          設定
+          <Gear className="h-5 w-5" />
         </button>
-      </div>
+      </header>
 
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <div className="flex h-10 items-center gap-1 rounded-full bg-white px-2.5 shadow-[0_4px_10px_rgba(78,64,55,0.08)] ring-1 ring-[#f0e4dc]">
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden">
-            <CatFace className="h-6 w-6" />
-          </span>
-          <p className="text-sm font-black" data-testid="progress">
-            <span className="text-[#2f8f6e]">{report.catCount}</span>
-            <span className="text-[#7a635c]">/{puzzle.size}</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <IconButton label="レベル" testId="levels" pressed={levelsOpen} onClick={() => setLevelsOpen((open) => !open)}>
-            <LayoutGrid className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="ヒント" testId="hint" pressed={hintIndex !== null} tone="teal" onClick={hint}>
-            <Lightbulb className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="戻す" testId="undo" onClick={undo}>
-            <Undo2 className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="リセット" testId="reset" onClick={reset}>
-            <RotateCcw className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="ルール" testId="rules" onClick={onRules}>
-            <CircleHelp className="h-4 w-4" />
-          </IconButton>
-        </div>
-      </div>
-
-      <h1 className="mt-3 text-center text-[1.7rem] font-black tracking-tight">{levelTitle(puzzle)}</h1>
-      <p className="text-center text-[11px] font-black tracking-[0.14em] text-[#8b746d]">難易度</p>
-      <div className="mx-auto mt-2 flex w-fit items-center rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(78,64,55,0.08)]">
-        {(["normal", "hard", "ultra"] as const).map((difficulty) => {
-          const selected = puzzle.difficulty === difficulty;
-          return (
-            <button
-              key={difficulty}
-              type="button"
-              data-testid={`mode-${difficulty}`}
-              aria-pressed={selected}
-              className={`rounded-full px-3 py-2 text-xs font-black ${selected ? "bg-[#3d302c] text-white" : "text-[#8b746d]"}`}
-              onClick={() => {
-                if (selected) return;
-                void loadPack(difficulty).then((pack) => {
-                  const next = pack[0];
-                  if (next) onPlay(next);
-                });
-              }}
-            >
-              {DIFFICULTY_LABEL[difficulty]}
-            </button>
-          );
+      <div className="mx-auto mt-1.5 flex items-center gap-1 rounded-full bg-white px-3 py-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]" data-testid="lives" data-lives={lives}>
+        {Array.from({ length: STARTING_LIVES }, (_, index) => {
+          const filled = index < lives;
+          const dropped = !filled && index === lives && shakeToken > 0;
+          return <Niboshi key={index} filled={filled} className={dropped ? "heart-drop" : ""} />;
         })}
       </div>
 
-      <section className={`mt-4 rounded-[28px] bg-white p-3 shadow-[0_10px_28px_rgba(78,64,55,0.08)] ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
+      <RuleStrip />
+
+      <section className={`mt-2 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
         {levelsOpen ? (
           SAMPLE_LEVELS ? (
             <LevelSampler
@@ -498,55 +567,95 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
             />
           )
         ) : (
+          <>
           <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
-            <div className={showClear ? "board-fit" : "relative"}>
-              <div className={showBanner ? "brightness-[0.72] blur-[1.5px]" : undefined}>
-                <Board
-                  puzzle={puzzle}
-                  user={user}
-                  conflicts={conflictSet}
-                  hintIndex={hintIndex}
-                  preview={preview}
-                  moods={moods}
-                  cheer={playing ? { smiled, hopping } : null}
-                  onPointerDown={onPointerDown}
-                  onPointerMove={onPointerMove}
-                  onPointerUp={onPointerUp}
-                  onPointerCancel={onPointerCancel}
-                />
-              </div>
-              {showBanner ? (
-                <div data-testid="win-screen" className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#3d302c]/25 p-2">
-                  <div data-testid="clear-banner" className="clear-banner pointer-events-none w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
-                    <CatFace mood="smile" className="mx-auto h-14 w-14" sizes="56px" />
-                    <h2 className="mt-1 text-4xl font-black leading-none">クリア！</h2>
-                    {gained > 0 ? (
-                      <p className="mt-1 text-lg font-black text-[#e07a5f]" data-testid="awarded-points">
-                        +{gained}
-                      </p>
-                    ) : null}
-                    <p className="mt-1 text-xs font-black text-[#7a635c]" data-testid="clear-time">
-                      クリアタイム {formatTime(shown)}
-                    </p>
+            <div className={showClear ? "board-fit" : "relative mx-auto w-full"}>
+              <div className="rounded-[22px] bg-white px-1.5 pt-1 pb-1.5 shadow-[0_8px_20px_rgba(120,80,60,0.08)]">
+                {showClear ? (
+                  <span className="sr-only" data-testid="progress">
+                    {report.catCount}/{puzzle.size}
+                  </span>
+                ) : (
+                  <RegionCats puzzle={puzzle} user={user} catCount={report.catCount} />
+                )}
+                <div className="relative">
+                  <div className={showBanner || over ? "brightness-[0.72] blur-[1.5px]" : undefined}>
+                    <Board
+                      puzzle={puzzle}
+                      user={user}
+                      conflicts={conflictSet}
+                      hintIndex={hintIndex}
+                      preview={preview}
+                      moods={moods}
+                      cheer={playing ? { smiled, hopping } : null}
+                      shakeIndex={shakeIndex}
+                      shakeToken={shakeToken}
+                      onPointerDown={onPointerDown}
+                      onPointerMove={onPointerMove}
+                      onPointerUp={onPointerUp}
+                      onPointerCancel={onPointerCancel}
+                    />
                   </div>
+                  {over ? (
+                    <div data-testid="game-over" className="absolute inset-0 z-10 flex items-center justify-center bg-[#3d302c]/20 p-2">
+                      <div data-testid="game-over-card" className="clear-banner w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
+                        <CatFace mood="worry" className="mx-auto h-14 w-14" sizes="56px" />
+                        <h2 className="mt-1 text-2xl font-black whitespace-nowrap leading-none">ゲームオーバー</h2>
+                        <div className="mt-3 grid gap-2">
+                          <button type="button" data-testid="retry" className="h-10 rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={reset}>
+                            もう一度
+                          </button>
+                          <button type="button" data-testid="to-levels" className="h-10 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={() => setLevelsOpen(true)}>
+                            一覧へ
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+                  {showBanner ? (
+                    <div data-testid="win-screen" className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#3d302c]/20 p-2">
+                      <div data-testid="clear-banner" className="clear-banner pointer-events-none w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
+                        <CatFace mood="smile" className="mx-auto h-14 w-14" sizes="56px" />
+                        <h2 className="mt-1 text-3xl font-black whitespace-nowrap leading-none">クリア！</h2>
+                        {gained > 0 ? (
+                          <p className="mt-1 text-lg font-black text-[#e07a5f]" data-testid="awarded-points">
+                            +{gained}
+                          </p>
+                        ) : null}
+                        <p className="mt-1 text-xs font-black text-[#8d5e4a]" data-testid="clear-time">
+                          クリアタイム {formatTime(shown)}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
+              </div>
             </div>
           </div>
+          {showClear ? null : (
+            <div className="mt-3 flex items-start justify-center gap-8">
+              <RoundTool label="戻す" testId="undo" count={history.length} onClick={undo}>
+                <Undo2 className="h-6 w-6" />
+              </RoundTool>
+              <RoundTool label="ヒント" testId="hint" count={hintsUsed} pressed={hintIndex !== null} onClick={hint}>
+                <Lightbulb className="h-6 w-6" />
+              </RoundTool>
+              <RoundTool label="リセット" testId="reset" count={Math.max(0, STARTING_LIVES - lives)} onClick={reset}>
+                <RotateCcw className="h-6 w-6" />
+              </RoundTool>
+            </div>
+          )}
+          </>
         )}
 
         {report.solved && !playing ? null : (
-          <p
-            data-testid="status"
-            aria-live="polite"
-            className="mt-3 rounded-full bg-white px-4 py-3 text-center text-sm font-bold text-[#7a635c] ring-1 ring-[#f0e4dc]"
-          >
+          <p data-testid="status" aria-live="polite" className="mt-2 text-center text-xs font-bold text-[#8d5e4a]">
             {conflictStatus(report) ?? status}
           </p>
         )}
       </section>
       {report.solved ? (
-        <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#fffaf8]">
+        <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]">
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {!playing && newly > 0 ? (
               <p data-testid="unlocked-note" className="text-center text-[11px] font-bold leading-4 text-[#2f8f6e]">
@@ -572,7 +681,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               <button
                 type="button"
                 data-testid="next-level"
-                className="h-12 w-full rounded-full bg-[#3d302c] text-base font-black text-white"
+                className="h-12 w-full rounded-full bg-[#8d5e4a] text-base font-black text-white"
                 onClick={() => onPlay(upcoming)}
               >
                 次へ
@@ -613,12 +722,23 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
             <h2 id="settings-title" className="text-lg font-black">
               設定
             </h2>
+            <button
+              type="button"
+              data-testid="rules"
+              className="mt-3 h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]"
+              onClick={() => {
+                setSettingsOpen(false);
+                onRules();
+              }}
+            >
+              遊び方
+            </button>
             <div className="mt-3 grid gap-2">
               <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
               <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
             </div>
             <SaveTools json={JSON.stringify(save)} onImport={onImport} />
-            <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#3d302c] text-sm font-black text-white" onClick={() => setSettingsOpen(false)}>
+            <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={() => setSettingsOpen(false)}>
               とじる
             </button>
           </div>
@@ -775,22 +895,7 @@ function LevelGrid({
   );
 }
 
-function IconButton({
-  label,
-  testId,
-  pressed = false,
-  tone = "dark",
-  onClick,
-  children,
-}: {
-  label: string;
-  testId: string;
-  pressed?: boolean;
-  tone?: "dark" | "teal";
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  const active = pressed ? (tone === "teal" ? "ring-2 ring-[#67c5bf] text-[#1f7f78]" : "bg-[#3d302c] text-white ring-[#3d302c]") : "bg-white text-[#7a635c] ring-[#e7dacf]";
+function RoundTool({ label, testId, count, pressed = false, onClick, children }: { label: string; testId: string; count: number; pressed?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -798,11 +903,72 @@ function IconButton({
       aria-pressed={pressed}
       data-testid={testId}
       title={label}
-      className={`flex h-10 w-10 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(78,64,55,0.12)] ring-1 ${active}`}
+      className={`relative flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${pressed ? "ring-2 ring-[#4bb5b3]" : ""}`}
       onClick={onClick}
     >
       {children}
+      <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e23d3d] px-1 text-[10px] leading-none font-black text-white">{count}</span>
     </button>
+  );
+}
+
+function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly CellUser[]; catCount: number }) {
+  const paints = paintFor(puzzle);
+  const given = new Set(puzzle.givens);
+  const placed = Array.from({ length: puzzle.size }, () => false);
+  for (let index = 0; index < puzzle.regions.length; index += 1) {
+    const state = given.has(index) ? "given" : (user[index] ?? "empty");
+    if (state === "cat" || state === "given") placed[puzzle.regions[index]!] = true;
+  }
+  return (
+    <div data-testid="progress" className="mb-1 flex items-end justify-center gap-px">
+      <span className="sr-only">
+        {catCount}/{puzzle.size}
+      </span>
+      {paints.map((paint, region) => (
+        <svg key={paint.color} viewBox="0 0 32 26" className="h-4 w-4 shrink-0" data-placed={placed[region] ? "true" : "false"} aria-hidden="true">
+          <path d="M6 16 9 5l6 8 5-8 6 11c2 4-1 8-8 8s-14-4-12-14Z" fill={paint.color} opacity={placed[region] ? 1 : 0.38} />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+function RuleStrip() {
+  return (
+    <div className="rule-strip mt-2 grid grid-cols-3 gap-1.5">
+      <RuleCard title="1色に1匹">
+        <MiniCells cells={["#ae704b", "#ae704b", "#6dbce7", "#ae704b", "cat", "#6dbce7", "#b0d995", "#b0d995", "#6dbce7"]} />
+      </RuleCard>
+      <RuleCard title={"行と列に\n1匹ずつ"}>
+        <MiniCells cells={["x", "x", "cat", "x", "cat", "x", "cat", "x", "x"]} />
+      </RuleCard>
+      <RuleCard title={"ネコ同士は\n隣接不可"}>
+        <MiniCells cells={["x", "x", "x", "x", "cat", "x", "x", "x", "x"]} />
+      </RuleCard>
+    </div>
+  );
+}
+
+function RuleCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-1 rounded-xl bg-white px-1.5 py-1 shadow-[0_3px_8px_rgba(120,80,60,0.06)]">
+      {children}
+      <p className="min-w-0 text-[9px] leading-tight font-black whitespace-pre-line text-[#8d5e4a]">{title}</p>
+    </div>
+  );
+}
+
+function MiniCells({ cells }: { cells: string[] }) {
+  return (
+    <div className="grid shrink-0 grid-cols-3 gap-px">
+      {cells.map((cell, index) => (
+        <span key={index} className="flex h-2.5 w-2.5 items-center justify-center rounded-[2px]" style={{ background: cell === "x" || cell === "cat" ? "#c4a090" : cell }}>
+          {cell === "x" ? <span className="text-[7px] leading-none font-black text-[#f2ffff]">×</span> : null}
+          {cell === "cat" ? <span className="h-1.5 w-1.5 rounded-full bg-[#3d302c]" /> : null}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -853,7 +1019,13 @@ function fold(state: { elapsedMs: number; runningSince: number | null }): { elap
   return { elapsedMs: state.elapsedMs + extra };
 }
 
-function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number; mistakes: number }) {
+function lostMessage(puzzle: Puzzle, index: number, lives: number): string {
+  const where = coord(puzzle, index);
+  if (lives <= 0) return `${where}は違いました。煮干しがなくなりました。`;
+  return `${where}は違いました。煮干しが1つ減りました。`;
+}
+
+function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number; mistakes: number; lives: number }) {
   const folded = fold(state);
   updateSave((file) => {
     file.lastPuzzleId = puzzle.id;
@@ -865,6 +1037,7 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       timerActive: state.runningSince !== null,
       hintsUsed: state.hintsUsed,
       mistakes: state.mistakes,
+      lives: state.lives,
     };
   });
 }

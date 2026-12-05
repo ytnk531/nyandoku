@@ -1,21 +1,21 @@
 import { useState, type ReactNode } from "react";
-import { CatFace, MarkX } from "./CatFace.tsx";
+import { CatFace, MarkX, Niboshi } from "./CatFace.tsx";
 
 const SLIDES = [
   {
-    title: "1回目のタップ：×印を付ける",
-    body: "ネコを置けないマスに×印を付けて候補を減らします。",
+    title: "1回タップは×",
+    body: "空のマスは×が付きます。×のマスは空に戻ります。ねこのいるマスは×になります。",
     demo: "x" as const,
   },
   {
-    title: "2回目のタップ：ネコを置く",
-    body: "同じマスをもう一度タップすると、そこにネコを配置します。",
+    title: "2回タップはねこ",
+    body: "同じマスをすばやく2回タップすると、空や×にはねこが乗ります。ねこのマスは空に戻ります。",
     demo: "cat" as const,
   },
   {
-    title: "3回目のタップ：マスを戻す",
-    body: "さらにタップするとマスを空に戻し、考え直せます。",
-    demo: "clear" as const,
+    title: "煮干しは3つ",
+    body: "違う場所にねこを置くと煮干しが1つ減り、そのマスは×になります。煮干しが0になると、その問題はゲームオーバーです。",
+    demo: "lives" as const,
   },
   {
     title: "同じ行・列にネコは1匹だけ",
@@ -120,8 +120,14 @@ function Demo({ kind }: { kind: (typeof SLIDES)[number]["demo"] }) {
       </Cell>
     );
   }
-  if (kind === "clear") {
-    return <Cell color="#6cb6dc" />;
+  if (kind === "lives") {
+    return (
+      <p className="flex items-center gap-1">
+        <Niboshi filled />
+        <Niboshi filled />
+        <Niboshi filled={false} />
+      </p>
+    );
   }
   if (kind === "row") {
     return (

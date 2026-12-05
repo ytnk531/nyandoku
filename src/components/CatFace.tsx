@@ -103,9 +103,20 @@ export function SweatDrop() {
 
 export function MarkX({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("h-[42%] w-[42%]", className)}>
-      <path d="M18 18 L46 46 M46 18 L18 46" fill="none" stroke="#3d302c" strokeWidth="12" strokeLinecap="round" />
-      <path d="M18 18 L46 46 M46 18 L18 46" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("mark-x h-[64%] w-[64%]", className)}>
+      <path d="M15 15 L49 49 M49 15 L15 49" fill="none" stroke="#f2ffff" strokeWidth="14" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Niboshi({ className, filled }: { className?: string; filled: boolean }) {
+  const body = filled ? "#f6af23" : "#c4bbb4";
+  return (
+    <svg viewBox="0 0 52 24" aria-hidden="true" data-testid="life-heart" data-filled={filled ? "true" : "false"} className={cn("h-6 w-11", className)} opacity={filled ? 1 : 0.4}>
+      <path d="M6 12c1.2-5 8-8 18-7.2 6 .5 11 2.4 14 4.2-3 2-8 4.6-14 5.2C14 15.2 7.2 17 6 12Z" fill={body} />
+      <path d="M37 12.2 50 5.2l-6.2 7 6.2 6.6-13-6.6Z" fill={body} />
+      <circle cx="14" cy="10.5" r="1.3" fill={filled ? "#6a4524" : "#8d847c"} />
+      <path d="M20 8.2c3 .2 6 .8 8 1.6" fill="none" stroke="#fff6df" strokeWidth="1.2" strokeLinecap="round" opacity={filled ? 0.8 : 0.35} />
     </svg>
   );
 }

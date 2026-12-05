@@ -16,23 +16,23 @@ type Swatch = RegionPaint & { views: View[] };
  * close enough that they are treated as the worst possible neighbors.
  */
 export const REGION_PALETTE: readonly RegionPaint[] = [
-  { name: "青", color: "#6BB5DC" },
-  { name: "黄緑", color: "#A8D98F" },
-  { name: "黄", color: "#E8C94F" },
-  { name: "青緑", color: "#66C6C0" },
-  { name: "くすんだピンク", color: "#DB96B3" },
-  { name: "マゼンタ", color: "#DF86C9" },
-  { name: "オレンジ", color: "#F2A766" },
-  { name: "ラベンダー", color: "#B7A2E6" },
-  { name: "コーラル", color: "#EE8A86" },
-  { name: "ベージュ", color: "#C9A47E" },
-  { name: "グレー青", color: "#97A9BF" },
+  { name: "茶", color: "#ae704b" },
+  { name: "水色", color: "#6dbce7" },
+  { name: "黄緑", color: "#b0d995" },
+  { name: "黄", color: "#e5bb4b" },
+  { name: "ピンク", color: "#ec86b6" },
+  { name: "紺", color: "#5c76b3" },
+  { name: "ティール", color: "#4bb5b3" },
+  { name: "オレンジ", color: "#ffab6d" },
+  { name: "薄ピンク", color: "#fab4d0" },
+  { name: "灰青", color: "#a9bfd7" },
+  { name: "ライラック", color: "#c9b4e3" },
 ];
 
 const KEPT_APART: readonly (readonly [string, string])[] = [
-  ["#EE8A86", "#DB96B3"],
-  ["#B7A2E6", "#DF86C9"],
-  ["#97A9BF", "#6BB5DC"],
+  ["#5c76b3", "#6dbce7"],
+  ["#e5bb4b", "#ffab6d"],
+  ["#b0d995", "#4bb5b3"],
 ];
 
 const NEIGHBORS = [
