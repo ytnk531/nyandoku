@@ -1,5 +1,6 @@
 import aliasesData from "./data/puzzle-aliases.json";
 import catalogV3 from "./data/catalog-v3.json";
+import catalogV4 from "./data/catalog-v4.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
@@ -97,6 +98,8 @@ export type SaveFile = {
     unlockFloor: Partial<Record<Difficulty, number>>;
     /** The 1000-pack clear counts were applied once. */
     packConverted: boolean;
+    /** 2 means the thoughtful pack already received the carried clear counts. */
+    packVersion: number;
     /** Last board opened in each difficulty, used when that pack is fully cleared. */
     lastPlayed: Partial<Record<Difficulty, string>>;
   };
@@ -135,7 +138,7 @@ export function emptySave(now = new Date().toISOString()): SaveFile {
     schemaVersion: SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
-    progress: { cleared: {}, unlockFloor: {}, packConverted: false, lastPlayed: {} },
+    progress: { cleared: {}, unlockFloor: {}, packConverted: false, packVersion: 2, lastPlayed: {} },
     wallet: { points: 0, earnedLog: [] },
     avatars: { owned: ["hachiware"], selected: "hachiware" },
     accessories: { owned: [], equipped: {} },
@@ -285,6 +288,7 @@ export function migrateSave(stored: unknown, legacyMap: Record<string, string> =
   const legacy = version === 1 ? remapLegacy(raw, legacyMap, metas) : { cleared: readLegacyClears(raw.cleared), games: readGames(raw.games), lastPuzzleId: readId(raw.lastPuzzleId) };
   const save = keepUnknown(finishLegacy(base, legacy.cleared, legacy.games, legacy.lastPuzzleId, now, metas), raw);
   convertPack(save, now);
+  convertThoughtful(save, now);
   return save;
 }
 
@@ -312,7 +316,9 @@ export function planLoad(
       return { save: hydrateNewer(parsed.value, now), readOnly: true, writes: [] };
     }
     const save = version >= SCHEMA_VERSION ? normalizeCurrent(parsed.value, now) : migrateSave(parsed.value, LEGACY_MAP, metas, now);
-    const writes = version >= SCHEMA_VERSION && !missingPieces(parsed.value) ? [] : [{ key: keys.current, value: JSON.stringify(save) }];
+    const storedPack = typeof asRecord(parsed.value.progress)?.packVersion === "number" ? (asRecord(parsed.value.progress)?.packVersion as number) : 0;
+    const packMoved = save.progress.packVersion > storedPack;
+    const writes = version >= SCHEMA_VERSION && !missingPieces(parsed.value) && !packMoved ? [] : [{ key: keys.current, value: JSON.stringify(save) }];
     return { save, readOnly: false, writes };
   }
   if (input.legacy) {
@@ -507,8 +513,10 @@ function normalizeCurrent(raw: Record<string, unknown>, now: string): SaveFile {
   }
   save.progress.unlockFloor = readFloor(progress?.unlockFloor);
   save.progress.packConverted = progress?.packConverted === true;
+  save.progress.packVersion = typeof progress?.packVersion === "number" ? progress.packVersion : 0;
   save.progress.lastPlayed = readLastPlayed(progress?.lastPlayed);
-  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared", "unlockFloor", "packConverted", "lastPlayed"]);
+  convertThoughtful(save, now);
+  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared", "unlockFloor", "packConverted", "packVersion", "lastPlayed"]);
   const wallet = asRecord(raw.wallet);
   if (wallet) {
     save.wallet.points = typeof wallet.points === "number" && Number.isFinite(wallet.points) ? wallet.points : 0;
@@ -551,6 +559,7 @@ function hydrateNewer(raw: Record<string, unknown>, now: string): SaveFile {
 }
 
 const OLD_CATALOG = catalogV3 as { hash: string; difficulty: Difficulty }[];
+const FIFTY_PACK = catalogV4 as { id: string; hash: string; difficulty: Difficulty }[];
 
 /** How many levels the previous 1000-pack rule had opened. */
 function legacyOpen(total: number, completed: number): number {
@@ -579,6 +588,28 @@ function convertPack(save: SaveFile, now: string): void {
   save.progress.unlockFloor = floor;
   save.progress.packConverted = true;
   save.schemaVersion = SCHEMA_VERSION;
+}
+
+/** Carry clear counts from the previous 50-pack onto the thoughtful pack, once. */
+function convertThoughtful(save: SaveFile, now: string): void {
+  if ((save.progress.packVersion ?? 0) >= 2) return;
+  const counts: Record<Difficulty, number> = { normal: 0, hard: 0, ultra: 0 };
+  for (const meta of FIFTY_PACK) {
+    if (save.progress.cleared[meta.hash]) counts[meta.difficulty] += 1;
+  }
+  for (const difficulty of ["normal", "hard", "ultra"] as const) {
+    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty).sort((a, b) => a.level - b.level);
+    for (const meta of metas.slice(0, Math.min(counts[difficulty], metas.length))) {
+      if (!save.progress.cleared[meta.hash]) save.progress.cleared[meta.hash] = { firstClearedAt: now };
+    }
+  }
+  const previous = new Map(FIFTY_PACK.map((meta) => [meta.id, meta.hash]));
+  for (const id of Object.keys(save.games)) {
+    const oldHash = previous.get(id);
+    const next = CATALOG.find((meta) => meta.id === id);
+    if (oldHash && next && oldHash !== next.hash) delete save.games[id];
+  }
+  save.progress.packVersion = 2;
 }
 
 function readLastPlayed(value: unknown): Partial<Record<Difficulty, string>> {

@@ -35,7 +35,7 @@ export function attemptPuzzle(spec: GenerateSpec, seed: number, level = 0): Atte
   const cats = randomPlacement(spec.size, rng);
   if (!cats) return { puzzle: null, reason: "placement" };
 
-  const grown = growRegions(spec.size, cats, rng, spec.style);
+  const grown = growRegions(spec.size, cats, rng, spec.style, spec.minRegion);
   if (!grown) return { puzzle: null, reason: "grow" };
   const regions = permuteRegions(spec.size, grown, rng);
   if (!regionsAreConnected(spec.size, regions)) return { puzzle: null, reason: "split" };
@@ -125,6 +125,7 @@ export function growRegions(
   cats: readonly number[],
   rng: Rng,
   style: "compact" | "wild" | "skew" | "blob" | "chunk",
+  regionFloor = 1,
 ): number[] | null {
   const region = Array<number>(size * size).fill(-1);
   const sizes = Array<number>(size).fill(0);
@@ -134,7 +135,7 @@ export function growRegions(
   }
   const budgets =
     style === "skew" || style === "blob" || style === "chunk"
-      ? skewedBudgets(size, rng, style === "blob" ? 2.4 : style === "chunk" ? 1.4 : 1.7, style === "chunk" ? 3 : 1)
+      ? skewedBudgets(size, rng, style === "blob" ? 2.4 : style === "chunk" ? 1.4 : 1.7, Math.max(style === "chunk" ? 3 : 1, regionFloor))
       : null;
   let unfilled = size * size - size;
   while (unfilled > 0) {
@@ -511,7 +512,7 @@ export function generateRepaired(spec: GenerateSpec, seed: number, rounds = 16):
   const rng = mulberry32(seed >>> 0);
   const placement = randomPlacement(spec.size, rng);
   if (!placement) return null;
-  const grown = growRegions(spec.size, placement, rng, spec.style);
+  const grown = growRegions(spec.size, placement, rng, spec.style, spec.minRegion);
   if (!grown) return null;
   const repaired = repairToUnique(spec.size, grown, placement, rounds);
   if (!repaired) return null;
@@ -540,7 +541,7 @@ function attemptRaw(spec: GenerateSpec, seed: number): Puzzle | null {
   const rng = mulberry32(seed);
   const cats = randomPlacement(spec.size, rng);
   if (!cats) return null;
-  const grown = growRegions(spec.size, cats, rng, spec.style);
+  const grown = growRegions(spec.size, cats, rng, spec.style, spec.minRegion);
   if (!grown) return null;
   const regions = permuteRegions(spec.size, grown, rng);
   if (!regionsAreConnected(spec.size, regions)) return null;

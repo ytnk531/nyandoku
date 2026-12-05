@@ -25,7 +25,7 @@ export const test = base.extend({
       problems.push(`HTTP ${response.status()} ${response.url()}`);
     });
     if (!testInfo.title.includes("新しくなった")) {
-      await page.addInitScript(() => localStorage.setItem("nyandoku-notes-seen", "2026-12-06-switch"));
+      await page.addInitScript(() => localStorage.setItem("nyandoku-notes-seen", "2026-12-06-thoughtful"));
     }
     await run(page);
     if (problems.length > 0) {

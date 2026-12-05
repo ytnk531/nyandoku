@@ -1,7 +1,7 @@
 import type { Difficulty } from "./types.ts";
 import type { Tier } from "./rate.ts";
 
-/** 50 puzzles per difficulty. Levels 1–5 are easy. The rest require an assumption. */
+/** 50 puzzles per difficulty. Levels 1–5 are easy. Later puzzles are thoughtful. */
 export type Quota = {
   difficulty: Difficulty;
   size: number;
@@ -11,22 +11,23 @@ export type Quota = {
 };
 
 export const QUOTAS: Quota[] = [
-  { difficulty: "normal", size: 6, givens: 1, tier: "singles", count: 5 },
-  { difficulty: "normal", size: 8, givens: 1, tier: "contra", count: 22 },
-  { difficulty: "normal", size: 9, givens: 1, tier: "contra", count: 15 },
-  { difficulty: "normal", size: 9, givens: 0, tier: "contra", count: 5 },
+  { difficulty: "hard", size: 10, givens: 0, tier: "contra", count: 6 },
+  { difficulty: "hard", size: 11, givens: 0, tier: "contra", count: 2 },
+  { difficulty: "hard", size: 11, givens: 1, tier: "contra", count: 14 },
+  { difficulty: "hard", size: 11, givens: 1, tier: "lock", count: 1 },
+  { difficulty: "hard", size: 11, givens: 1, tier: "nested", count: 1 },
+  { difficulty: "hard", size: 8, givens: 1, tier: "lock", count: 4 },
+  { difficulty: "hard", size: 9, givens: 0, tier: "contra", count: 9 },
+  { difficulty: "hard", size: 9, givens: 1, tier: "contra", count: 13 },
   { difficulty: "normal", size: 10, givens: 0, tier: "contra", count: 2 },
   { difficulty: "normal", size: 11, givens: 1, tier: "contra", count: 1 },
-  { difficulty: "hard", size: 8, givens: 1, tier: "lock", count: 4 },
-  { difficulty: "hard", size: 11, givens: 1, tier: "lock", count: 1 },
-  { difficulty: "hard", size: 9, givens: 1, tier: "contra", count: 13 },
-  { difficulty: "hard", size: 10, givens: 0, tier: "contra", count: 6 },
-  { difficulty: "hard", size: 11, givens: 1, tier: "contra", count: 15 },
-  { difficulty: "hard", size: 11, givens: 0, tier: "contra", count: 2 },
-  { difficulty: "hard", size: 9, givens: 0, tier: "contra", count: 9 },
-  { difficulty: "ultra", size: 11, givens: 0, tier: "singles", count: 5 },
-  { difficulty: "ultra", size: 11, givens: 0, tier: "nested", count: 38 },
+  { difficulty: "normal", size: 6, givens: 1, tier: "singles", count: 5 },
+  { difficulty: "normal", size: 8, givens: 1, tier: "contra", count: 22 },
+  { difficulty: "normal", size: 9, givens: 0, tier: "contra", count: 5 },
+  { difficulty: "normal", size: 9, givens: 1, tier: "contra", count: 15 },
   { difficulty: "ultra", size: 10, givens: 0, tier: "nested", count: 7 },
+  { difficulty: "ultra", size: 11, givens: 0, tier: "nested", count: 38 },
+  { difficulty: "ultra", size: 11, givens: 0, tier: "singles", count: 5 },
 ];
 
 export function quotaTotal(): number {

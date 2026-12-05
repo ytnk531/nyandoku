@@ -186,7 +186,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-switch");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-thoughtful");
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
   await page.goto("/");

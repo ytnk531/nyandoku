@@ -1,16 +1,8 @@
 {
   "pack": "fifty",
-  "stamp": "fifty",
-  "generatedAt": "2026-12-05T13:58:01.836Z",
-  "elapsedMs": 0,
-  "catalogElapsedMs": null,
+  "stamp": "thoughtful",
+  "generatedAt": "2026-12-05T23:28:13.441Z",
   "total": 150,
-  "funMin": {
-    "singles": 36,
-    "lock": 58,
-    "contra": 76,
-    "nested": 87
-  },
   "bands": [
     {
       "difficulty": "normal",
@@ -26,7 +18,7 @@
       "givens": 1,
       "tier": "contra",
       "count": 22,
-      "levels": "6-13,19-20,22-29,34,37,42,49"
+      "levels": "6-7,9-13,15-23,26-27,29-31,33"
     },
     {
       "difficulty": "normal",
@@ -34,7 +26,7 @@
       "givens": 1,
       "tier": "contra",
       "count": 15,
-      "levels": "14-18,21,30-33,35-36,38-41,43-45,50"
+      "levels": "8,14,24-25,28,32,34-38,41,43-45"
     },
     {
       "difficulty": "normal",
@@ -42,15 +34,7 @@
       "givens": 0,
       "tier": "contra",
       "count": 5,
-      "levels": "14-18,21,30-33,35-36,38-41,43-45,50"
-    },
-    {
-      "difficulty": "normal",
-      "size": 10,
-      "givens": 0,
-      "tier": "contra",
-      "count": 2,
-      "levels": "46-47"
+      "levels": "39-40,42,47-48"
     },
     {
       "difficulty": "normal",
@@ -58,7 +42,15 @@
       "givens": 1,
       "tier": "contra",
       "count": 1,
-      "levels": "48"
+      "levels": "46"
+    },
+    {
+      "difficulty": "normal",
+      "size": 10,
+      "givens": 0,
+      "tier": "contra",
+      "count": 2,
+      "levels": "49-50"
     },
     {
       "difficulty": "hard",
@@ -82,31 +74,15 @@
       "givens": 1,
       "tier": "contra",
       "count": 13,
-      "levels": "6-13,19-23,29-33,47-50"
-    },
-    {
-      "difficulty": "hard",
-      "size": 10,
-      "givens": 0,
-      "tier": "contra",
-      "count": 6,
-      "levels": "14,24-25,34-36"
+      "levels": "6-8,10-17,21,26"
     },
     {
       "difficulty": "hard",
       "size": 11,
       "givens": 1,
       "tier": "contra",
-      "count": 15,
-      "levels": "15-18,26-28,37-46"
-    },
-    {
-      "difficulty": "hard",
-      "size": 11,
-      "givens": 0,
-      "tier": "contra",
-      "count": 2,
-      "levels": "15-18,26-28,37-46"
+      "count": 14,
+      "levels": "9,18,22-23,33-35,37,43-48"
     },
     {
       "difficulty": "hard",
@@ -114,7 +90,31 @@
       "givens": 0,
       "tier": "contra",
       "count": 9,
-      "levels": "6-13,19-23,29-33,47-50"
+      "levels": "19-20,25,27-32"
+    },
+    {
+      "difficulty": "hard",
+      "size": 10,
+      "givens": 0,
+      "tier": "contra",
+      "count": 6,
+      "levels": "24,38-42"
+    },
+    {
+      "difficulty": "hard",
+      "size": 11,
+      "givens": 0,
+      "tier": "contra",
+      "count": 2,
+      "levels": "36,49"
+    },
+    {
+      "difficulty": "hard",
+      "size": 11,
+      "givens": 1,
+      "tier": "nested",
+      "count": 1,
+      "levels": "50"
     },
     {
       "difficulty": "ultra",
@@ -130,7 +130,7 @@
       "givens": 0,
       "tier": "nested",
       "count": 38,
-      "levels": "6-9,12,18-50"
+      "levels": "6-9,17-50"
     },
     {
       "difficulty": "ultra",
@@ -138,7 +138,7 @@
       "givens": 0,
       "tier": "nested",
       "count": 7,
-      "levels": "10-11,13-17"
+      "levels": "10-16"
     }
   ]
 }

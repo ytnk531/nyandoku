@@ -54,8 +54,8 @@ describe("rules", () => {
     const puzzles = ["normal", "hard", "ultra"].flatMap(
       (name) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${name}.json`, import.meta.url), "utf8")) as Puzzle[],
     );
-    const ultra12 = puzzles.find((puzzle) => puzzle.id === "ultra-12");
-    expect(ultra12?.size).toBe(11);
+    const wide = puzzles.find((puzzle) => puzzle.difficulty === "ultra" && puzzle.size === 11);
+    expect(wide?.size).toBe(11);
     const apart = [
       ["#5c76b3", "#6dbce7"],
       ["#e5bb4b", "#ffab6d"],

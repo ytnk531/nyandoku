@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import catalogV3 from "../src/data/catalog-v3.json";
+import catalogV4 from "../src/data/catalog-v4.json";
 import { CATALOG, openLevelCount } from "../src/game/catalog.ts";
 import { migrateSave } from "../src/storage.ts";
 import type { Difficulty } from "../src/game/types.ts";
@@ -44,6 +45,7 @@ describe("50-pack migration", () => {
     expect(save.wallet.points).toBe(80);
     expect(save.accessories.owned).toEqual(["glasses"]);
     expect(save.progress.packConverted).toBe(true);
+    expect(save.progress.packVersion).toBe(2);
     expect(save.progress.unlockFloor[difficulty]).toBe(floor);
     expect(newClears(save, difficulty)).toBe(granted);
     expect(openLevelCount(50, granted, false, save.progress.unlockFloor[difficulty] ?? 0)).toBe(floor);
@@ -51,5 +53,40 @@ describe("50-pack migration", () => {
     expect(again.wallet.points).toBe(80);
     expect(newClears(again, difficulty)).toBe(granted);
     expect(again.progress.unlockFloor[difficulty]).toBe(floor);
+  });
+
+  it("carries clears from the previous 50 puzzles once and drops a changed game", () => {
+    const previous = catalogV4 as { id: string; hash: string; difficulty: Difficulty }[];
+    const cleared: Record<string, { firstClearedAt: string }> = {};
+    for (const meta of previous.filter((item) => item.difficulty === "normal").slice(0, 12)) {
+      cleared[meta.hash] = { firstClearedAt: now };
+    }
+    const save = migrateSave(
+      {
+        schemaVersion: 4,
+        createdAt: now,
+        updatedAt: now,
+        progress: { cleared, packConverted: true, unlockFloor: { normal: 20 } },
+        wallet: { points: 40, earnedLog: [] },
+        avatars: { owned: ["hachiware"], selected: "hachiware" },
+        accessories: { owned: ["glasses"], equipped: { face: "glasses" } },
+        ratings: {},
+        feedback: { installId: "keep", outbox: [] },
+        settings: {},
+        lastPuzzleId: "hard-6",
+        games: { "hard-6": { puzzleId: "hard-6", user: ["empty"], updatedAt: now } },
+      },
+      {},
+      CATALOG,
+      now,
+    );
+    expect(save.wallet.points).toBe(40);
+    expect(save.progress.packVersion).toBe(2);
+    expect(save.progress.unlockFloor.normal).toBe(20);
+    expect(newClears(save, "normal")).toBe(12);
+    expect(save.games["hard-6"]).toBeUndefined();
+    const again = migrateSave(JSON.parse(JSON.stringify(save)), {}, CATALOG, now);
+    expect(newClears(again, "normal")).toBe(12);
+    expect(again.wallet.points).toBe(40);
   });
 });
