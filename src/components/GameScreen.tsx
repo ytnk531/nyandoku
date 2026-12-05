@@ -61,6 +61,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [roomOpen, setRoomOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [bannerOpen, setBannerOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(0);
@@ -83,6 +84,12 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setCheerFor(puzzle.id);
   }
   const playing = cheerFor === puzzle.id;
+  const solvedLatch = useRef(false);
+  if (!report.solved) solvedLatch.current = false;
+  else if (!solvedLatch.current) {
+    solvedLatch.current = true;
+    if (!bannerOpen) setBannerOpen(true);
+  }
 
   useLayoutEffect(() => {
     const node = dockRef.current;
@@ -93,12 +100,6 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     const measure = () => {
       const height = Math.ceil(node.getBoundingClientRect().height);
       setDockHeight((current) => (current === height ? current : height));
-      if (!report.solved || playing) return;
-      const limit = window.innerHeight - height - 12;
-      const bottoms = ["clear-message", "unlocked-note", "clear-time", "awarded-points"]
-        .map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().bottom ?? 0);
-      const overflow = Math.max(0, ...bottoms.map((bottom) => bottom - limit));
-      if (overflow > 0) window.scrollBy(0, overflow);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -241,6 +242,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!boardRef.current || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (report.solved) {
+      if (bannerOpen) setBannerOpen(false);
+      return;
+    }
     const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
     if (index === null) return;
     try {
@@ -351,19 +356,6 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
 
-  async function share() {
-    const text = `にゃんどく ${levelTitle(puzzle)}をクリア。クリアタイム ${formatTime(shown)}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "にゃんどく", text });
-      } catch {
-        /* The player dismissed the share sheet. */
-      }
-      return;
-    }
-    await navigator.clipboard?.writeText(text);
-  }
-
   const clearedIds = clearedPuzzleIds(save);
   const completed = levels.filter((level) => clearedIds.has(level.id) || (report.solved && level.id === puzzle.id)).length;
   const openCount = openLevelCount(levels.length, completed, UNLOCK_ALL);
@@ -376,9 +368,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);
   const gained = report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const currentRating = ratingFor(save, puzzle.id);
+  const showBanner = report.solved && !playing && bannerOpen;
+  const showClear = report.solved && !playing && !levelsOpen;
 
   return (
-    <main data-testid="play-screen" className="mx-auto min-h-dvh w-full max-w-[560px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))]" style={{ paddingBottom: Math.max(dockHeight, 24) }}>
+    <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-3 pt-[max(0.75rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: Math.max(dockHeight, 24) }}>
       <div className="flex items-center gap-2 px-1">
         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden">
           <CatFace className="h-8 w-8" />
@@ -458,7 +452,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         })}
       </div>
 
-      <section className="mt-4 rounded-[28px] bg-white p-3 shadow-[0_10px_28px_rgba(78,64,55,0.08)]">
+      <section className={`mt-4 rounded-[28px] bg-white p-3 shadow-[0_10px_28px_rgba(78,64,55,0.08)] ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
         {levelsOpen ? (
           SAMPLE_LEVELS ? (
             <LevelSampler
@@ -502,54 +496,44 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
             />
           )
         ) : (
-          <div ref={boardRef}>
-            <Board
-              puzzle={puzzle}
-              user={user}
-              conflicts={conflictSet}
-              hintIndex={hintIndex}
-              preview={preview}
-              moods={moods}
-              cheer={playing ? { smiled, hopping } : null}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerCancel}
-            />
+          <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
+            <div className={showClear ? "board-fit" : "relative"}>
+              <div className={showBanner ? "brightness-[0.72] blur-[1.5px]" : undefined}>
+                <Board
+                  puzzle={puzzle}
+                  user={user}
+                  conflicts={conflictSet}
+                  hintIndex={hintIndex}
+                  preview={preview}
+                  moods={moods}
+                  cheer={playing ? { smiled, hopping } : null}
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={onPointerCancel}
+                />
+              </div>
+              {showBanner ? (
+                <div data-testid="win-screen" className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#3d302c]/25 p-2">
+                  <div data-testid="clear-banner" className="clear-banner pointer-events-none w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
+                    <CatFace mood="smile" className="mx-auto h-14 w-14" sizes="56px" />
+                    <h2 className="mt-1 text-4xl font-black leading-none">クリア！</h2>
+                    {gained > 0 ? (
+                      <p className="mt-1 text-lg font-black text-[#e07a5f]" data-testid="awarded-points">
+                        +{gained}
+                      </p>
+                    ) : null}
+                    <p className="mt-1 text-xs font-black text-[#7a635c]" data-testid="clear-time">
+                      クリアタイム {formatTime(shown)}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
         )}
 
-        {report.solved && !playing ? (
-          <div data-testid="win-screen" className="win-pop mt-3 rounded-[24px] bg-[#fff7f4] px-4 py-4 text-center">
-            <p className="text-xs font-black tracking-[0.16em] text-[#2f8f6e]">レベルクリア</p>
-            <h2 className="mt-1 text-3xl font-black">クリア！</h2>
-            <p className="mt-1 text-sm font-bold text-[#7a635c]" data-testid="clear-message">{levelTitle(puzzle)}をクリアしました。</p>
-            {newly > 0 ? (
-              <p className="mt-2 text-sm font-bold text-[#2f8f6e]" data-testid="unlocked-note">
-                クリアしました。新たに{newly}個のレベルが解放されました。
-              </p>
-            ) : null}
-            <p className="mt-2 text-sm font-black" data-testid="clear-time">
-              クリアタイム {formatTime(shown)}
-            </p>
-            {gained > 0 ? (
-              <p className="mt-1 text-sm font-black text-[#e07a5f]" data-testid="awarded-points">
-                +{gained}
-              </p>
-            ) : null}
-            <p className="mt-2 text-sm leading-6 text-[#7a635c]">すべての行・列・色分けエリアにネコが1匹ずつ配置されています。</p>
-            <div className="mt-3 grid gap-2">
-              {upcomingOpen ? null : (
-                <p className="text-sm font-bold text-[#7a635c]">
-                  {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
-                </p>
-              )}
-              <button type="button" className="h-11 rounded-full bg-white text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf]" onClick={() => void share()}>
-                シェア
-              </button>
-            </div>
-          </div>
-        ) : (
+        {report.solved && !playing ? null : (
           <p
             data-testid="status"
             aria-live="polite"
@@ -562,6 +546,16 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       {report.solved ? (
         <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#fffaf8]">
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {!playing && newly > 0 ? (
+              <p data-testid="unlocked-note" className="text-center text-[11px] font-bold leading-4 text-[#2f8f6e]">
+                新たに{newly}個のレベルが解放されました。
+              </p>
+            ) : null}
+            {!playing && !upcomingOpen ? (
+              <p className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
+                {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
+              </p>
+            ) : null}
             {playing ? null : (
               <RatingBar
                 value={currentRating?.rating ?? null}

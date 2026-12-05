@@ -119,6 +119,46 @@ button {
   animation: clear-pop 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.board-stage {
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board-fit {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+}
+
+.clear-banner {
+  animation: clear-banner 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes clear-banner {
+  from {
+    transform: scale(0.86);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@container (max-height: 280px) {
+  .clear-banner {
+    zoom: 0.78;
+  }
+}
+
+@container (max-height: 210px) {
+  .clear-banner {
+    zoom: 0.62;
+  }
+}
+
 .confetti-piece,
 .confetti-still {
   position: absolute;
@@ -189,6 +229,7 @@ button {
   .cat-sweat,
   .clear-pop,
   .win-pop,
+  .clear-banner,
   .confetti-piece {
     animation: none;
     transition: none;
