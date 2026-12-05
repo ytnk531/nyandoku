@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 開発 | https://nyandoku-dev.deed.page/ | `main` で検査が通ったあと。画面右上に DEV |
 | ステージング | https://nyandoku-stg.deed.page/ | `main` で検査が通ったあと。画面右上に STG |
-| 本番 | https://nyandoku.deed.page/ | 1日10回、その時点のステージングを昇格。印は出さない |
+| 本番 | https://nyandoku.deed.page/ | 時刻起動は停止中。所有者が再開を認めるまで出さない。印は出さない |
 
 開発のクリア演出は <https://nyandoku-stg.deed.page/?demo=clear> で、通常と超難問を切り替えて「もう一度」で再生できます。表情の見本は <https://nyandoku-stg.deed.page/?demo=faces> です。
 
@@ -14,7 +14,7 @@
 
 ## 自動で本番へ出す時刻（日本時間）
 
-8:00 から 23:00 まで、100分おきに10回です。GitHub Actions の cron は UTC なので、次の3本です。
+8:00 から 23:00 まで、100分おきに10回の予定です。いまは止めています。`.github/workflows/release.yml` の `schedule` はコメントにしてあり、時刻では起動しません。`workflow_dispatch` は残していますが、所有者が再開を認めるまで「Run workflow」も押しません。再開するときは、そのコメントを外して `main` へ push します。GitHub Actions の cron は UTC なので、戻したあとは次の3本です。
 
 | 日本時間 | UTC |
 | --- | --- |
@@ -54,17 +54,14 @@ Release-Note: 2026-12-03-cats-and-clear
 | `ci` | push と pull request | `npm ci`、Playwright の Chromium、`npm run check`、`npm run test:e2e`。依存とブラウザはキャッシュします。失敗したときは Playwright のレポートを残します |
 | `ci` の deploy dev | `main` で検査が通ったあと | https://nyandoku-dev.deed.page/ |
 | `ci` の deploy staging | `main` で検査が通ったあと | https://nyandoku-stg.deed.page/ |
-| `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
+| `release prod` | 時刻起動は停止中。手動の「Run workflow」だけ残している | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す。再開を認めるまで実行しない |
 
 ## 所有者がやること
 
-履歴は SHA-1 です。GitHub のリポジトリも SHA-1 で作ってください。SHA-256 で作った空リポジトリには、この履歴を push できません。ハッシュアルゴリズムは作成後に変えられません。2026-12-03 に作られた https://github.com/ytnk531/nyandoku は SHA-256 です。空のままなら削除し、Private、SHA-1、デフォルトブランチ `main` で同じ名前を作り直してください。作り直したあとに、この `main` を push すると Actions が動きます。
+履歴は SHA-1 です。GitHub のリポジトリも SHA-1 のままにしてください。SHA-256 で作り直すと、この履歴は push できません。ハッシュアルゴリズムは作成後に変えられません。https://github.com/ytnk531/nyandoku は Private、SHA-1、デフォルトブランチ `main` です。
 
-deed.page へ出すには、サイト所有者のトークンが要ります。トークンはリポジトリに置きません。次の場所へ、名前 `DEED_PAGE_TOKEN` で入れてください。
+deed.page へ出すには、サイト所有者のトークンが要ります。トークンはリポジトリに置きません。`DEED_PAGE_TOKEN` は https://github.com/ytnk531/nyandoku/settings/secrets/actions に入っています。入れ直すときは「New repository secret」で同じ名前を上書きします。トークンは一度しか表示されないので、失うと今の URL を更新できません。
 
-1. https://github.com/ytnk531/nyandoku/settings/secrets/actions を開く
-2. 「New repository secret」を押す
-3. Name に `DEED_PAGE_TOKEN`、Secret に deed.page の所有者トークンを入れる
-4. 「Add secret」を押す
+トークンが無いあいだ、開発・ステージング・本番の公開ジョブは失敗せず、緑のまま通知を出して飛ばします。入ったあとの `main` への push から、開発とステージングは自動で出ます。
 
-トークンが無いあいだ、開発・ステージング・本番の公開ジョブは失敗せず、緑のまま通知を出して飛ばします。入れたあとの次の `main` への push から、開発とステージングは自動で出ます。本番は上の時刻か、「Actions」の `release prod` から「Run workflow」で昇格します。トークンは一度しか表示されないので、失うと今の URL を更新できません。
+本番の時刻起動は止めています。再開するときは、所有者が認めるのを待ってから `.github/workflows/release.yml` の `schedule` のコメントを外し、`main` へ push します。認める前に「Run workflow」は押しません。

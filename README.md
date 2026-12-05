@@ -63,6 +63,6 @@ npm run preview   # ビルド結果を同じポートで確認
 
 開発は <https://nyandoku-dev.deed.page/>、ステージングは <https://nyandoku-stg.deed.page/>、本番は <https://nyandoku.deed.page/> です。開発とステージングには DEV と STG の印が付きます。クリア演出の見本は <https://nyandoku-stg.deed.page/?demo=clear>、表情の見本は <https://nyandoku-stg.deed.page/?demo=faces> です。
 
-公開の本体は GitHub の <https://github.com/ytnk531/nyandoku> です。`main` で検査が通ると開発とステージングへ出します。本番は1日10回、ステージングを昇格します。大きく変わる変更はリリースノートが無いと止まります。時刻、シークレットの入れ方は `docs/release.md` です。
+公開の本体は GitHub の <https://github.com/ytnk531/nyandoku> です。`main` で検査が通ると開発とステージングへ出します。本番の時刻起動は、所有者が再開を認めるまで止めています。大きく変わる変更はリリースノートが無いと止まります。手順は `docs/release.md` です。
 
 Android の Chrome では、メニューの「ホーム画面に追加」または「アプリをインストール」でホーム画面に置けます。マニフェストと Service Worker が入っているので、追加したあとはオフラインでも開けます。
