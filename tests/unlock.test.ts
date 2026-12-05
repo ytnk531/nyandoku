@@ -12,12 +12,12 @@ describe("unlock all", () => {
   });
 
   it("keeps the production ladder and opens every level only when asked", () => {
-    expect(unlockedCount(161, 0)).toBe(10);
-    expect(openLevelCount(161, 0, false)).toBe(10);
-    expect(openLevelCount(161, 1, false)).toBe(15);
-    expect(openLevelCount(402, 79, false)).toBe(402);
-    expect(openLevelCount(161, 0, true)).toBe(161);
-    expect(openLevelCount(402, 0, true)).toBe(402);
+    expect(unlockedCount(50, 0)).toBe(10);
+    expect(openLevelCount(50, 0, false)).toBe(10);
+    expect(openLevelCount(50, 9, false)).toBe(10);
+    expect(openLevelCount(50, 10, false)).toBe(20);
+    expect(openLevelCount(50, 7, false, 45)).toBe(45);
+    expect(openLevelCount(50, 0, true)).toBe(50);
   });
 
   it("sets the flag on dev and staging builds only", () => {

@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import catalogV3 from "../src/data/catalog-v3.json";
+import { CATALOG, openLevelCount } from "../src/game/catalog.ts";
+import { migrateSave } from "../src/storage.ts";
+import type { Difficulty } from "../src/game/types.ts";
+
+const now = "2026-12-05T12:00:00.000Z";
+const OLD = catalogV3 as { hash: string; difficulty: Difficulty }[];
+
+function v3WithClears(difficulty: Difficulty, count: number, points: number) {
+  const cleared: Record<string, { firstClearedAt: string }> = {};
+  for (const meta of OLD.filter((item) => item.difficulty === difficulty).slice(0, count)) {
+    cleared[meta.hash] = { firstClearedAt: now };
+  }
+  return {
+    schemaVersion: 3,
+    createdAt: now,
+    updatedAt: now,
+    progress: { cleared },
+    wallet: { points, earnedLog: [] },
+    avatars: { owned: ["hachiware"], selected: "hachiware" },
+    accessories: { owned: ["glasses"], equipped: { face: "glasses" } },
+    ratings: {},
+    feedback: { installId: "keep", outbox: [] },
+    settings: {},
+    lastPuzzleId: null,
+    games: {},
+  };
+}
+
+function newClears(save: ReturnType<typeof migrateSave>, difficulty: Difficulty): number {
+  const hashes = new Set(CATALOG.filter((meta) => meta.difficulty === difficulty).map((meta) => meta.hash));
+  return Object.keys(save.progress.cleared).filter((hash) => hashes.has(hash)).length;
+}
+
+describe("50-pack migration", () => {
+  it.each([
+    { difficulty: "normal" as const, count: 0, floor: 10, granted: 0 },
+    { difficulty: "normal" as const, count: 7, floor: 45, granted: 7 },
+    { difficulty: "normal" as const, count: 60, floor: 50, granted: 50 },
+    { difficulty: "hard" as const, count: 400, floor: 50, granted: 50 },
+  ])("keeps points and opens at least the old range for $count $difficulty clears", ({ difficulty, count, floor, granted }) => {
+    const save = migrateSave(v3WithClears(difficulty, count, 80), {}, CATALOG, now);
+    expect(save.wallet.points).toBe(80);
+    expect(save.accessories.owned).toEqual(["glasses"]);
+    expect(save.progress.packConverted).toBe(true);
+    expect(save.progress.unlockFloor[difficulty]).toBe(floor);
+    expect(newClears(save, difficulty)).toBe(granted);
+    expect(openLevelCount(50, granted, false, save.progress.unlockFloor[difficulty] ?? 0)).toBe(floor);
+    const again = migrateSave(JSON.parse(JSON.stringify(save)), {}, CATALOG, now);
+    expect(again.wallet.points).toBe(80);
+    expect(newClears(again, difficulty)).toBe(granted);
+    expect(again.progress.unlockFloor[difficulty]).toBe(floor);
+  });
+});

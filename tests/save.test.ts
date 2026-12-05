@@ -81,7 +81,7 @@ describe("save", () => {
     expect(plan.save.wallet.points).toBe(0);
     expect(plan.writes.map((write) => write.key)).toContain(`${keys.current}-corrupt-2026-12-05T03-00-00-000Z`);
     expect(plan.writes.find((write) => write.key.startsWith(`${keys.current}-corrupt-`))?.value).toBe("{");
-    expect(JSON.parse(plan.writes.find((write) => write.key === keys.current)?.value ?? "{}").schemaVersion).toBe(3);
+    expect(JSON.parse(plan.writes.find((write) => write.key === keys.current)?.value ?? "{}").schemaVersion).toBe(4);
   });
 
   it("writes the new key and leaves the version-2 key untouched", () => {

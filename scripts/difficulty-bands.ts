@@ -45,7 +45,7 @@ writeFileSync(resolve(root, "src/data/level-scores.json"), `${JSON.stringify(tab
 const lines: string[] = [];
 lines.push("# 難しさと解きごたえの帯");
 lines.push("");
-lines.push("開発とステージングのレベル一覧は、番号の横に難しさ、解きごたえ、ソルバーの段を出します。本番のビルドには出さず、解放ルールも本番は従来のままです。点数の定義は `docs/evaluation.md` です。");
+lines.push("開発とステージングのレベル一覧は、番号の横に難しさ、解きごたえ、ソルバーの段を出します。本番のビルドにはその表示を出しません。解放はどの環境でも、最初の10問と、10問クリアごとの次の10問です。点数の定義は `docs/evaluation.md` です。");
 lines.push("");
 lines.push("帯は50レベルごとです。中央値は整数に丸めています。解きごたえ70以上は、本家ハードの中央値77に届き始める本数として数えています。");
 lines.push("");
@@ -78,7 +78,7 @@ const all = packs.flatMap((rows) =>
 );
 const hefty = all.filter((row) => row.substance >= HEFTY).length;
 const nested = all.filter((row) => row.tier === "nested").length;
-lines.push(`1000問のうち、解きごたえ70以上は ${hefty} 問、二段の仮定は ${nested} 問です。通常にはそのどちらもありません。手ごたえが集まるのはハードの後半と、超難問の中盤以降です。`);
+lines.push(`150問のうち、解きごたえ70以上は ${hefty} 問、二段の仮定は ${nested} 問です。各難易度の1–5は仮定なし、6–50は仮定が要ります。通常の仮定は一手、超難問の仮定は二段です。`);
 lines.push("");
 
 writeFileSync(resolve(root, "docs/difficulty-bands.md"), lines.join("\n"));

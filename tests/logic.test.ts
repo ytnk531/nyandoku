@@ -118,12 +118,12 @@ describe("built-in puzzles", () => {
   };
 
   it("follows the size ladder, the unlock rule, and has no rotated duplicates", () => {
-    expect(quotaTotal()).toBe(1000);
-    expect(CATALOG).toHaveLength(1000);
-    expect(unlockedCount(161, 0)).toBe(10);
-    expect(unlockedCount(161, 1)).toBe(15);
-    expect(unlockedCount(402, 0)).toBe(10);
-    expect(unlockedCount(402, 79)).toBe(402);
+    expect(quotaTotal()).toBe(150);
+    expect(CATALOG).toHaveLength(150);
+    expect(unlockedCount(50, 0)).toBe(10);
+    expect(unlockedCount(50, 1)).toBe(10);
+    expect(unlockedCount(50, 10)).toBe(20);
+    expect(unlockedCount(50, 40)).toBe(50);
     const keys = new Set<string>();
     const tallies = new Map<string, number>();
     for (const puzzle of [...packs.normal, ...packs.hard, ...packs.ultra]) {
@@ -175,7 +175,7 @@ describe("built-in puzzles", () => {
       games: {},
       lastPuzzleId: kept?.id ?? dropped!.id,
     });
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(4);
     expect(Object.values(migrated.progress.cleared).some((record) => record.bestMs === 1000)).toBe(false);
     if (kept) {
       const hash = LEGACY_MAP[kept.id];

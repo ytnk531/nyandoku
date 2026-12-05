@@ -11,9 +11,10 @@ export function levelTitle(puzzle: Pick<Puzzle, "difficulty" | "level">): string
   return TITLES[puzzle.difficulty](puzzle.level);
 }
 
-/** Clears of earlier levels, enough that finishing this one opens the next. */
+/** Clears of earlier levels, enough that this level is open and finishing it opens the next. */
 export function priorClears(puzzle: Puzzle): Record<string, { elapsedMs: number; hintsUsed: number }> {
-  const needed = Math.max(0, Math.ceil((puzzle.level - 9) / 5) - 1);
+  const batch = Math.floor((puzzle.level - 1) / 10) * 10;
+  const needed = puzzle.level % 10 === 0 ? puzzle.level - 1 : batch;
   const cleared: Record<string, { elapsedMs: number; hintsUsed: number }> = {};
   for (let level = 1; level <= needed && level < puzzle.level; level += 1) {
     cleared[`${puzzle.difficulty}-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };

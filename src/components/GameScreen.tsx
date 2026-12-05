@@ -181,7 +181,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setElapsedMs(frozen);
     const others = metasFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && isCleared(save, level.id)).length;
     const total = metasFor(puzzle.difficulty).length;
-    const opened = openLevelCount(total, others + 1, UNLOCK_ALL) - openLevelCount(total, others, UNLOCK_ALL);
+    const floor = save.progress.unlockFloor[puzzle.difficulty] ?? 0;
+    const opened = openLevelCount(total, others + 1, UNLOCK_ALL, floor) - openLevelCount(total, others, UNLOCK_ALL, floor);
     setStatus(
       !wasCleared && opened > 0
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
@@ -358,11 +359,12 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   const clearedIds = clearedPuzzleIds(save);
   const completed = levels.filter((level) => clearedIds.has(level.id) || (report.solved && level.id === puzzle.id)).length;
-  const openCount = openLevelCount(levels.length, completed, UNLOCK_ALL);
+  const floor = save.progress.unlockFloor[puzzle.difficulty] ?? 0;
+  const openCount = openLevelCount(levels.length, completed, UNLOCK_ALL, floor);
   const doneWithout = levels.filter((level) => level.id !== puzzle.id && clearedIds.has(level.id)).length;
   const newly =
     report.solved && !wasCleared
-      ? openLevelCount(levels.length, doneWithout + 1, UNLOCK_ALL) - openLevelCount(levels.length, doneWithout, UNLOCK_ALL)
+      ? openLevelCount(levels.length, doneWithout + 1, UNLOCK_ALL, floor) - openLevelCount(levels.length, doneWithout, UNLOCK_ALL, floor)
       : 0;
   const upcoming = nextLevel(puzzle);
   const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);

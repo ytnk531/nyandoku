@@ -40,7 +40,7 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await page.screenshot({ path: "docs/screenshots/start.png" });
 
   await solve(page, normal, "docs/screenshots/normal-mid.png", "docs/screenshots/normal-clear.png");
-  await expect(page.getByTestId("unlocked-note")).toContainText("新たに5個のレベルが解放されました。");
+  await expect(page.getByTestId("unlocked-note")).toHaveCount(0);
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: "レベル 2" })).toBeVisible();
 
@@ -95,7 +95,7 @@ test("オフラインでも盤面が開く", async ({ page }) => {
 
 test("locks levels beyond the first ten", async ({ page }) => {
   await page.getByTestId("levels").click();
-  await expect(page.getByTestId("unlocked-count")).toHaveText("10/161 解放済み");
+  await expect(page.getByTestId("unlocked-count")).toHaveText("10/50 解放済み");
   await expect(page.getByTestId("level-jump")).toHaveCount(0);
   await expect(page.locator("[data-tier]")).toHaveCount(0);
   await expect(page.getByTestId("level-normal-11")).toHaveAttribute("data-locked", "true");
@@ -179,7 +179,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-05-ratings");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-05-fifty");
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
   await page.goto("/");

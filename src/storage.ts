@@ -1,15 +1,16 @@
 import aliasesData from "./data/puzzle-aliases.json";
+import catalogV3 from "./data/catalog-v3.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
 import { awardFor } from "./game/points.ts";
-import type { CellUser, Puzzle } from "./game/types.ts";
+import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
 import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
 import { mirrorSave } from "./persist.ts";
 
 export { STORAGE_KEY };
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const ALIASES = aliasesData as Record<string, string>;
 const KNOWN_TOP = new Set([
@@ -84,10 +85,16 @@ export type OutboxItem = {
 };
 
 export type SaveFile = {
-  schemaVersion: 3;
+  schemaVersion: 4;
   createdAt: string;
   updatedAt: string;
-  progress: { cleared: Record<string, ClearEntry> };
+  progress: {
+    cleared: Record<string, ClearEntry>;
+    /** Levels that stay open so a player who already had them does not lose them. */
+    unlockFloor: Partial<Record<Difficulty, number>>;
+    /** The 1000-pack clear counts were applied once. */
+    packConverted: boolean;
+  };
   wallet: { points: number; earnedLog: EarnEntry[] };
   avatars: { owned: string[]; selected: string };
   accessories: { owned: string[]; equipped: Equipped };
@@ -123,7 +130,7 @@ export function emptySave(now = new Date().toISOString()): SaveFile {
     schemaVersion: SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
-    progress: { cleared: {} },
+    progress: { cleared: {}, unlockFloor: {}, packConverted: false },
     wallet: { points: 0, earnedLog: [] },
     avatars: { owned: ["hachiware"], selected: "hachiware" },
     accessories: { owned: [], equipped: {} },
@@ -263,13 +270,17 @@ export function migrateSave(stored: unknown, legacyMap: Record<string, string> =
   const raw = asRecord(stored) ?? {};
   const version = typeof raw.schemaVersion === "number" ? raw.schemaVersion : typeof raw.version === "number" ? raw.version : 0;
   if (version >= SCHEMA_VERSION) return normalizeCurrent(raw, now);
+  if (version === 3) {
+    const save = normalizeCurrent(raw, now);
+    convertPack(save, now);
+    return save;
+  }
   const base = emptySave(now);
   base.settings = readSettings(raw.settings);
-  if (version === 1) {
-    const remapped = remapLegacy(raw, legacyMap, metas);
-    return keepUnknown(finishLegacy(base, remapped.cleared, remapped.games, remapped.lastPuzzleId, now, metas), raw);
-  }
-  return keepUnknown(finishLegacy(base, readLegacyClears(raw.cleared), readGames(raw.games), readId(raw.lastPuzzleId), now, metas), raw);
+  const legacy = version === 1 ? remapLegacy(raw, legacyMap, metas) : { cleared: readLegacyClears(raw.cleared), games: readGames(raw.games), lastPuzzleId: readId(raw.lastPuzzleId) };
+  const save = keepUnknown(finishLegacy(base, legacy.cleared, legacy.games, legacy.lastPuzzleId, now, metas), raw);
+  convertPack(save, now);
+  return save;
 }
 
 export function planLoad(
@@ -474,7 +485,9 @@ function normalizeCurrent(raw: Record<string, unknown>, now: string): SaveFile {
     const entry = readClear(value, now);
     if (entry) save.progress.cleared[id] = entry;
   }
-  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared"]);
+  save.progress.unlockFloor = readFloor(progress?.unlockFloor);
+  save.progress.packConverted = progress?.packConverted === true;
+  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared", "unlockFloor", "packConverted"]);
   const wallet = asRecord(raw.wallet);
   if (wallet) {
     save.wallet.points = typeof wallet.points === "number" && Number.isFinite(wallet.points) ? wallet.points : 0;
@@ -512,8 +525,50 @@ function normalizeCurrent(raw: Record<string, unknown>, now: string): SaveFile {
 
 function hydrateNewer(raw: Record<string, unknown>, now: string): SaveFile {
   const save = normalizeCurrent(raw, now);
-  save.schemaVersion = raw.schemaVersion as 3;
+  save.schemaVersion = raw.schemaVersion as 4;
   return keepUnknown(save, raw);
+}
+
+const OLD_CATALOG = catalogV3 as { hash: string; difficulty: Difficulty }[];
+
+/** How many levels the previous 1000-pack rule had opened. */
+function legacyOpen(total: number, completed: number): number {
+  const initial = Math.min(10, total);
+  return Math.min(total, Math.max(initial, initial + 5 * completed));
+}
+
+/** Carry clear counts onto the 50-pack once. Points are left as they were. */
+function convertPack(save: SaveFile, now: string): void {
+  if (save.progress.packConverted) return;
+  const totals: Record<Difficulty, number> = { normal: 0, hard: 0, ultra: 0 };
+  const counts: Record<Difficulty, number> = { normal: 0, hard: 0, ultra: 0 };
+  for (const meta of OLD_CATALOG) {
+    totals[meta.difficulty] += 1;
+    if (save.progress.cleared[meta.hash]) counts[meta.difficulty] += 1;
+  }
+  const floor: Partial<Record<Difficulty, number>> = {};
+  for (const difficulty of ["normal", "hard", "ultra"] as const) {
+    const cleared = counts[difficulty];
+    floor[difficulty] = Math.min(50, legacyOpen(totals[difficulty], cleared));
+    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty).sort((a, b) => a.level - b.level);
+    for (const meta of metas.slice(0, Math.min(cleared, metas.length))) {
+      if (!save.progress.cleared[meta.hash]) save.progress.cleared[meta.hash] = { firstClearedAt: now };
+    }
+  }
+  save.progress.unlockFloor = floor;
+  save.progress.packConverted = true;
+  save.schemaVersion = SCHEMA_VERSION;
+}
+
+function readFloor(value: unknown): Partial<Record<Difficulty, number>> {
+  const record = asRecord(value);
+  if (!record) return {};
+  const floor: Partial<Record<Difficulty, number>> = {};
+  for (const difficulty of ["normal", "hard", "ultra"] as const) {
+    const count = record[difficulty];
+    if (typeof count === "number" && Number.isFinite(count) && count > 0) floor[difficulty] = count;
+  }
+  return floor;
 }
 
 function missingPieces(raw: Record<string, unknown>): boolean {

@@ -53,7 +53,11 @@ if (hasFlag("--size")) {
 const stamp = sourceStamp();
 const profilePath = resolve(dataDir, "difficulty-profile.json");
 if (process.env.FORCE_PUZZLES !== "1" && existsSync(profilePath) && existsSync(resolve(dataDir, "puzzles-normal.json"))) {
-  const existing = JSON.parse(readFileSync(profilePath, "utf8")) as { stamp?: string; total?: number };
+  const existing = JSON.parse(readFileSync(profilePath, "utf8")) as { stamp?: string; total?: number; pack?: string };
+  if (existing.pack === "fifty" && existing.total === 150) {
+    console.log("puzzle packs are current");
+    process.exit(0);
+  }
   if (existing.stamp === stamp && existing.total === quotaTotal()) {
     console.log("puzzle packs are current");
     process.exit(0);

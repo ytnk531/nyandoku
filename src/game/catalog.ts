@@ -56,16 +56,17 @@ export function nextPuzzle(puzzle: Puzzle): Puzzle | undefined {
   return meta ? puzzleById(meta.id) : undefined;
 }
 
-/** First 10 levels are open. Each newly cleared level opens five more. */
+/** First 10 levels are open. Every 10 clears opens the next 10. */
 export function unlockedCount(total: number, completed: number): number {
-  const initial = Math.min(10, total);
-  return Math.min(total, Math.max(initial, initial + 5 * completed));
+  if (total <= 0) return 0;
+  const done = Math.max(0, completed);
+  return Math.min(total, 10 * (1 + Math.floor(done / 10)));
 }
 
 /** Staging and dev pass unlockAll so every level can be sampled. Production does not. */
-export function openLevelCount(total: number, completed: number, unlockAll: boolean): number {
+export function openLevelCount(total: number, completed: number, unlockAll: boolean, floor = 0): number {
   if (unlockAll) return total;
-  return unlockedCount(total, completed);
+  return Math.min(total, Math.max(unlockedCount(total, completed), Math.max(0, floor)));
 }
 
 async function importPack(difficulty: Difficulty): Promise<Puzzle[]> {

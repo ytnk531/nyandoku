@@ -37,7 +37,7 @@ test("今の保存形式のクリアは新しい版を開いても残る", async
   expect(legacy.version).toBe(2);
   expect(legacy.cleared["normal-1"]?.elapsedMs).toBe(4200);
   const current = JSON.parse(stored.current ?? "{}") as { schemaVersion: number; progress: { cleared: Record<string, { bestMs?: number }> }; wallet: { points: number } };
-  expect(current.schemaVersion).toBe(3);
+  expect(current.schemaVersion).toBe(4);
   expect(current.progress.cleared[puzzle!.hash]?.bestMs).toBe(4200);
   expect(current.wallet.points).toBeGreaterThan(0);
 });
@@ -78,7 +78,7 @@ test("指紋が残っている古いクリアだけを引き継ぐ", async ({ pa
     progress: { cleared: Record<string, { bestMs?: number }> };
     lastPuzzleId: string | null;
   };
-  expect(current.schemaVersion).toBe(3);
+  expect(current.schemaVersion).toBe(4);
   expect(Object.values(current.progress.cleared).some((record) => record.bestMs === 1000)).toBe(false);
   if (meta) {
     expect(current.progress.cleared[meta.hash]?.bestMs).toBe(4200);
