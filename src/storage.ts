@@ -347,18 +347,32 @@ export function loadSave(): SaveFile {
   const plan = planLoad({ current: localStorage.getItem(STORAGE_KEY), legacy: localStorage.getItem(LEGACY_SAVE_KEY) });
   readOnlySave = plan.readOnly;
   if (!plan.readOnly) {
-    for (const write of plan.writes) localStorage.setItem(write.key, write.value);
+    for (const write of plan.writes) safeSetItem(write.key, write.value);
     const current = localStorage.getItem(STORAGE_KEY);
     if (current) mirrorSave(current);
   }
   return plan.save;
 }
 
+/**
+ * localStorage.setItem throws when the quota is full or storage is disabled
+ * (some private modes). A failed write must not take the game screen down,
+ * so it is reported as false and the IndexedDB mirror still gets a copy.
+ */
+export function safeSetItem(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function writeSave(save: SaveFile): void {
   if (readOnlySave || typeof localStorage === "undefined") return;
   save.updatedAt = new Date().toISOString();
   const json = JSON.stringify(save);
-  localStorage.setItem(STORAGE_KEY, json);
+  safeSetItem(STORAGE_KEY, json);
   mirrorSave(json);
 }
 

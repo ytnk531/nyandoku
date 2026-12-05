@@ -57,7 +57,7 @@ npm run build     # 問題を確認してから dist/ に静的ファイルを�
 npm run preview   # ビルド結果を同じポートで確認
 ```
 
-`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が `npm run check` と `npm run test:e2e` を走らせます。
+`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が `npm run lint`、`npm test`、`npm run check`、`npm run test:e2e` を走らせます。
 
 ## 公開
 
