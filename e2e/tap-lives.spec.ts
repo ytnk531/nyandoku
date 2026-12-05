@@ -11,7 +11,7 @@ if (!puzzle) throw new Error("normal-1 is missing");
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-clearer");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-marks");
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();
@@ -151,7 +151,7 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-clearer");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-marks");
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();

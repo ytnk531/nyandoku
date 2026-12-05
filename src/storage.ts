@@ -97,6 +97,8 @@ export type SaveFile = {
     unlockFloor: Partial<Record<Difficulty, number>>;
     /** The 1000-pack clear counts were applied once. */
     packConverted: boolean;
+    /** Last board opened in each difficulty, used when that pack is fully cleared. */
+    lastPlayed: Partial<Record<Difficulty, string>>;
   };
   wallet: { points: number; earnedLog: EarnEntry[] };
   avatars: { owned: string[]; selected: string };
@@ -133,7 +135,7 @@ export function emptySave(now = new Date().toISOString()): SaveFile {
     schemaVersion: SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
-    progress: { cleared: {}, unlockFloor: {}, packConverted: false },
+    progress: { cleared: {}, unlockFloor: {}, packConverted: false, lastPlayed: {} },
     wallet: { points: 0, earnedLog: [] },
     avatars: { owned: ["hachiware"], selected: "hachiware" },
     accessories: { owned: [], equipped: {} },
@@ -491,7 +493,8 @@ function normalizeCurrent(raw: Record<string, unknown>, now: string): SaveFile {
   }
   save.progress.unlockFloor = readFloor(progress?.unlockFloor);
   save.progress.packConverted = progress?.packConverted === true;
-  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared", "unlockFloor", "packConverted"]);
+  save.progress.lastPlayed = readLastPlayed(progress?.lastPlayed);
+  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared", "unlockFloor", "packConverted", "lastPlayed"]);
   const wallet = asRecord(raw.wallet);
   if (wallet) {
     save.wallet.points = typeof wallet.points === "number" && Number.isFinite(wallet.points) ? wallet.points : 0;
@@ -562,6 +565,25 @@ function convertPack(save: SaveFile, now: string): void {
   save.progress.unlockFloor = floor;
   save.progress.packConverted = true;
   save.schemaVersion = SCHEMA_VERSION;
+}
+
+function readLastPlayed(value: unknown): Partial<Record<Difficulty, string>> {
+  const record = asRecord(value);
+  if (!record) return {};
+  const played: Partial<Record<Difficulty, string>> = {};
+  for (const difficulty of ["normal", "hard", "ultra"] as const) {
+    const id = record[difficulty];
+    if (typeof id === "string" && id.length > 0) played[difficulty] = id;
+  }
+  return played;
+}
+
+export function lastPlayedId(save: SaveFile, difficulty: Difficulty): string | null {
+  const noted = save.progress.lastPlayed?.[difficulty];
+  if (noted) return noted;
+  if (save.lastPuzzleId?.startsWith(`${difficulty}-`)) return save.lastPuzzleId;
+  const keys = Object.keys(save.games).filter((id) => id.startsWith(`${difficulty}-`));
+  return keys.length > 0 ? keys[keys.length - 1]! : null;
 }
 
 function readFloor(value: unknown): Partial<Record<Difficulty, number>> {

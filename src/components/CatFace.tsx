@@ -110,14 +110,18 @@ export function MarkX({ className }: { className?: string }) {
 }
 
 export function Niboshi({ className, filled }: { className?: string; filled: boolean }) {
-  const body = filled ? "#f6af23" : "#c4bbb4";
   return (
-    <svg viewBox="0 0 52 24" aria-hidden="true" data-testid="life-heart" data-filled={filled ? "true" : "false"} className={cn("h-9 w-16", className)} opacity={filled ? 1 : 0.4}>
-      <path d="M6 12c1.2-5 8-8 18-7.2 6 .5 11 2.4 14 4.2-3 2-8 4.6-14 5.2C14 15.2 7.2 17 6 12Z" fill={body} />
-      <path d="M37 12.2 50 5.2l-6.2 7 6.2 6.6-13-6.6Z" fill={body} />
-      <circle cx="14" cy="10.5" r="1.3" fill={filled ? "#6a4524" : "#8d847c"} />
-      <path d="M20 8.2c3 .2 6 .8 8 1.6" fill="none" stroke="#fff6df" strokeWidth="1.2" strokeLinecap="round" opacity={filled ? 0.8 : 0.35} />
-    </svg>
+    <img
+      src="/niboshi/niboshi-128.webp"
+      srcSet="/niboshi/niboshi-64.webp 64w, /niboshi/niboshi-128.webp 128w"
+      sizes="44px"
+      alt=""
+      draggable={false}
+      data-testid="life-heart"
+      data-filled={filled ? "true" : "false"}
+      className={cn("h-11 w-11 object-contain", filled ? "" : "grayscale", className)}
+      style={filled ? undefined : { filter: "grayscale(1)", opacity: 0.4 }}
+    />
   );
 }
 

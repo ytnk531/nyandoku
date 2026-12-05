@@ -1,4 +1,4 @@
-import { ArrowLeft, Flame, Lightbulb, Lock, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Flame, Lightbulb, Lock, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
 import { awardFor } from "../game/points.ts";
@@ -12,8 +12,9 @@ import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from ".
 import { UNLOCK_ALL } from "../env.ts";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { flushOutbox } from "../feedback/flush.ts";
-import { buyAccessory, buyAvatar, clearedPuzzleIds, freshUser, isCleared, ratingFor, recordFor, recordRating, selectAvatar, stablePuzzleId, toggleAccessory, updateSave, type Change, type RatingValue, type SaveFile, type Settings } from "../storage.ts";
+import { buyAccessory, buyAvatar, clearedPuzzleIds, freshUser, isCleared, lastPlayedId, ratingFor, recordFor, recordRating, selectAvatar, stablePuzzleId, toggleAccessory, updateSave, type Change, type RatingValue, type SaveFile, type Settings } from "../storage.ts";
 import { paintFor } from "../game/palette.ts";
+import { switchChoice, type SwitchChoice } from "../game/switch-target.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
 import { CatRoom } from "./CatRoom.tsx";
@@ -59,6 +60,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [hintIndex, setHintIndex] = useState<number | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [levelsOpen, setLevelsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [switchNote, setSwitchNote] = useState<string | null>(null);
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [status, setStatus] = useState(() => openingStatus(puzzle, resumed, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
@@ -68,6 +71,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [editingId, setEditingId] = useState<string | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(0);
   const drag = useRef<Drag | null>(null);
@@ -153,7 +157,19 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setMenuOpen(false);
   }, [puzzle.id]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && menuRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [menuOpen]);
 
   useEffect(() => () => cancelPending(), []);
 
@@ -446,9 +462,33 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const showBanner = report.solved && !playing && bannerOpen;
   const showClear = report.solved && !playing && !levelsOpen;
 
+  function choiceFor(difficulty: Difficulty): SwitchChoice {
+    const metas = metasFor(difficulty);
+    const ids = new Set(metas.filter((meta) => clearedIds.has(meta.id) || (report.solved && meta.id === puzzle.id)).map((meta) => meta.id));
+    const open = openLevelCount(metas.length, ids.size, UNLOCK_ALL, save.progress.unlockFloor[difficulty] ?? 0);
+    return switchChoice({ metas, clearedIds: ids, openCount: open, lastPlayedId: lastPlayedId(save, difficulty) });
+  }
+
+  function chooseDifficulty(difficulty: Difficulty) {
+    const choice = choiceFor(difficulty);
+    if (choice.locked || !choice.id) {
+      setSwitchNote(choice.reason);
+      return;
+    }
+    void loadPack(difficulty).then((pack) => {
+      const next = pack.find((item) => item.id === choice.id);
+      if (!next) return;
+      cancelPending();
+      writeRecord(puzzle, live.current);
+      setSwitchNote(null);
+      setMenuOpen(false);
+      if (next.id !== puzzle.id) onPlay(next);
+    });
+  }
+
   return (
     <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}>
-      <header className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1">
+      <header ref={menuRef} className="relative grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1">
         <button
           type="button"
           data-testid="levels"
@@ -459,7 +499,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         >
           <ArrowLeft className="h-6 w-6" />
         </button>
-        <div className="grid grid-cols-3 items-center text-center text-[#8d5e4a]">
+        <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,0.75fr)_minmax(0,1.2fr)] items-center text-center text-[#8d5e4a]">
           <div>
             <p className="text-lg font-black leading-none">レベル</p>
             <h1 className="mt-1 text-[1.7rem] font-black leading-none">
@@ -475,10 +515,18 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           </div>
           <div>
             <p className="text-lg font-black leading-none">難易度</p>
-            <p className="mt-1 flex items-center justify-center gap-0.5 text-xl font-black leading-none" data-testid="difficulty-label">
-              <Flame className="h-5 w-5 shrink-0" aria-hidden="true" />
-              {DIFFICULTY_LABEL[puzzle.difficulty]}
-            </p>
+            <button
+              type="button"
+              data-testid="difficulty-menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              className="mt-0.5 flex min-h-11 w-full min-w-11 items-center justify-center gap-0.5 text-lg leading-none font-black"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span data-testid="difficulty-label">{DIFFICULTY_LABEL[puzzle.difficulty]}</span>
+              <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
           </div>
         </div>
         <button
@@ -490,6 +538,40 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         >
           <Gear className="h-6 w-6" />
         </button>
+        {menuOpen ? (
+          <div data-testid="difficulty-sheet" className="absolute inset-x-0 top-full z-30 px-1 pt-2">
+            <div role="dialog" aria-label="難易度" className="rounded-[22px] bg-white p-1.5 text-[#8d5e4a] shadow-[0_12px_32px_rgba(61,48,44,0.16)]">
+              {(["normal", "hard", "ultra"] as const).map((difficulty) => {
+                const choice = choiceFor(difficulty);
+                const selected = difficulty === puzzle.difficulty;
+                return (
+                  <button
+                    key={difficulty}
+                    type="button"
+                    data-testid={`difficulty-option-${difficulty}`}
+                    data-locked={choice.locked ? "true" : "false"}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-2xl px-3 text-left text-base font-black ${selected ? "bg-[#f6ebe4]" : ""}`}
+                    onClick={() => chooseDifficulty(difficulty)}
+                  >
+                    <Flame className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="flex-1">{DIFFICULTY_LABEL[difficulty]}</span>
+                    {choice.locked ? (
+                      <span className="flex max-w-[12rem] items-center gap-1 text-right text-xs leading-tight font-bold">
+                        <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {choice.reason}
+                      </span>
+                    ) : (
+                      <span data-testid={`difficulty-progress-${difficulty}`}>
+                        {choice.cleared}/{choice.total}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              {switchNote ? <p className="px-3 py-1 text-xs font-bold">{switchNote}</p> : null}
+            </div>
+          </div>
+        ) : null}
       </header>
 
       <div className="mx-auto mt-2 flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)]" data-testid="lives" data-lives={lives}>
@@ -916,7 +998,7 @@ function DifficultySwitch({ current, onPick }: { current: Difficulty; onPick: (d
             type="button"
             data-testid={`mode-${difficulty}`}
             aria-pressed={selected}
-            className={`rounded-full px-3 py-2 text-xs font-black ${selected ? "bg-[#8d5e4a] text-white" : "text-[#8d5e4a]"}`}
+            className={`min-h-11 rounded-full px-4 text-sm font-black ${selected ? "bg-[#8d5e4a] text-white" : "text-[#8d5e4a]"}`}
             onClick={() => onPick(difficulty)}
           >
             {DIFFICULTY_LABEL[difficulty]}
@@ -941,18 +1023,27 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
         {catCount}/{puzzle.size}
       </span>
       {paints.map((paint, region) => (
-        <svg
+        <span
           key={paint.color}
-          viewBox="0 0 32 28"
-          className="h-auto shrink-0"
-          style={{ width: `${60 / puzzle.size}%` }}
+          data-region={region}
           data-placed={placed[region] ? "true" : "false"}
           aria-hidden="true"
-        >
-          <path d="M5 16 8.5 4.5 13 11 16 5.5 19 11 23.5 4.5 27 16c1.6 6-2 10-11 10S3.4 22 5 16Z" fill={paint.color} opacity={placed[region] ? 1 : 0.45} />
-          <path d="M9.2 8.2 12.2 12.2 9.6 11.2Z" fill="#fff" opacity={placed[region] ? 0.55 : 0.3} />
-          <path d="M22.8 8.2 19.8 12.2 22.4 11.2Z" fill="#fff" opacity={placed[region] ? 0.55 : 0.3} />
-        </svg>
+          className="block shrink-0"
+          style={{
+            width: `${60 / puzzle.size}%`,
+            aspectRatio: "100 / 110",
+            backgroundColor: paint.color,
+            opacity: placed[region] ? 1 : 0.38,
+            maskImage: "url(/cats/head-silhouette.png)",
+            WebkitMaskImage: "url(/cats/head-silhouette.png)",
+            maskSize: "contain",
+            WebkitMaskSize: "contain",
+            maskRepeat: "no-repeat",
+            WebkitMaskRepeat: "no-repeat",
+            maskPosition: "center bottom",
+            WebkitMaskPosition: "center bottom",
+          }}
+        />
       ))}
     </div>
   );
@@ -1055,6 +1146,7 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
   const folded = fold(state);
   updateSave((file) => {
     file.lastPuzzleId = puzzle.id;
+    file.progress.lastPlayed = { ...file.progress.lastPlayed, [puzzle.difficulty]: puzzle.id };
     file.games[puzzle.id] = {
       puzzleId: puzzle.id,
       user: state.user,
