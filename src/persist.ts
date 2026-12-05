@@ -7,11 +7,11 @@ function databaseName(): string {
 }
 
 /**
- * Opens the mirror database and hands the connection to `use`. The connection
- * is closed once `use` says it is done, so frequent saves do not pile up open
+ * Opens the mirror database and hands the connection to `work`. The connection
+ * is closed once `work` says it is done, so frequent saves do not pile up open
  * connections. Any failure (private mode, blocked, quota) calls `fail` once.
  */
-function withDatabase(use: (db: IDBDatabase, done: () => void) => void, fail: () => void): void {
+function withDatabase(work: (db: IDBDatabase, done: () => void) => void, fail: () => void): void {
   if (typeof indexedDB === "undefined") {
     fail();
     return;
@@ -38,7 +38,7 @@ function withDatabase(use: (db: IDBDatabase, done: () => void) => void, fail: ()
       db.close();
     };
     try {
-      use(db, done);
+      work(db, done);
     } catch {
       done();
       fail();
