@@ -53,7 +53,7 @@ Release-Note: 2026-12-03-cats-and-clear
 
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
-| `ci` | push と pull request | `npm ci`、Playwright の Chromium、`npm run check`、`npm run test:e2e`。依存とブラウザはキャッシュします。失敗したときは Playwright のレポートを残します |
+| `ci` | push と pull request | `npm ci`、`npm run lint`、`npm test`、Playwright の Chromium、`npm run check`、`npm run test:e2e`。依存とブラウザはキャッシュします。失敗したときは Playwright のレポートを残します |
 | `ci` の deploy dev | `main` で検査が通ったあと | https://nyandoku-dev.deed.page/ |
 | `ci` の deploy staging | `main` で検査が通ったあと | https://nyandoku-stg.deed.page/ |
 | `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
