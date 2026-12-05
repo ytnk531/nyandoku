@@ -4,6 +4,7 @@ import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
 import { awardFor } from "./game/points.ts";
+import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
 import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
 import { mirrorSave } from "./persist.ts";
@@ -50,6 +51,8 @@ export type GameRecord = {
   timerActive: boolean;
   hintsUsed: number;
   mistakes?: number;
+  /** Hearts left on this board. Missing saves start from 3, minus any stored mistakes. */
+  lives?: number;
 };
 
 export type ClearEntry = {
@@ -394,6 +397,7 @@ export function resetStoredGame(puzzle: Puzzle): void {
       timerActive: false,
       hintsUsed: 0,
       mistakes: 0,
+      lives: STARTING_LIVES,
     };
     save.lastPuzzleId = puzzle.id;
   });
