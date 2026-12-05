@@ -1,12 +1,14 @@
 import { CircleHelp, LayoutGrid, Lightbulb, Lock, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { loadPack, metasFor, puzzleById, unlockedCount } from "../game/catalog.ts";
+import { loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { nextGuidance } from "../game/deduce.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from "../game/types.ts";
+import { UNLOCK_ALL } from "../env.ts";
+import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { freshUser, recordFor, updateSave, type Change, type SaveFile, type Settings } from "../storage.ts";
 import { Board } from "./Board.tsx";
 import { CatFace } from "./CatFace.tsx";
@@ -144,7 +146,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setElapsedMs(frozen);
     const others = metasFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
     const total = metasFor(puzzle.difficulty).length;
-    const opened = unlockedCount(total, others + 1) - unlockedCount(total, others);
+    const opened = openLevelCount(total, others + 1, UNLOCK_ALL) - openLevelCount(total, others, UNLOCK_ALL);
     setStatus(
       !wasCleared && opened > 0
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
@@ -328,11 +330,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   const clearedIds = new Set(Object.keys(save.cleared));
   const completed = levels.filter((level) => save.cleared[level.id] || (report.solved && level.id === puzzle.id)).length;
-  const openCount = unlockedCount(levels.length, completed);
+  const openCount = openLevelCount(levels.length, completed, UNLOCK_ALL);
   const doneWithout = levels.filter((level) => level.id !== puzzle.id && save.cleared[level.id]).length;
   const newly =
     report.solved && !wasCleared
-      ? unlockedCount(levels.length, doneWithout + 1) - unlockedCount(levels.length, doneWithout)
+      ? openLevelCount(levels.length, doneWithout + 1, UNLOCK_ALL) - openLevelCount(levels.length, doneWithout, UNLOCK_ALL)
       : 0;
   const upcoming = nextLevel(puzzle);
   const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);
@@ -411,26 +413,41 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
       <section className="mt-4 rounded-[28px] bg-white p-3 shadow-[0_10px_28px_rgba(78,64,55,0.08)]">
         {levelsOpen ? (
-          <LevelGrid
-            difficulty={puzzle.difficulty}
-            levels={levels}
-            currentId={puzzle.id}
-            clearedIds={clearedIds}
-            unlocked={openCount}
-            lockNote={lockNote}
-            onPick={(next) => {
-              if (next.level > openCount) {
-                const message = `レベル ${next.level}はまだロックされています。`;
-                setLockNote(message);
-                setStatus(message);
-                return;
-              }
-              setLockNote(null);
-              setLevelsOpen(false);
-              const full = puzzleById(next.id);
-              if (full && full.id !== puzzle.id) onPlay(full);
-            }}
-          />
+          SAMPLE_LEVELS ? (
+            <LevelSampler
+              difficulty={puzzle.difficulty}
+              levels={levels}
+              currentId={puzzle.id}
+              clearedIds={clearedIds}
+              onPick={(next) => {
+                setLockNote(null);
+                setLevelsOpen(false);
+                const full = puzzleById(next.id);
+                if (full && full.id !== puzzle.id) onPlay(full);
+              }}
+            />
+          ) : (
+            <LevelGrid
+              difficulty={puzzle.difficulty}
+              levels={levels}
+              currentId={puzzle.id}
+              clearedIds={clearedIds}
+              unlocked={openCount}
+              lockNote={lockNote}
+              onPick={(next) => {
+                if (next.level > openCount) {
+                  const message = `レベル ${next.level}はまだロックされています。`;
+                  setLockNote(message);
+                  setStatus(message);
+                  return;
+                }
+                setLockNote(null);
+                setLevelsOpen(false);
+                const full = puzzleById(next.id);
+                if (full && full.id !== puzzle.id) onPlay(full);
+              }}
+            />
+          )
         ) : (
           <div ref={boardRef}>
             <Board

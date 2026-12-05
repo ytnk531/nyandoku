@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -5,8 +6,11 @@ import { defineConfig } from "vite";
 
 const appEnv = process.env.VITE_NYANDOKU_ENV === "development" || process.env.VITE_NYANDOKU_ENV === "staging" ? process.env.VITE_NYANDOKU_ENV : "production";
 const envLabel = appEnv === "development" ? "DEV" : appEnv === "staging" ? "STG" : "";
+const unlockAll = process.env.VITE_UNLOCK_ALL === "1";
+const levelSample = fileURLToPath(new URL(unlockAll ? "./src/level-sample/enabled.tsx" : "./src/level-sample/disabled.tsx", import.meta.url));
 
 export default defineConfig({
+  resolve: { alias: { "@nyandoku/level-sample": levelSample } },
   plugins: [
     react(),
     tailwindcss(),

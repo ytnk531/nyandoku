@@ -21,7 +21,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@nyandoku/level-sample": ["./src/level-sample/enabled.tsx"]
+    }
   },
   "include": ["src"]
 }

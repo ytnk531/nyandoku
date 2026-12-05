@@ -62,6 +62,12 @@ export function unlockedCount(total: number, completed: number): number {
   return Math.min(total, Math.max(initial, initial + 5 * completed));
 }
 
+/** Staging and dev pass unlockAll so every level can be sampled. Production does not. */
+export function openLevelCount(total: number, completed: number, unlockAll: boolean): number {
+  if (unlockAll) return total;
+  return unlockedCount(total, completed);
+}
+
 async function importPack(difficulty: Difficulty): Promise<Puzzle[]> {
   if (difficulty === "normal") return (await import("../data/puzzles-normal.json")).default as Puzzle[];
   if (difficulty === "hard") return (await import("../data/puzzles-hard.json")).default as Puzzle[];

@@ -96,6 +96,8 @@ test("オフラインでも盤面が開く", async ({ page }) => {
 test("locks levels beyond the first ten", async ({ page }) => {
   await page.getByTestId("levels").click();
   await expect(page.getByTestId("unlocked-count")).toHaveText("10/161 解放済み");
+  await expect(page.getByTestId("level-jump")).toHaveCount(0);
+  await expect(page.locator("[data-tier]")).toHaveCount(0);
   await expect(page.getByTestId("level-normal-11")).toHaveAttribute("data-locked", "true");
   await page.getByTestId("level-normal-11").click();
   await expect(page.getByTestId("lock-message")).toHaveText("レベル 11はまだロックされています。");

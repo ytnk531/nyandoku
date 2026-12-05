@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4317",
     "build": "tsx scripts/generate-puzzles.ts && tsc -b && vite build",
-    "build:dev": "VITE_NYANDOKU_ENV=development npm run build",
-    "build:stg": "VITE_NYANDOKU_ENV=staging npm run build",
+    "build:dev": "VITE_NYANDOKU_ENV=development VITE_UNLOCK_ALL=1 npm run build",
+    "build:stg": "VITE_NYANDOKU_ENV=staging VITE_UNLOCK_ALL=1 npm run build",
     "lint": "oxlint",
     "preview": "vite preview --host 127.0.0.1 --port 4317",
     "generate": "tsx scripts/generate-puzzles.ts",
