@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 開発 | https://nyandoku-dev.deed.page/ | `main` で検査が通ったあと。画面右上に DEV |
 | ステージング | https://nyandoku-stg.deed.page/ | `main` で検査が通ったあと。画面右上に STG |
-| 本番 | https://nyandoku.deed.page/ | 時刻起動は停止中。所有者が再開を認めるまで出さない。印は出さない |
+| 本番 | https://nyandoku.deed.page/ | 1日10回、その時点のステージングを昇格。印は出さない |
 
 開発のクリア演出は <https://nyandoku-stg.deed.page/?demo=clear> で、通常と超難問を切り替えて「もう一度」で再生できます。表情の見本は <https://nyandoku-stg.deed.page/?demo=faces> です。
 
@@ -14,7 +14,7 @@
 
 ## 自動で本番へ出す時刻（日本時間）
 
-8:00 から 23:00 まで、100分おきに10回の予定です。いまは止めています。`.github/workflows/release.yml` の `schedule` はコメントにしてあり、時刻では起動しません。`workflow_dispatch` は残していますが、所有者が再開を認めるまで「Run workflow」も押しません。再開するときは、そのコメントを外して `main` へ push します。GitHub Actions の cron は UTC なので、戻したあとは次の3本です。
+8:00 から 23:00 まで、100分おきに10回です。GitHub Actions の cron は UTC なので、次の3本です。
 
 | 日本時間 | UTC |
 | --- | --- |
@@ -54,7 +54,7 @@ Release-Note: 2026-12-03-cats-and-clear
 | `ci` | push と pull request | `npm ci`、Playwright の Chromium、`npm run check`、`npm run test:e2e`。依存とブラウザはキャッシュします。失敗したときは Playwright のレポートを残します |
 | `ci` の deploy dev | `main` で検査が通ったあと | https://nyandoku-dev.deed.page/ |
 | `ci` の deploy staging | `main` で検査が通ったあと | https://nyandoku-stg.deed.page/ |
-| `release prod` | 時刻起動は停止中。手動の「Run workflow」だけ残している | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す。再開を認めるまで実行しない |
+| `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
 
 ## 所有者がやること
 
@@ -64,4 +64,4 @@ deed.page へ出すには、サイト所有者のトークンが要ります。�
 
 トークンが無いあいだ、開発・ステージング・本番の公開ジョブは失敗せず、緑のまま通知を出して飛ばします。入ったあとの `main` への push から、開発とステージングは自動で出ます。
 
-本番の時刻起動は止めています。再開するときは、所有者が認めるのを待ってから `.github/workflows/release.yml` の `schedule` のコメントを外し、`main` へ push します。認める前に「Run workflow」は押しません。
+本番は上の時刻に、ステージングと違うときだけ昇格します。手動で出すときは「Actions」の `release prod` から「Run workflow」です。
