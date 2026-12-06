@@ -17,7 +17,7 @@
 | `npm test` | vitest | 6秒 |
 | `npm run check` | 問題パックの難しさ・楽しさの並び | 3秒 |
 | `npx playwright test e2e/layout.spec.ts e2e/layout-sweep.spec.ts` | 全画面・ダイアログを 360〜1920 幅で、文字やボタンの重なり・はみ出しと、PC 幅で部品が中央の列からずれないかを機械で見る | 1分 |
-| `npm run size` | ビルド済みの dist の大きさ（gzip）を上限と比べる。入口のチャンクは 175 kB まで。CI の e2e（1つ目）でも走り、表は実行のサマリーに出る | 1秒 |
+| `npm run size` | ビルド済みの dist の大きさ（gzip）を上限と比べる。入口のチャンクは 175 kB まで。CI の e2e（1つ目）でも走り、表は実行のサマリーに出る。入口に何が入っているかは `npm run size:why`（ファイル・パッケージごとの内訳） | 1秒 |
 | `npm run test:e2e` | ビルドして Playwright。1ファイルだけなら `npx playwright test e2e/layout.spec.ts` | 1分強 |
 
 ## クラウドのセッションで

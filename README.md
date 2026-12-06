@@ -69,6 +69,7 @@ npm run generate -- --size 9 --tier lock --count 50 --seed 123
 npm run build     # 問題を確認してから dist/ に静的ファイルを出力
 npm run preview   # ビルド結果を同じポートで確認
 npm run size      # ビルド済みの dist の大きさ（gzip）を上限と比べる
+npm run size:why  # 入口のチャンクの中身を、ファイル・パッケージごとの大きさで並べる
 npm run visual-check  # 全画面・全ダイアログを5サイズで撮って .visual-check/ に出す（目で見る用）
 npm run docs:images  # README と docs の画像（docs/screenshots/、docs/scores-*.png）を撮り直す
 ```
