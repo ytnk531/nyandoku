@@ -32,6 +32,25 @@ export type Scene = {
 export const SCENES: Scene[] = [
   { name: "ホーム", covers: ["route:home"], open: (page) => visit(page, "/#/") },
   {
+    // The longest home texts: a board in progress and a streak still open today.
+    name: "ホーム つづきと連続日数",
+    open: async (page) => {
+      const daily: Record<string, { source: string; clearedAt: string }> = {};
+      for (let back = 1; back <= 12; back += 1) {
+        const date = new Date(Date.now() - back * 86_400_000);
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+        daily[key] = { source: first.id, clearedAt: date.toISOString() };
+      }
+      await visitPlay(page, `/#/play/${first.id}`, saveWith([], { daily }));
+      const free = Array.from({ length: first.size }, (_, row) => row).filter((row) => !first.givens.includes(row * first.size + first.solution[row]!));
+      for (const row of free.slice(0, 2)) await touchTap(page, `cell-${row}-${first.solution[row]}`, 2);
+      await page.getByTestId("back").click();
+      await page.goto("/#/");
+      await expect(page.getByTestId("daily-note")).toContainText("連続12日");
+      await expect(page.getByTestId("continue")).toContainText("つづきから");
+    },
+  },
+  {
     name: "ホーム 保存できないブラウザ",
     skip: { notes: false },
     open: async (page) => {
@@ -56,6 +75,15 @@ export const SCENES: Scene[] = [
       const ratings = { [hashOf(LADDER[0]!)]: rated("good"), [hashOf(LADDER[1]!)]: rated("ok"), [hashOf(LADDER[2]!)]: rated("bad") };
       await visit(page, "/#/levels/intro", saveWith(LADDER.slice(0, 3), { ratings }));
       await expect(page.getByTestId(`rating-mark-${LADDER[0]!}`)).toBeVisible();
+    },
+  },
+  {
+    name: "レベル一覧 評価を直す",
+    open: async (page) => {
+      const ratings = { [hashOf(LADDER[0]!)]: { rating: "bad", reasons: [], text: "", at: "2026-12-06T00:00:00.000Z", sentAt: "2026-12-06T00:00:00.000Z" } };
+      await visit(page, "/#/levels/intro", saveWith(LADDER.slice(0, 1), { ratings }));
+      await page.getByTestId(`rating-mark-${LADDER[0]!}`).click();
+      await page.waitForTimeout(300);
     },
   },
   { name: "手筋集", covers: ["route:techniques"], open: (page) => visit(page, "/#/techniques") },

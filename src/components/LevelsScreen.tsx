@@ -24,7 +24,13 @@ export function LevelsScreen({ chapter, save, onBack, onChapter, onPick, onRated
   const currentId = save.lastPuzzleId ?? "";
   const choices = levels.map((meta) => ({ id: meta.id, level: meta.step, size: meta.size }));
   const title = `第${chapterNumber(chapter)}章 ${CHAPTER_LABEL[chapter]}`;
-  const editing = editingId ? <LevelRating puzzleId={editingId} save={save} onRated={onRated} /> : null;
+  // Closing takes away the focused とじる button: hand focus back to the level's rating mark.
+  function closeEditing(id: string) {
+    setEditingId(null);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="rating-mark-${id}"]`)?.focus());
+  }
+  const editingStep = choices.find((choice) => choice.id === editingId)?.level ?? null;
+  const editing = editingId ? <LevelRating puzzleId={editingId} step={editingStep} save={save} onRated={onRated} onClose={() => closeEditing(editingId)} /> : null;
 
   return (
     <main data-testid="levels-screen" className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -101,11 +107,17 @@ function ChapterTabs({ current, onPick }: { current: Chapter; onPick: (chapter: 
   );
 }
 
-function LevelRating({ puzzleId, save, onRated }: { puzzleId: string; save: SaveFile; onRated: () => void }) {
+function LevelRating({ puzzleId, step, save, onRated, onClose }: { puzzleId: string; step: number | null; save: SaveFile; onRated: () => void; onClose: () => void }) {
   const rating = ratingFor(save, puzzleId);
   const best = save.progress.cleared[stablePuzzleId(puzzleId)]?.bestMs ?? null;
   return (
-    <div className="mb-3 rounded-2xl bg-[#fff7f4] p-2 ring-1 ring-[#f0e4dc]">
+    <div data-testid="level-rating" className="mb-3 rounded-2xl bg-[#fff7f4] p-2 ring-1 ring-[#f0e4dc]">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="min-w-0 px-1 text-sm font-black text-[#3d302c]">{step === null ? "評価を直す" : `レベル${step}の評価を直す`}</h3>
+        <button type="button" data-testid="level-rating-close" className="h-8 shrink-0 rounded-full bg-white px-3 text-xs font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={onClose}>
+          とじる
+        </button>
+      </div>
       <RatingBar
         value={rating?.rating ?? null}
         reasons={rating?.reasons ?? []}
