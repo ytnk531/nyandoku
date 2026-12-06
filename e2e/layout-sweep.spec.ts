@@ -35,6 +35,7 @@ const SCENES: Scene[] = [
   { name: "ホーム", open: (page) => visit(page, "/#/") },
   ...CHAPTERS.map((chapter) => ({ name: `レベル一覧 ${chapter}`, open: (page: Page) => visit(page, `/#/levels/${chapter}`, EVERYTHING_OPEN) })),
   { name: "手筋集", open: (page) => visit(page, "/#/techniques") },
+  { name: "今日の1問", open: (page) => visit(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
   { name: "プレイ 最初の問題", open: (page) => visit(page, `/#/play/${first.id}`) },
   { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visit(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
   { name: "設定", open: (page) => fromHome(page, "settings") },
