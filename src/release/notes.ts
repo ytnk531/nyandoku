@@ -33,6 +33,7 @@ import hintNudgeNote from "../../docs/release-notes/2026-12-06-hint-nudge.json" 
 import dailyNote from "../../docs/release-notes/2026-12-06-daily.json" with { type: "json" };
 import goalsNote from "../../docs/release-notes/2026-12-06-goals.json" with { type: "json" };
 import chapterBonusNote from "../../docs/release-notes/2026-12-06-chapter-bonus.json" with { type: "json" };
+import cellsBackNote from "../../docs/release-notes/2026-12-06-cells-back.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -75,6 +76,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   dailyNote,
   goalsNote,
   chapterBonusNote,
+  cellsBackNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

@@ -39,7 +39,6 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
-  const radius = puzzle.size >= 10 ? 6 : 9;
   const targets = new Set(hint?.targets ?? []);
   const focus = hint && hint.focus.length > 0 ? new Set(hint.focus) : null;
   // Roving focus: Tab enters the board once, arrow keys move between cells.
@@ -134,8 +133,6 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
         const conflict = (state === "cat" || state === "given") && conflicts.has(index);
         const hinted = targets.has(index);
         const dimmed = focus !== null && !focus.has(index);
-        const color = paints[region]?.color;
-        const join = joins(puzzle, index);
         return (
           <button
             key={shakeIndex === index ? `${index}-${shakeToken}` : index}
@@ -151,16 +148,15 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
             tabIndex={index === tabCell ? 0 : -1}
             onFocus={() => setFocusCell(index)}
             aria-label={cellLabel(row, col, paints[region]?.name, state)}
-            className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center transition-[opacity,filter] duration-200 ${hinted ? "hint-pulse" : ""} ${shakeIndex === index ? "cell-shake" : ""}`}
+            className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center transition-[opacity,filter] duration-200 ${hinted ? "hint-pulse" : ""} ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"} ${shakeIndex === index ? "cell-shake" : ""}`}
             data-shake={shakeIndex === index ? String(shakeToken) : "0"}
             style={{
-              borderRadius: cornerRadius(join, radius),
+              backgroundColor: paints[region]?.color,
               boxShadow: cellShadow(hinted, state === "given"),
               opacity: dimmed ? 0.32 : undefined,
               filter: dimmed ? "saturate(0.4)" : undefined,
             }}
           >
-            <RegionFill color={color} join={join} gap={gap} radius={radius} />
             <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"}`}>
               {state === "mark" ? <MarkX /> : null}
               {state === "cat" || state === "given" ? (
@@ -173,49 +169,6 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
         );
       })}
     </div>
-  );
-}
-
-/** Which neighbors share this cell's color. Same-color cells are drawn as one shape. */
-export type Join = { up: boolean; down: boolean; left: boolean; right: boolean; downRight: boolean };
-
-export function joins(puzzle: Pick<Puzzle, "size" | "regions">, index: number): Join {
-  const { size, regions } = puzzle;
-  const row = Math.floor(index / size);
-  const col = index % size;
-  const same = (r: number, c: number) => r >= 0 && c >= 0 && r < size && c < size && regions[r * size + c] === regions[index];
-  return {
-    up: same(row - 1, col),
-    down: same(row + 1, col),
-    left: same(row, col - 1),
-    right: same(row, col + 1),
-    downRight: same(row + 1, col + 1),
-  };
-}
-
-/** Round only the corners where the color ends on both sides. */
-function cornerRadius(join: Join, radius: number): string {
-  const r = (a: boolean, b: boolean) => (a || b ? "0" : `${radius}px`);
-  return `${r(join.up, join.left)} ${r(join.up, join.right)} ${r(join.down, join.right)} ${r(join.down, join.left)}`;
-}
-
-/**
- * The cell's color, reaching across the gap to the right and below when the
- * neighbor has the same color, so each color reads as one shape and the white
- * gaps that remain are the borders between colors.
- */
-function RegionFill({ color, join, gap, radius }: { color: string | undefined; join: Join; gap: number; radius: number }) {
-  // Inside a color the gap stays visible as a slightly darker line, so cells can still be counted.
-  const seam = color ? `color-mix(in srgb, ${color} 84%, #5a3a2a)` : undefined;
-  return (
-    <>
-      <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundColor: color, borderRadius: cornerRadius(join, radius) }} />
-      {join.right ? <span aria-hidden data-join="right" className="pointer-events-none absolute top-0 bottom-0" style={{ left: "100%", width: gap, backgroundColor: seam }} /> : null}
-      {join.down ? <span aria-hidden data-join="down" className="pointer-events-none absolute right-0 left-0" style={{ top: "100%", height: gap, backgroundColor: seam }} /> : null}
-      {join.right && join.down && join.downRight ? (
-        <span aria-hidden className="pointer-events-none absolute" style={{ left: "100%", top: "100%", width: gap, height: gap, backgroundColor: seam }} />
-      ) : null}
-    </>
   );
 }
 
