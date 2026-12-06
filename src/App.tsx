@@ -32,6 +32,9 @@ import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave,
 // worker keeps it for offline play.
 const loadGameScreen = () => import("./components/GameScreen.tsx");
 const GameScreen = lazy(() => loadGameScreen().then((module) => ({ default: module.GameScreen })));
+// Opened straight on a level (a reload, a shared link): start fetching the play screen now,
+// alongside the first render, rather than after it.
+if (typeof window !== "undefined" && /^#\/(play|daily)/.test(window.location.hash)) void loadGameScreen().catch(() => undefined);
 function prefetchPlay() {
   const start = () => void loadGameScreen().catch(() => undefined);
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 2000 });
