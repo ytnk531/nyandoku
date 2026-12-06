@@ -17,6 +17,8 @@ type BoardProps = {
   preview: ReadonlySet<number>;
   /** What the preview cells will become: × on empty cells, or empty on × cells. */
   previewMode?: "mark" | "erase";
+  /** The cell a touch tap just marked: its × shows a moment later, in case a second tap makes it a cat. */
+  lateMark?: number | null;
   cheer?: { smiled: ReadonlySet<number>; hopping: ReadonlySet<number> } | null;
   moods?: ReadonlyMap<number, CatLook & { replay?: number }> | null;
   shakeIndex?: number | null;
@@ -39,7 +41,7 @@ type BoardProps = {
 /** How long after a pointer gesture a click still belongs to it (and is not a separate press). */
 const POINTER_CLICK_MS = 600;
 
-export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, aha = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap, letters = false }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", lateMark = null, cheer = null, moods = null, shakeIndex = null, shakeToken = 0, aha = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap, letters = false }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
@@ -173,7 +175,7 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
               </span>
             ) : null}
             <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"}`}>
-              {state === "mark" ? <MarkX /> : null}
+              {state === "mark" ? <MarkX className={lateMark === index && !previewed ? "mark-late" : undefined} /> : null}
               {state === "cat" || state === "given" ? (
                 <CatFace hop={cheer?.hopping.has(index) ?? false} {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
               ) : null}

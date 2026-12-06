@@ -177,6 +177,27 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   await context.close();
 });
 
+test("1回タップの×は少し遅れて出て、2回タップのときに×が一瞬見えない", async ({ page }) => {
+  await autoMarkOff(page);
+  const [markCell] = emptyCells(puzzle);
+  if (!markCell) throw new Error("need a cell");
+  const cell = page.getByTestId(markCell);
+  const mark = cell.locator(".mark-x");
+  // From the keyboard there is no double tap to wait for: the × shows at once.
+  await cell.focus();
+  await page.keyboard.press("Enter");
+  await expect(cell).toHaveAttribute("data-state", "mark");
+  expect(await mark.evaluate((node) => node.classList.contains("mark-late"))).toBe(false);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(cell).toHaveAttribute("data-state", "empty");
+
+  await touchTap(page, markCell, 1);
+  await expect(cell).toHaveAttribute("data-state", "mark");
+  // Right after the first tap the × is still hidden: a second tap here would turn it into a cat unseen.
+  expect(Number(await mark.evaluate((node) => getComputedStyle(node).opacity))).toBeLessThan(0.1);
+  await expect.poll(async () => Number(await mark.evaluate((node) => getComputedStyle(node).opacity))).toBe(1);
+});
+
 test("進むは戻した手をもう一度打ち、新しい手を打つと進めなくなる", async ({ page }) => {
   await autoMarkOff(page);
   const [markCell, other] = emptyCells(puzzle);

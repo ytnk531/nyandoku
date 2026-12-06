@@ -100,6 +100,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const [hintView, setHint] = useState<{ data: Hint; step: 1 | 2 } | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [previewMode, setPreviewMode] = useState<StrokeMode>("mark");
+  // A cell just marked by one touch or click: its × appears after a short wait (see .mark-late).
+  const [lateMark, setLateMark] = useState<number | null>(null);
   const [status, setStatus] = useState(() => openingStatus(puzzle, !untouched));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
   const [today] = useState(() => dayKey(new Date()));
@@ -425,6 +427,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     ensureTimer();
     setHint(null);
     setFuture([]);
+    setLateMark(null);
     setHistory((current) => [...current, changes].slice(-200));
     setStatus(message);
   }
@@ -515,7 +518,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     }, 0);
   }
 
-  function tapCell(index: number) {
+  function tapCell(index: number, pointer = false) {
+    setLateMark(null);
     if (report.solved || livesRef.current <= 0) return;
     if (puzzle.givens.includes(index)) {
       setStatus("固定ネコは動かせません。");
@@ -532,6 +536,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     cancelPending();
     const before = userRef.current[index] ?? "empty";
     settle(index, before, 1);
+    if (pointer && userRef.current[index] === "mark") setLateMark(index);
     const timer = window.setTimeout(() => {
       if (pendingTap.current?.at === now) pendingTap.current = null;
     }, DOUBLE_TAP_MS);
@@ -603,7 +608,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
         if (index !== current.origin) return;
       }
-      if (commitStroke) tapCell(current.origin);
+      if (commitStroke) tapCell(current.origin, true);
       return;
     }
     cancelPending();
@@ -656,6 +661,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       return;
     }
     cancelPending();
+    setLateMark(null);
     life.noticeUndo();
     if (live.current.history.length > 0) logPlay(playRef(puzzle), "u");
     setHistory((current) => {
@@ -683,6 +689,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       return;
     }
     cancelPending();
+    setLateMark(null);
     if (future.length > 0) logPlay(playRef(puzzle), "y");
     setFuture((later) => {
       const batch = later.at(-1);
@@ -962,6 +969,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                       onPointerUp={onPointerUp}
                       onPointerCancel={onPointerCancel}
                       onKeyTap={keyTap}
+                      lateMark={lateMark}
                     />
                   </div>
                   {over ? (

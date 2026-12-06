@@ -255,6 +255,17 @@ img {
   filter: drop-shadow(0 0 0.6px rgba(90, 58, 40, 0.35));
 }
 
+/* The × of a single touch tap waits out most of the double-tap window (DOUBLE_TAP_MS 300) before it
+   shows, so the first tap of a double tap does not flash a × before the cat. Opacity only: also under
+   reduced motion. */
+.mark-late {
+  animation: mark-late 80ms linear 220ms both;
+}
+@keyframes mark-late {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (max-height: 700px) {
   .rule-strip {
     display: none;
