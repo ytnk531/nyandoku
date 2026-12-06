@@ -79,6 +79,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const [shakeToken, setShakeToken] = useState(0);
   const [aha, setAha] = useState<{ index: number; label: string; token: number } | null>(null);
   const ahaTimer = useRef<number | null>(null);
+  /** ひらめき in this attempt, for the clear banner. Not saved: a reload starts the count again. */
+  const [ahaCount, setAhaCount] = useState(0);
   useEffect(
     () => () => {
       if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
@@ -432,6 +434,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       const found = ahaFor(puzzle, prior, index);
       if (!found) return;
       setAha((current) => ({ index, label: found.label, token: (current?.token ?? 0) + 1 }));
+      setAhaCount((count) => count + 1);
       setStatus((current) => `${current} ひらめき！`);
       if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
       ahaTimer.current = window.setTimeout(() => setAha(null), 1600);
@@ -650,6 +653,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setProgress({ count: rightCatCount(puzzle, placedCats(puzzle, blank)), at: 0 });
     setLives(STARTING_LIVES);
     setMistakes(0);
+    setAhaCount(0);
     setShakeIndex(null);
     setHint(null);
     won.current = false;
@@ -834,6 +838,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                         <p className="mt-1 text-xs font-black text-[#8d5e4a]" data-testid="clear-time">
                           クリアタイム {formatTime(shown)}
                         </p>
+                        {ahaCount > 0 ? (
+                          <p className="mt-0.5 text-xs font-black text-[#b7791f]" data-testid="clear-aha">
+                            ひらめき {ahaCount}回
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   ) : null}

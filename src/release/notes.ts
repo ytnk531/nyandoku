@@ -36,6 +36,7 @@ import chapterBonusNote from "../../docs/release-notes/2026-12-06-chapter-bonus.
 import cellsBackNote from "../../docs/release-notes/2026-12-06-cells-back.json" with { type: "json" };
 import techniqueNamesNote from "../../docs/release-notes/2026-12-06-technique-names.json" with { type: "json" };
 import ahaNote from "../../docs/release-notes/2026-12-06-aha.json" with { type: "json" };
+import ahaCountNote from "../../docs/release-notes/2026-12-06-aha-count.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -81,6 +82,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   cellsBackNote,
   techniqueNamesNote,
   ahaNote,
+  ahaCountNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

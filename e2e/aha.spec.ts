@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { openPuzzle, touchTap } from "./helpers.ts";
+import { finishCelebration, openPuzzle, placeSolution, touchTap } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
@@ -34,4 +34,12 @@ test("単独で進める所では、ひらめき！は出ない", async ({ page 
   await expect(page.getByTestId(`cell-${row}-${col}`)).toHaveAttribute("data-state", "cat");
   await page.waitForTimeout(300);
   await expect(page.getByTestId("aha")).toHaveCount(0);
+});
+
+test("クリアの札に、その回のひらめきの数が出る", async ({ page }) => {
+  const puzzle = byId("normal-6");
+  await openPuzzle(page, puzzle);
+  await placeSolution(page, puzzle);
+  await finishCelebration(page);
+  await expect(page.getByTestId("clear-aha")).toHaveText(/ひらめき \d+回/);
 });
