@@ -162,6 +162,11 @@ export default function App() {
   const [statsAnswered, setStatsAnswered] = useState(false);
 
   useScreenFocus(routeKey);
+  // Ask to keep the data once there is something to keep (src/persist.ts).
+  const hasClears = Object.keys(save.progress.cleared).length > 0;
+  useEffect(() => {
+    if (hasClears) void askPersist();
+  }, [hasClears]);
   useEffect(() => prefetchPlay(), []);
 
   useEffect(() => {
@@ -180,7 +185,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    askPersist();
     let cancel = false;
     void readMirror().then(async (json) => {
       if (cancel) return;

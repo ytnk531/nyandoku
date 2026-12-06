@@ -1,5 +1,6 @@
 import { expect, test } from "./fixture.ts";
 import { skipIntros } from "./seen.ts";
+import { saveWith } from "./helpers.ts";
 
 test("サイトのデータを拒否するブラウザでも遊び始められる", async ({ page }) => {
   await page.addInitScript(() => {
@@ -72,6 +73,27 @@ test("ハイコントラスト（強制カラー）でも、ボタンの縁と�
   // The rule pictures keep their colors instead of turning into blank squares.
   const picture = page.getByTestId("rule-strip").locator("[aria-hidden='true']").first();
   expect(await picture.evaluate((element) => getComputedStyle(element).forcedColorAdjust)).toBe("none");
+});
+
+test("データを残すお願い（Firefox では確認が出る）は、最初の1面をクリアするまでしない", async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls = { persist: 0 };
+    (window as unknown as { persistCalls: typeof calls }).persistCalls = calls;
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: { persisted: async () => false, persist: async () => ((calls.persist += 1), false), estimate: async () => ({}) },
+    });
+  });
+  await skipIntros(page);
+  await page.goto("/");
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as unknown as { persistCalls: { persist: number } }).persistCalls.persist)).toBe(0);
+  await page.goto(`/?t=1#/`);
+  await page.evaluate((save) => localStorage.setItem("nyandoku-save-v3", save), saveWith(["normal-1"]));
+  await page.reload();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { persistCalls: { persist: number } }).persistCalls.persist)).toBe(1);
 });
 
 test("Android の Chrome では Safari 向けの注意を出さない", async ({ page }) => {

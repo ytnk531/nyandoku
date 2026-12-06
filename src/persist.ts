@@ -88,7 +88,17 @@ export function readMirror(): Promise<string | null> {
   });
 }
 
-export function askPersist(): void {
-  if (typeof navigator === "undefined") return;
-  void navigator.storage?.persist?.();
+/**
+ * Ask the browser to keep this site's data through storage cleanup. Firefox answers with a
+ * permission prompt, so this waits until there is something to keep (the first clear) and asks
+ * only while the data is not kept yet. Chrome and Safari decide on their own, without a prompt.
+ */
+export async function askPersist(storage: Pick<StorageManager, "persist" | "persisted"> | undefined = typeof navigator === "undefined" ? undefined : navigator.storage): Promise<void> {
+  if (!storage?.persist) return;
+  try {
+    if (storage.persisted && (await storage.persisted())) return;
+    await storage.persist();
+  } catch {
+    // Not offered here (an iframe, a private window): the save still works.
+  }
 }

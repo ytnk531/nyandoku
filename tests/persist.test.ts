@@ -98,3 +98,16 @@ describe("local save", () => {
     expect(() => writeSave({ updatedAt: "" } as unknown as SaveFile)).not.toThrow();
   });
 });
+
+describe("askPersist", () => {
+  it("asks only while the data is not kept yet, and never throws", async () => {
+    const { askPersist } = await import("../src/persist.ts");
+    let asked = 0;
+    await askPersist({ persisted: async () => true, persist: async () => (asked += 1) > 0 });
+    expect(asked).toBe(0);
+    await askPersist({ persisted: async () => false, persist: async () => (asked += 1) > 0 });
+    expect(asked).toBe(1);
+    await askPersist({ persisted: async () => false, persist: async () => Promise.reject(new Error("no")) });
+    await askPersist(undefined);
+  });
+});
