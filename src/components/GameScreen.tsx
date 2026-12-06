@@ -833,7 +833,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       data-testid="play-screen"
       data-side-dock={sideDock ? "true" : undefined}
       className={`mx-auto flex w-full flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${sideDock ? "" : "max-w-[560px]"} ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
-      style={sideDock ? { paddingBottom: 8, paddingRight: SIDE_DOCK_PX + 8 } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
+      style={sideDock ? { paddingBottom: 8, paddingRight: `calc(${SIDE_DOCK_PX + 8}px + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
     >
       <ScreenHeader
         backLabel={backLabel}
@@ -979,7 +979,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
           ref={dockRef}
           data-testid="action-dock"
           className={sideDock ? "fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-center overflow-y-auto bg-[#f7f2ef]" : "fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]"}
-          style={sideDock ? { width: SIDE_DOCK_PX } : undefined}
+          style={sideDock ? { width: `calc(${SIDE_DOCK_PX}px + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
         >
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {!playing && chapterLine && (newly === 0 || standing?.left === 0) ? (

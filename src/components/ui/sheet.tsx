@@ -33,7 +33,7 @@ export function Sheet({ onClose, children, className, overlayClassName, ...rest 
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 flex items-end justify-center bg-[#3d302c]/35 p-3 sm:items-center", overlayClassName)}>
+        <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 flex items-end justify-center bg-[#3d302c]/35 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:items-center", overlayClassName)}>
           <DialogPrimitive.Content
             aria-describedby={undefined}
             onPointerDownOutside={(event) => event.preventDefault()}
@@ -48,7 +48,7 @@ export function Sheet({ onClose, children, className, overlayClassName, ...rest 
               event.preventDefault();
               if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
             }}
-            className={cn("w-full max-w-md rounded-[28px] bg-[#fff7f4] p-4 shadow-[0_16px_40px_rgba(61,48,44,0.18)] focus:outline-none", className)}
+            className={cn("max-h-full w-full max-w-md overflow-y-auto rounded-[28px] bg-[#fff7f4] p-4 shadow-[0_16px_40px_rgba(61,48,44,0.18)] focus:outline-none", className)}
             {...rest}
           >
             {children}

@@ -20,7 +20,7 @@ type SettingsDialogProps = {
 /** A sheet over the current screen, so closing it leaves the player exactly where they were. */
 export function SettingsDialog({ save, onSettings, onImport, onUndoImport, onRules, onClose }: SettingsDialogProps) {
   return (
-    <Sheet onClose={onClose} className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-none">
+    <Sheet onClose={onClose} className="shadow-none">
         <SheetTitle className="text-lg font-black">設定</SheetTitle>
         <button type="button" data-testid="settings-rules" className="mt-3 h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={onRules}>
           遊び方
