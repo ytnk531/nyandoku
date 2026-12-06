@@ -65,7 +65,7 @@ export function HomeScreen({ save, onContinue, onChapter, onRoom, onRules, onTec
                   <span className="sr-only">第{chapterNumber(chapter)}章 </span>
                   {CHAPTER_LABEL[chapter]}
                 </span>
-                <span className="block truncate text-xs font-bold opacity-75">
+                <span className="block truncate text-xs font-bold">
                   レベル {first}〜{last}
                 </span>
               </span>

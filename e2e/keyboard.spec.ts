@@ -44,3 +44,30 @@ test("キーボードだけで×とネコを置き、戻して、最後まで解
   }
   await finishCelebration(page);
 });
+
+test("設定はフォーカスを中に移し、Escape で閉じて元のボタンに戻す", async ({ page }) => {
+  await openPuzzle(page, puzzle);
+  const opener = page.getByRole("button", { name: "設定" });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "設定" });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  // Tab stays inside the dialog.
+  for (let count = 0; count < 12; count += 1) await page.keyboard.press("Tab");
+  expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("遊び方は Escape でも閉じられ、次からは出ない", async ({ page }) => {
+  await page.goto("/");
+  const rules = page.getByRole("dialog", { name: "にゃんどくの遊び方" });
+  await expect(rules).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rules).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

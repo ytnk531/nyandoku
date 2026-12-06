@@ -1,3 +1,4 @@
+import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 import { useState } from "react";
 import { ACCESSORIES, accessorySrc, type AccessorySlot } from "../game/accessories.ts";
 import { CATS } from "../game/avatars.ts";
@@ -33,9 +34,14 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
   }
 
   return (
-    <div data-testid="cat-room" className="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-[#fff6f2] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <Sheet
+      onClose={onClose}
+      data-testid="cat-room"
+      overlayClassName="block bg-transparent p-0"
+      className="fixed inset-0 flex h-dvh max-w-none flex-col overflow-hidden rounded-none bg-[#fff6f2] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-none"
+    >
       <div className="flex items-center gap-2">
-        <h2 className="text-lg font-black">ねこ部屋</h2>
+        <SheetTitle className="text-lg font-black">ねこ部屋</SheetTitle>
         <p className="flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-black" data-testid="room-points">
           <PawPrint className="h-4 w-4 text-[#e07a5f]" />
           {points}
@@ -45,10 +51,10 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
         </button>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <button type="button" data-testid="tab-cats" aria-selected={tab === "cats"} className={tabClass(tab === "cats")} onClick={() => setTab("cats")}>
+        <button type="button" data-testid="tab-cats" aria-pressed={tab === "cats"} className={tabClass(tab === "cats")} onClick={() => setTab("cats")}>
           ねこ
         </button>
-        <button type="button" data-testid="tab-style" aria-selected={tab === "style"} className={tabClass(tab === "style")} onClick={() => setTab("style")}>
+        <button type="button" data-testid="tab-style" aria-pressed={tab === "style"} className={tabClass(tab === "style")} onClick={() => setTab("style")}>
           おしゃれ
         </button>
       </div>
@@ -135,7 +141,7 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
           </div>
         </div>
       ) : null}
-    </div>
+    </Sheet>
   );
 }
 

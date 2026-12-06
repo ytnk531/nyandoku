@@ -947,7 +947,7 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
         <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#c98a2b]" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] leading-5 font-bold text-[#6b4a3a]">{text}</span>
-          {step === 1 ? <span className="mt-0.5 block text-[11px] leading-4 font-bold text-[#a07a5f]">もう一度ヒントを押すと、答えのマスに枠が付きます。</span> : null}
+          {step === 1 ? <span className="mt-0.5 block text-[11px] leading-4 font-bold text-[#7f5a3f]">もう一度ヒントを押すと、答えのマスに枠が付きます。</span> : null}
         </span>
       </button>
     </div>

@@ -28,12 +28,12 @@ export function TechniquesScreen({ seen, onBack }: { seen: readonly string[]; on
               aria-labelledby={`technique-${technique}`}
               className="rounded-[24px] bg-[#fff7f4] p-4 shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
             >
-              <p className="flex items-center gap-2 text-xs font-black tracking-[0.14em] text-[#c98a2b]">
+              <p className="flex items-center gap-2 text-xs font-black tracking-[0.14em] text-[#94621a]">
                 <span>
                   手筋{index + 1}：{lesson.name}
                 </span>
                 {met ? null : (
-                  <span data-testid="technique-unmet" className="rounded-full bg-[#f1e4da] px-2 py-0.5 text-[11px] tracking-normal text-[#a07a5f]">
+                  <span data-testid="technique-unmet" className="rounded-full bg-[#f1e4da] px-2 py-0.5 text-[11px] tracking-normal text-[#7f5a3f]">
                     まだ出てきていません
                   </span>
                 )}

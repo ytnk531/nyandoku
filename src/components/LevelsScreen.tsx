@@ -151,7 +151,7 @@ function LevelGrid({
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-sm font-black">{title}</h2>
-          <p className="text-xs font-bold opacity-75" data-testid="chapter-note">
+          <p className="text-xs font-bold" data-testid="chapter-note">
             {note}
           </p>
         </div>
@@ -182,7 +182,7 @@ function LevelGrid({
                   aria-current={current ? "true" : undefined}
                   className={`flex h-14 w-full items-center justify-center rounded-2xl font-black ${
                     locked
-                      ? "bg-[#f6f1ee] text-[#b7a59d]"
+                      ? "bg-[#f6f1ee] text-[#6f5d55]"
                       : current
                         ? "bg-[#3d302c] text-white"
                         : cleared
@@ -193,7 +193,7 @@ function LevelGrid({
                 >
                   <span className="flex flex-col items-center leading-none">
                     <span className="text-base">{level.level}</span>
-                    <span className="mt-1 flex items-center gap-0.5 text-[10px] opacity-80" data-testid={`level-size-${level.id}`}>
+                    <span className={`mt-1 flex items-center gap-0.5 text-[10px] ${locked ? "" : "opacity-80"}`} data-testid={`level-size-${level.id}`}>
                       {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : null}
                       <span aria-hidden="true">
                         {level.size}×{level.size}

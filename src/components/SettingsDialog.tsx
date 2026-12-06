@@ -1,6 +1,7 @@
 import type { SaveFile, Settings } from "../storage.ts";
 import { PlayLogTools } from "./PlayLogTools.tsx";
 import { SaveTools } from "./SaveTools.tsx";
+import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 
 type SettingsDialogProps = {
   save: SaveFile;
@@ -13,11 +14,8 @@ type SettingsDialogProps = {
 /** A sheet over the current screen, so closing it leaves the player exactly where they were. */
 export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }: SettingsDialogProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#3d302c]/35 p-3 sm:items-center">
-      <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#fff7f4] p-4">
-        <h2 id="settings-title" className="text-lg font-black">
-          設定
-        </h2>
+    <Sheet onClose={onClose} className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-none">
+        <SheetTitle className="text-lg font-black">設定</SheetTitle>
         <button type="button" data-testid="settings-rules" className="mt-3 h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={onRules}>
           遊び方
         </button>
@@ -37,8 +35,7 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
         <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={onClose}>
           とじる
         </button>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 

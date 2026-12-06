@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { CatFace, MarkX, Niboshi } from "./CatFace.tsx";
+import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 
 const SLIDES = [
   {
@@ -50,17 +51,9 @@ export function RuleGuide({ open, onClose }: RuleGuideProps) {
   const slide = SLIDES[index] ?? SLIDES[0]!;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#3d302c]/35 p-3 sm:items-center" role="presentation">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rule-title"
-        className="w-full max-w-md rounded-[28px] bg-[#fff7f4] p-4 shadow-[0_16px_40px_rgba(61,48,44,0.18)]"
-      >
+    <Sheet onClose={onClose}>
         <div className="flex items-start justify-between gap-3">
-          <h2 id="rule-title" className="pt-1 text-base font-black text-[#3d302c]">
-            にゃんどくの遊び方
-          </h2>
+          <SheetTitle className="pt-1 text-base font-black text-[#3d302c]">にゃんどくの遊び方</SheetTitle>
           <button
             type="button"
             className="rounded-full border border-[#67c5bf] bg-white px-3 py-1.5 text-xs font-black text-[#3d302c]"
@@ -97,8 +90,7 @@ export function RuleGuide({ open, onClose }: RuleGuideProps) {
             <span key={item.title} className={`h-1.5 w-1.5 rounded-full ${dot === index ? "bg-[#3d302c]" : "bg-[#e7dacf]"}`} />
           ))}
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
