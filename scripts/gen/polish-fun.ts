@@ -21,7 +21,7 @@ import { minRegionFor } from "../../src/game/opening.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Difficulty, Puzzle } from "../../src/game/types.ts";
 import { craftPuzzle } from "./generators.ts";
-import { climbHuman, legalLater } from "./human-climb.ts";
+import { legalLater } from "./human-climb.ts";
 import { flipBorder } from "./shape-move.ts";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -89,26 +89,35 @@ function make() {
     const keeps = (puzzle: Puzzle, fun: number, shape: number) =>
       fun >= start + MIN_GAIN && shape >= startShape + MIN_SHAPE_GAIN && scorePuzzle(puzzle).tier === tier && !taken.has(canonicalKey(puzzle));
     let best: { puzzle: Puzzle; fun: number; value: number } | null = null;
-    for (let seed = 0; seed < SEEDS; seed += 1) {
-      const rng = mulberry32(9_100_000 + index * 101 + seed);
-      let current = slot;
-      let value = valueOf(start, startShape);
+    // Hill-climb region borders. Off-spec boards are allowed on the way (a fresh board starts
+    // off spec) but cost 100 per point of spec gap; only boards that meet the spec are kept.
+    const climb = (from: Puzzle, seed: number) => {
+      const rng = mulberry32(seed);
+      const rate = (puzzle: Puzzle) => {
+        // A board that needs a trial is rejected anyway, so do not search trials (slow on 11×11).
+        const scores = scoreHuman(puzzle, traceHuman(puzzle, { trials: false }));
+        if (!scores.solved) return null;
+        const shape = shapeScore(puzzle);
+        const gap = specGap(scores, spec);
+        return { fun: scores.fun, shape, gap, value: gap * 100 + valueOf(scores.fun, shape) };
+      };
+      let current = from;
+      let rated = rate(from);
+      if (!rated) return;
       for (let step = 0; step < STEPS; step += 1) {
         const next = flipBorder(current, rng.int(current.regions.length), minRegion);
         if (!next || !legalLater(next, minRegion)) continue;
-        // A board that needs a trial is rejected anyway, so do not search trials (slow on 11×11).
-        const scores = scoreHuman(next, traceHuman(next, { trials: false }));
-        if (!scores.solved || specGap(scores, spec) !== 0) continue;
-        const shape = shapeScore(next);
-        const nextValue = valueOf(scores.fun, shape);
+        const nextRated = rate(next);
+        if (!nextRated) continue;
         // Mostly uphill, with a small chance to cross a shallow dip.
-        if (nextValue >= value || (nextValue > value - 5 && rng.next() < 0.08)) {
+        if (nextRated.value >= rated.value || (nextRated.value > rated.value - 5 && rng.next() < 0.08)) {
           current = next;
-          value = nextValue;
-          if ((!best || value > best.value) && keeps(next, scores.fun, shape)) best = { puzzle: next, fun: scores.fun, value };
+          rated = nextRated;
+          if (rated.gap === 0 && (!best || rated.value > best.value) && keeps(next, rated.fun, rated.shape)) best = { puzzle: next, fun: rated.fun, value: rated.value };
         }
       }
-    }
+    };
+    for (let seed = 0; seed < SEEDS; seed += 1) climb(slot, 9_100_000 + index * 101 + seed);
     // Fresh boards of the same size and givens, climbed toward the spec and then toward fun.
     let seed = 9_500_000 + index * 977;
     for (let fresh = 0; fresh < SCRATCH; fresh += 1) {
@@ -116,19 +125,16 @@ function make() {
       for (let tries = 0; tries < 200 && !crafted; tries += 1) {
         const made = craftPuzzle({ difficulty: slot.difficulty, size: slot.size, givens: slot.givens.length, minRegion, seed });
         seed += 1;
-        if (made && legalLater(made, minRegion)) crafted = made;
+        if (made && legalLater(made, minRegion) && traceHuman(made, { trials: false }).solved) crafted = made;
       }
       if (!crafted) break;
-      const climbed = climbHuman(crafted, spec, minRegion, seed, STEPS);
+      climb(crafted, seed);
       seed += 1;
-      const shape = shapeScore(climbed.puzzle);
-      const value = valueOf(climbed.scores.fun, shape);
-      if (climbed.meets && climbed.scores.trials === 0 && keeps(climbed.puzzle, climbed.scores.fun, shape) && (!best || value > best.value)) {
-        best = { puzzle: climbed.puzzle, fun: climbed.scores.fun, value };
-      }
     }
-    console.error(`${slot.id} fun ${start} -> ${best ? best.fun : "kept"}`);
-    if (best) made.push({ id: slot.id, from: start, to: best.fun, puzzle: { ...best.puzzle, id: slot.id, difficulty: slot.difficulty, level: slot.level } });
+    // `best` is set inside climb(); read it back with its type.
+    const found = best as { puzzle: Puzzle; fun: number } | null;
+    console.error(`${slot.id} fun ${start} -> ${found ? found.fun : "kept"}`);
+    if (found) made.push({ id: slot.id, from: start, to: found.fun, puzzle: { ...found.puzzle, id: slot.id, difficulty: slot.difficulty, level: slot.level } });
     done.add(slot.id);
     writeFileSync(out, JSON.stringify(made));
     writeFileSync(donePath, JSON.stringify([...done]));
