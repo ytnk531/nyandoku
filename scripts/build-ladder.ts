@@ -17,5 +17,5 @@ const rows = orderLadder(puzzles);
 writeFileSync(resolve(root, "src/data/ladder.json"), `[\n${rows.map((row) => JSON.stringify({ id: row.id, chapter: row.chapter })).join(",\n")}\n]\n`);
 for (const chapter of CHAPTERS) {
   const inChapter = rows.filter((row) => row.chapter === chapter);
-  console.log(chapter, inChapter.length, inChapter.map((row) => `${row.id}:${row.effort.toFixed(1)}`).join(" "));
+  console.log(chapter, inChapter.length, inChapter.map((row) => `${row.id}:${row.search.toFixed(0)}`).join(" "));
 }

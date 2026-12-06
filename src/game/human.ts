@@ -198,6 +198,46 @@ export function humanMovesAt(puzzle: Puzzle, cats: readonly number[], marks: rea
   return found.map((move) => ({ ...move, options: found.length }));
 }
 
+/**
+ * Places a person would look at for each technique, at the board state before a move.
+ * single: lines and colors without a cat. lock: colors without a cat. attack: open cells.
+ * count[k]: colors that fit in k lines and lines that hold k colors or fewer, the narrow ones a
+ * person would start counting from; k = 2..5. A person picks the partners while looking, so this
+ * grows with the board, not with the number of combinations.
+ */
+export type ScanSpots = { single: number; lock: number; attack: number; count: number[] };
+
+/** ScanSpots before every non-memo move of a trace, in order. */
+export function scanSpots(puzzle: Puzzle, trace: HumanTrace): ScanSpots[] {
+  const board = makeBoard(puzzle);
+  const state = new Uint8Array(puzzle.regions.length);
+  for (const given of puzzle.givens) place(board, state, given);
+  const out: ScanSpots[] = [];
+  for (const move of trace.moves) {
+    if (move.technique !== "memo") out.push(spotsAt(board, state));
+    for (const cell of move.marks) state[cell] = OUT;
+    for (const cat of move.cats) place(board, state, cat);
+  }
+  return out;
+}
+
+function spotsAt(board: Board, state: Uint8Array): ScanSpots {
+  const open = (group: Group) => !group.cells.some((cell) => state[cell] === CAT);
+  const single = board.groups.filter(open).length;
+  const openRegions = board.regionGroups.filter(open);
+  let attack = 0;
+  for (const value of state) if (value === UNKNOWN) attack += 1;
+  const count = [0, 0, 0, 0, 0, 0];
+  for (const lines of [board.rows, board.cols]) {
+    const regionWidth = openRegions.map((region) => new Set(region.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => lineOf(board, lines, cell))).size);
+    const lineWidth = lines.filter(open).map((line) => new Set(line.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => board.regions[cell]!)).size);
+    for (let k = 2; k <= MAX_SPAN; k += 1) {
+      count[k]! += regionWidth.filter((width) => width <= k).length + lineWidth.filter((width) => width <= k).length;
+    }
+  }
+  return { single, lock: openRegions.length, attack, count };
+}
+
 type Finder = (board: Board, state: Uint8Array) => Omit<HumanMove, "options">[];
 const REASONED: Finder[] = [singles, locks, attacks, (b, s) => counting(b, s, 2, 2), (b, s) => counting(b, s, 3, MAX_SPAN)];
 const ALL_FINDERS: Finder[] = [...REASONED, trials];

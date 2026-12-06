@@ -1,4 +1,5 @@
 import { humanEffort } from "./effort.ts";
+import { searchTime } from "./search-time.ts";
 import { experienceOf } from "./experience.ts";
 import { HUMAN_TIER, traceHuman, type HumanTechnique, type HumanTrace } from "./human.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
@@ -56,19 +57,23 @@ const BAND: Record<KeyTechnique, number> = {
   "nested-trial": 10,
 };
 
-/** Effort (humanEffort) that fills the band: about the most the current packs need. */
-const EFFORT_CAP: Record<KeyTechnique, number> = {
-  single: 1,
-  lock: 2,
-  attack: 12,
-  "count-2": 30,
-  "count-n": 50,
-  "short-trial": 60,
-  "long-trial": 70,
-  "nested-trial": 80,
+/**
+ * Search time (search-time.ts) that fills the band: about the most the current packs need.
+ * Search time replaced humanEffort here: its order inside a chapter barely moves when its
+ * constants change (docs/evaluation.md, "探索時間").
+ */
+const SEARCH_CAP: Record<KeyTechnique, number> = {
+  single: 8,
+  lock: 25,
+  attack: 250,
+  "count-2": 330,
+  "count-n": 500,
+  "short-trial": 600,
+  "long-trial": 700,
+  "nested-trial": 800,
 };
 
-export { humanEffort };
+export { humanEffort, searchTime };
 
 export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle)): HumanScores {
   const moves = trace.moves.filter((move) => move.technique !== "memo");
@@ -117,7 +122,7 @@ export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle
   const lastKeyAt = moves.length <= 1 ? 0 : lastKeyIndex / (moves.length - 1);
 
   // The technique sets the floor; how much searching it takes places the puzzle inside its band.
-  const difficulty = key === null ? 0 : Math.round(FLOOR[key] + BAND[key] * clamp(humanEffort(puzzle, trace) / EFFORT_CAP[key]));
+  const difficulty = key === null ? 0 : Math.round(FLOOR[key] + BAND[key] * clamp(searchTime(puzzle, trace) / SEARCH_CAP[key]));
 
   // Fun is the simulated player's remembered fun (experience.ts, "ねこ心拍").
   const fun = experienceOf(puzzle, trace).fun;

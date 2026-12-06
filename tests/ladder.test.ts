@@ -45,12 +45,13 @@ describe("ladder", () => {
   it("starts each chapter with the puzzles that take the least searching", () => {
     // Old normal 6–10 (attack and lock, 12–16 findings) right after 6×6 singles felt hard in play.
     const rows = orderLadder([...normalPack, ...hardPack, ...ultraPack] as Puzzle[]);
-    for (const chapter of CHAPTERS) {
-      const efforts = rows.filter((row) => row.chapter === chapter).map((row) => row.effort);
-      expect([...efforts].sort((a, b) => a - b)).toEqual(efforts);
+    // The introduction keeps its hand-made order.
+    for (const chapter of CHAPTERS.filter((name) => name !== "intro")) {
+      const searches = rows.filter((row) => row.chapter === chapter).map((row) => row.search);
+      expect([...searches].sort((a, b) => a - b)).toEqual(searches);
     }
-    const intro = rows.filter((row) => row.chapter === "intro").map((row) => row.effort);
-    const attack = rows.filter((row) => row.chapter === "attack").map((row) => row.effort);
+    const intro = rows.filter((row) => row.chapter === "intro").map((row) => row.search);
+    const attack = rows.filter((row) => row.chapter === "attack").map((row) => row.search);
     expect(Math.max(...intro)).toBeLessThan(Math.min(...attack));
   });
 
