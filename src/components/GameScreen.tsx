@@ -623,7 +623,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       setStatus("ボードはクリア済みです。");
       return;
     }
-    const data = hintView?.step === 1 ? hintView.data : buildHint(puzzle, userRef.current);
+    const data = hintView?.step === 1 ? hintView.data : buildHint(puzzle, userRef.current, { letters: save.settings.regionLetters });
     hintedSinceCat.current = true;
     if (!data) {
       setStatus("正解のネコはすべて配置されています。");

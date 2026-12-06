@@ -1,5 +1,5 @@
 import { HUMAN_LABEL, humanMovesAt, type HumanMove, type HumanTechnique, type MoveWhy } from "./human.ts";
-import { paintFor } from "./palette.ts";
+import { paintFor, regionLetter } from "./palette.ts";
 import type { CellUser, Puzzle } from "./types.ts";
 
 /**
@@ -29,7 +29,8 @@ export type Hint = {
   show: string;
 };
 
-export function buildHint(puzzle: Puzzle, user: readonly CellUser[]): Hint | null {
+/** `letters`: the player shows each color's letter on the board, so name it with the color. */
+export function buildHint(puzzle: Puzzle, user: readonly CellUser[], { letters = false }: { letters?: boolean } = {}): Hint | null {
   const size = puzzle.size;
   const solution = new Set(puzzle.solution.map((col, row) => row * size + col));
   const given = new Set(puzzle.givens);
@@ -85,7 +86,7 @@ export function buildHint(puzzle: Puzzle, user: readonly CellUser[]): Hint | nul
       show: `${coord(next)}にねこが入ります。`,
     };
   }
-  const words = describe(puzzle, move);
+  const words = describe(puzzle, move, letters);
   const targets = move.cats.length > 0 ? move.cats : move.marks;
   return {
     kind: "move",
@@ -133,11 +134,16 @@ function focusCells(puzzle: Puzzle, why: MoveWhy | undefined): number[] {
   return out;
 }
 
-function describe(puzzle: Puzzle, move: HumanMove): { look: string; show: string } {
+function describe(puzzle: Puzzle, move: HumanMove, letters: boolean): { look: string; show: string } {
   const size = puzzle.size;
   const paints = paintFor(puzzle);
   const why = move.why;
-  const color = (id: number) => `${paints[id]?.name ?? "この色"}`;
+  const color = (id: number) => {
+    const paint = paints[id];
+    if (!paint) return "この色";
+    const letter = letters ? regionLetter(paint.color) : "";
+    return letter ? `${paint.name}（${letter}）` : paint.name;
+  };
   const colors = (ids: number[]) => joinJa(ids.map(color));
   const lineWord = (axis: "row" | "col") => (axis === "row" ? "行" : "列");
   const lines = (ids: number[], axis: "row" | "col") => `${ids.map((id) => id + 1).join("・")}${lineWord(axis)}目`;

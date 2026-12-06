@@ -45,6 +45,16 @@ describe("hints", () => {
     expect(hint.show.endsWith("（1列そろい）")).toBe(true);
   });
 
+  it("name each color with its board letter when the player shows letters", () => {
+    const puzzle = packs.find((p) => p.id === "normal-6")!;
+    const empty = Array(puzzle.size * puzzle.size).fill("empty");
+    const plain = buildHint(puzzle, empty)!;
+    const lettered = buildHint(puzzle, empty, { letters: true })!;
+    expect(`${plain.look}${plain.show}`).not.toMatch(/（[A-K]）/);
+    expect(`${lettered.look}${lettered.show}`).toMatch(/[^（]+（[A-K]）/);
+    expect(lettered.targets).toEqual(plain.targets);
+  });
+
   it("fix mistakes first", () => {
     const puzzle = packs[0]!;
     const size = puzzle.size;
