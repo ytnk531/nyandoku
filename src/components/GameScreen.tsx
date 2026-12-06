@@ -860,6 +860,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
           </p>
         )}
       </section>
+      {/* Always in the page, so screen readers hear each hint, and the clear, as they come: a live region that
+          arrives together with its text is often not read out. */}
+      <p className="sr-only" aria-live="polite" data-testid="announce">
+        {report.solved ? "クリアしました。" : hintView && !over ? (hintView.step === 1 ? `ヒント。${hintView.data.look} ${HINT_AGAIN}` : `ヒント。${hintView.data.show}`) : ""}
+      </p>
       {hintView && !report.solved && !over ? (
         <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={() => setHint(null)} />
       ) : null}
@@ -1088,6 +1093,8 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
  * Floats over the header, never over the board, so the hint stays in view
  * on short screens where the area under the board is cut off.
  */
+const HINT_AGAIN = "もう一度ヒントを押すと、答えのマスに枠が付きます。";
+
 function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose: () => void }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
@@ -1095,7 +1102,6 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
         type="button"
         data-testid="hint-card"
         data-hint-step={String(step)}
-        aria-live="polite"
         aria-label={`ヒント。${text}。タップで閉じます。`}
         onClick={onClose}
         className="pointer-events-auto flex w-full max-w-[30rem] items-start gap-2 rounded-2xl bg-[#fff4d6] px-3 py-2 text-left shadow-[0_8px_20px_rgba(120,80,60,0.16)] ring-1 ring-[#f0dca8]"
@@ -1103,7 +1109,7 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
         <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#c98a2b]" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] leading-5 font-bold text-[#6b4a3a]">{text}</span>
-          {step === 1 ? <span className="mt-0.5 block text-[11px] leading-4 font-bold text-[#7f5a3f]">もう一度ヒントを押すと、答えのマスに枠が付きます。</span> : null}
+          {step === 1 ? <span className="mt-0.5 block text-[11px] leading-4 font-bold text-[#7f5a3f]">{HINT_AGAIN}</span> : null}
         </span>
       </button>
     </div>

@@ -96,6 +96,19 @@ test("キーボードで解き終えると、フォーカスが次のレベル�
     await page.locator(`[data-index='${target}']`).focus();
     await page.keyboard.press("c");
   }
+  await expect(page.getByTestId("announce")).toHaveText("クリアしました。");
   await finishCelebration(page);
   await expect(page.getByTestId("next-level")).toBeFocused();
+});
+
+test("ヒントの文が読み上げ用の欄にも入る", async ({ page }) => {
+  await openPuzzle(page, puzzle);
+  await expect(page.getByTestId("announce")).toHaveText("");
+  await page.getByTestId("hint").click();
+  const text = await page.getByTestId("hint-card").innerText();
+  await expect(page.getByTestId("announce")).toHaveText(`ヒント。${text.trim().replace("\n", " ")}`);
+  await page.getByTestId("hint").click();
+  await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "2");
+  const shown = await page.getByTestId("hint-card").innerText();
+  await expect(page.getByTestId("announce")).toHaveText(`ヒント。${shown.trim()}`);
 });
