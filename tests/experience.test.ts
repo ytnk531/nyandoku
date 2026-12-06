@@ -95,6 +95,14 @@ describe("release gate", () => {
     expect(missingReleaseNotes([commitNote("def", "ただの修正")], ["2026-12-03-cats-and-clear"])).toEqual([]);
   });
 
+  it("reads the release trailers when an attribution paragraph follows them", () => {
+    const message = "画面を組み直す\n\n本文: ここは説明\nふつうの行\n\nExperience-Change: yes\nRelease-Note: some-note\n\nCo-Authored-By: Someone <a@example.com>\nClaude-Session: https://example.com/x\n";
+    const commit = commitNote("abc", message);
+    expect(commit.experience).toBe(true);
+    expect(commit.note).toBe("some-note");
+    expect(trailersOf(message)["本文"]).toBeUndefined();
+  });
+
   it("ships every note file inside the app", () => {
     const files = readdirSync("docs/release-notes")
       .filter((name) => name.endsWith(".json"))

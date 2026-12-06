@@ -10,12 +10,11 @@ export function trailersOf(message: string): Record<string, string> {
   const lines = message.replace(/\r\n/g, "\n").split("\n");
   const found: Record<string, string> = {};
   const block: string[] = [];
+  // Every trailing paragraph made only of "Key: value" lines counts, so the release
+  // trailers still count when an attribution paragraph (Co-Authored-By …) follows them.
   for (let index = lines.length - 1; index >= 0; index -= 1) {
     const line = lines[index] ?? "";
-    if (line.trim() === "") {
-      if (block.length > 0) break;
-      continue;
-    }
+    if (line.trim() === "") continue;
     if (!TRAILER.test(line.trim())) break;
     block.push(line.trim());
   }
