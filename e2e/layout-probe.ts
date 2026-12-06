@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
  * cut off at the screen's left or right edge.
  *
  * It needs no list of parts: it looks at every visible text run (by its glyph boxes) and every
- * control in the top layer (the open dialog, or the page when none is open). Parts inside a
+ * control and picture (img) in the top layer (the open dialog, or the page when none is open). Parts inside a
  * scroll area are clipped to what the area shows; text cut off at a side of its box, or a line cut
  * at the top or bottom of a box that does not scroll, counts as a problem. Give an overlay that is meant to cover the screen under it (the clear banner, a
  * full-screen room) data-layout-layer, and what it covers is left out. Mark a single part that is
@@ -15,7 +15,7 @@ import type { Page } from "@playwright/test";
 export async function layoutProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     type Rect = { left: number; top: number; right: number; bottom: number };
-    type Part = { kind: "text" | "control"; element: Element; node: Node; rect: Rect; label: string };
+    type Part = { kind: "text" | "control" | "image"; element: Element; node: Node; rect: Rect; label: string };
     const TOLERANCE = 1;
     const width = document.documentElement.clientWidth;
 
@@ -66,7 +66,8 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     };
     const name = (element: Element) => {
       const id = element.closest("[data-testid]")?.getAttribute("data-testid");
-      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 16);
+      const picture = element instanceof HTMLImageElement ? element.alt || element.src.split("/").pop()?.split("?")[0] || "" : "";
+      const text = ((element.textContent ?? "").trim() || picture).replace(/\s+/g, " ").slice(0, 16);
       return `${id ? `[${id}] ` : ""}${element.tagName.toLowerCase()}「${text}」`;
     };
 
@@ -114,6 +115,12 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       add("control", control, control, control.getBoundingClientRect());
     }
 
+    // Pictures (cats, items) may sit on buttons or each other, but not on words.
+    for (const image of root.querySelectorAll("img")) {
+      if (hidden(image)) continue;
+      add("image", image, image, image.getBoundingClientRect());
+    }
+
     // A part under an overlay that is meant to cover it (data-layout-layer: the clear banner, the
     // full-screen cat room) is covered, not misplaced: leave it out.
     const layers = [...document.querySelectorAll("[data-layout-layer]")].filter((layer) => !hidden(layer));
@@ -129,7 +136,9 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         const a = parts[i]!;
         const b = parts[j]!;
         if (a.node === b.node) continue;
-        if (a.kind === "text" && b.kind === "text") {
+        if (a.kind === "image" || b.kind === "image") {
+          if ((a.kind === "image" ? b : a).kind !== "text") continue;
+        } else if (a.kind === "text" && b.kind === "text") {
           // Any two runs of text, even inside one button, must not overlap.
         } else if (a.kind === "control" && b.kind === "control") {
           if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
