@@ -134,6 +134,8 @@ export type LoadPlan = {
   save: SaveFile;
   readOnly: boolean;
   writes: { key: string; value: string }[];
+  /** The stored save did not parse: it was parked and a fresh one written in its place. */
+  corrupt?: true;
 };
 
 type Store = {
@@ -381,6 +383,7 @@ function planLoadWithPacks(
       return {
         save: fresh,
         readOnly: false,
+        corrupt: true,
         writes: [
           { key: `${keys.current}-corrupt-${stamp(now)}`, value: input.current },
           { key: keys.current, value: JSON.stringify(fresh) },
@@ -424,13 +427,33 @@ export function planImport(raw: string, now = new Date().toISOString()): LoadPla
   return planLoad({ current: raw, legacy: null }, { current: STORAGE_KEY, legacy: LEGACY_SAVE_KEY }, now);
 }
 
+/**
+ * Set when the stored save did not parse and a fresh one replaced it. The IndexedDB mirror
+ * then still holds the last good save, so it must not be overwritten with the fresh one until
+ * App has had the chance to bring it back (restoreFromMirror).
+ */
+let mirrorHoldsRescue = false;
+
+export function saveNeedsRescue(): boolean {
+  return mirrorHoldsRescue;
+}
+
+export function rescueDone(): void {
+  mirrorHoldsRescue = false;
+}
+
+function mirror(json: string): void {
+  if (!mirrorHoldsRescue) mirrorSave(json);
+}
+
 export function loadSave(): SaveFile {
   const plan = planLoad({ current: readItem(STORAGE_KEY), legacy: readItem(LEGACY_SAVE_KEY) });
   readOnlySave = plan.readOnly;
+  if (plan.corrupt) mirrorHoldsRescue = true;
   if (!plan.readOnly) {
     for (const write of plan.writes) safeSetItem(write.key, write.value);
     const current = readItem(STORAGE_KEY);
-    if (current) mirrorSave(current);
+    if (current) mirror(current);
   }
   return plan.save;
 }
@@ -455,7 +478,7 @@ export function writeSave(save: SaveFile): void {
     kept = safeSetItem(STORAGE_KEY, json);
   }
   setSaveKept(kept);
-  mirrorSave(json);
+  mirror(json);
 }
 
 export function updateSave(mutate: (save: SaveFile) => void): SaveFile {

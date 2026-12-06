@@ -24,7 +24,7 @@ import { screenTitle } from "./screen-title.ts";
 import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
 import { canOpen, chapterStanding, dailySourceId, metaById, shop } from "./progress.ts";
 import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
-import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, rescueDone, saveNeedsRescue, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 // The ?demo= pages are for checking effects on staging; players never open
 // them, so they stay out of the first download.
@@ -168,11 +168,18 @@ export default function App() {
     askPersist();
     let cancel = false;
     void readMirror().then(async (json) => {
-      if (cancel || !json) return;
-      if (readItem(STORAGE_KEY) || readItem(LEGACY_SAVE_KEY)) return;
+      if (cancel) return;
+      // The mirror comes back when storage lost the save, or when the stored save was broken
+      // and replaced with a fresh one (the broken text is parked under a -corrupt- key).
+      const rescue = saveNeedsRescue();
+      if (!json || (!rescue && (readItem(STORAGE_KEY) || readItem(LEGACY_SAVE_KEY)))) {
+        rescueDone();
+        return;
+      }
       await ensureLegacyPacks(json);
       if (cancel) return;
       writeItem(STORAGE_KEY, json);
+      rescueDone();
       setSave(loadSave());
     });
     void flushOutbox();
