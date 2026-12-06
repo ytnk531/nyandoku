@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import ladder from "../src/data/ladder.json";
+import scores from "../src/data/level-scores.json";
+import { awardFor, difficultyBonus } from "../src/game/points.ts";
+
+const table = scores as Record<string, { difficulty: number; tier: string }>;
+const rows = ladder as { id: string; chapter: string }[];
+
+describe("points follow measured difficulty", () => {
+  it("pays more for a harder level of the same size in the same chapter", () => {
+    for (const chapter of ["attack", "pair", "group"]) {
+      const levels = rows.filter((row) => row.chapter === chapter).map((row) => row.id);
+      const sorted = [...levels].sort((a, b) => table[a]!.difficulty - table[b]!.difficulty);
+      for (let i = 1; i < sorted.length; i += 1) expect(difficultyBonus(sorted[i]!)).toBeGreaterThanOrEqual(difficultyBonus(sorted[i - 1]!));
+    }
+  });
+
+  it("no longer pays the old solver's tier: equal difficulty, equal bonus", () => {
+    const group = rows.filter((row) => row.chapter === "group").map((row) => row.id);
+    const nested = group.find((id) => table[id]!.tier === "nested")!;
+    const contra = group.find((id) => table[id]!.tier === "contra" && table[id]!.difficulty === table[nested]!.difficulty);
+    if (contra) expect(difficultyBonus(contra)).toBe(difficultyBonus(nested));
+    expect(difficultyBonus("no-such-level")).toBe(0);
+  });
+
+  it("gives level 1 a little over the base, and 5 more when clean", () => {
+    const first = { id: rows[0]!.id, size: 6 };
+    expect(awardFor(first, false)).toBeGreaterThan(10);
+    expect(awardFor(first, false)).toBeLessThan(15);
+    expect(awardFor(first, true) - awardFor(first, false)).toBe(5);
+  });
+});

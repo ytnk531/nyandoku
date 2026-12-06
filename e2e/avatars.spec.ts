@@ -7,12 +7,13 @@ import { artifactShot } from "./shots.ts";
 const puzzles = (["normal", "hard", "ultra"] as const).flatMap(
   (pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[],
 );
-const scores = JSON.parse(readFileSync(new URL("../src/data/level-scores.json", import.meta.url), "utf8")) as Record<string, { tier?: string }>;
-const TIER_BONUS: Record<string, number> = { singles: 0, lock: 8, contra: 16, nested: 28, unsolved: 0 };
+const scores = JSON.parse(readFileSync(new URL("../src/data/level-scores.json", import.meta.url), "utf8")) as Record<string, { difficulty?: number }>;
 
+/** src/game/points.ts awardFor for a clean first clear in the first two chapters (no chapter bonus). */
 function awardFor(puzzle: Puzzle): number {
-  const tier = scores[puzzle.id]?.tier ?? "singles";
-  return 10 + (TIER_BONUS[tier] ?? 0) + Math.max(0, puzzle.size - 6) * 3 + 5;
+  const difficulty = scores[puzzle.id]?.difficulty;
+  const bonus = difficulty === undefined ? 0 : Math.max(0, Math.round((difficulty - 20) * 0.6));
+  return 10 + bonus + Math.max(0, puzzle.size - 6) * 3 + 5;
 }
 
 test("初めてのクリアでポイントが増え、選んだねこと小物が盤に残る", async ({ page }) => {

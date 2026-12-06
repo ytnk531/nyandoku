@@ -2,7 +2,7 @@
 
 ## 人の手筋での採点（いまの基準）
 
-難しさと楽しさは、人が使う順に手を探す解き手 `src/game/human.ts` の解き筋から出す。式は `src/game/human-score.ts`。`npm run check` と、6問目以降の作り直し（`scripts/gen/build-human.ts`）はこの点数を使う。解きごたえと、ポイントに使う段（`level-scores.json` の `tier`）は、下に書いた `deduce.ts` の点数のまま。
+難しさと楽しさは、人が使う順に手を探す解き手 `src/game/human.ts` の解き筋から出す。式は `src/game/human-score.ts`。`npm run check` と、6問目以降の作り直し（`scripts/gen/build-human.ts`）はこの点数を使う。ポイント（`src/game/points.ts`）もこの難しさから出す。解きごたえと段（`level-scores.json` の `tier`）は、下に書いた `deduce.ts` の点数のまま。
 
 以前の解き手は「攻撃」と「数え上げ」を知らず、人なら一目で消せるマスも仮置きで消していた。そのため135問中128問を「仮置きが要る」と数え、人に見えない難しさを上げていた（`docs/human-techniques.md`）。
 

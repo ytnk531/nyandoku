@@ -40,6 +40,7 @@ import ahaCountNote from "../../docs/release-notes/2026-12-06-aha-count.json" wi
 import gentleAttackNote from "../../docs/release-notes/2026-12-06-gentle-attack.json" with { type: "json" };
 import techniqueFindNote from "../../docs/release-notes/2026-12-06-technique-find.json" with { type: "json" };
 import regionLettersNote from "../../docs/release-notes/2026-12-06-region-letters.json" with { type: "json" };
+import pointsDifficultyNote from "../../docs/release-notes/2026-12-07-points-difficulty.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -89,6 +90,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   gentleAttackNote,
   techniqueFindNote,
   regionLettersNote,
+  pointsDifficultyNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 
