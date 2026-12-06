@@ -1,19 +1,22 @@
 /**
  * Real play from the opt-in anonymous counts (docs/stats.md) beside the play-time model.
  * `npx tsx scripts/stats-report.ts export.csv [more.csv]` takes GoatCounter CSV exports and prints,
- * per ladder step: how many started and cleared, where players stop, the median clear-time band
- * against predictSeconds, and a refit of predictSeconds' effort weight to the real times.
+ * per board (the key in the path, so a reordered ladder does not mix boards): how many started and
+ * cleared, where players stop, and the median clear-time band against predictSeconds. Then it fits
+ * seconds ≈ a·X + b·cats + c·size² for X = searchTime and X = humanEffort, to see which difficulty
+ * measure explains real solve times better.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Chapter } from "../src/game/chapters.ts";
 import { humanEffort } from "../src/game/human-score.ts";
 import { traceHuman } from "../src/game/human.ts";
-import { fmt, predictSeconds, SEC_PER_EFFORT } from "../src/game/playtime.ts";
+import { fmt, predictSeconds } from "../src/game/playtime.ts";
+import { searchTime } from "../src/game/search-time.ts";
+import { boardKey } from "../src/game/board-key.ts";
 import type { Puzzle } from "../src/game/types.ts";
 
-export type StepCounts = { starts: number; clears: number; overs: number; hints: number; bands: Map<string, number> };
+export type StepCounts = { step: number; starts: number; clears: number; overs: number; hints: number; bands: Map<string, number> };
 
 /** RFC 4180 rows: quoted fields may hold commas, quotes ("") and newlines. */
 export function parseCsv(text: string): string[][] {
@@ -48,31 +51,32 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell !== ""));
 }
 
-/** Event paths per ladder step, bots left out. Columns are found by name (GoatCounter export v2 starts with "2,Path"). */
-export function countSteps(csv: string): Map<number, StepCounts> {
+/** Event paths per board, bots left out: keyed by the board key, or by "step-N" for paths without one. Columns are found by name (GoatCounter export v2 starts with "2,Path"). */
+export function countSteps(csv: string): Map<string, StepCounts> {
   const [header, ...rows] = parseCsv(csv);
   if (!header) return new Map();
   const col = (name: string) => header.findIndex((cell) => cell.trim().toLowerCase() === name.toLowerCase());
   const path = col("Path");
   const bot = col("Bot");
   if (path < 0) throw new Error("no Path column: is this a GoatCounter CSV export?");
-  const steps = new Map<number, StepCounts>();
+  const boards = new Map<string, StepCounts>();
   for (const row of rows) {
     if (bot >= 0 && row[bot] && row[bot] !== "0") continue;
-    const match = /^\/level\/(\d+)\/(start|clear|over|hint)(?:\/(.+))?$/.exec(row[path] ?? "");
+    const match = /^\/level\/(\d+)(?:\/([0-9a-z]{6}))?\/(start|clear|over|hint)(?:\/(.+))?$/.exec(row[path] ?? "");
     if (!match) continue;
     const step = Number(match[1]);
-    const entry = steps.get(step) ?? { starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map() };
-    if (match[2] === "start") entry.starts += 1;
-    else if (match[2] === "over") entry.overs += 1;
-    else if (match[2] === "hint") entry.hints += 1;
+    const id = match[2] ?? `step-${step}`;
+    const entry = boards.get(id) ?? { step, starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map() };
+    if (match[3] === "start") entry.starts += 1;
+    else if (match[3] === "over") entry.overs += 1;
+    else if (match[3] === "hint") entry.hints += 1;
     else {
       entry.clears += 1;
-      if (match[3]) entry.bands.set(match[3], (entry.bands.get(match[3]) ?? 0) + 1);
+      if (match[4]) entry.bands.set(match[4], (entry.bands.get(match[4]) ?? 0) + 1);
     }
-    steps.set(step, entry);
+    boards.set(id, entry);
   }
-  return steps;
+  return boards;
 }
 
 /** Seconds at the middle of a band like "3-5m" (40m+ counts as 50 minutes). */
@@ -94,53 +98,89 @@ export function medianBand(bands: Map<string, number>): string | null {
   return null;
 }
 
-/** Least squares for actual ≈ rest + w × effort, rest being the prediction without its effort term. Returns w. */
-export function fitEffortWeight(points: { actual: number; rest: number; effort: number }[]): number | null {
-  const usable = points.filter((p) => p.effort > 0);
-  const num = usable.reduce((sum, p) => sum + p.effort * (p.actual - p.rest), 0);
-  const den = usable.reduce((sum, p) => sum + p.effort * p.effort, 0);
-  return den > 0 ? num / den : null;
+/** Least squares y ≈ Σ coef_j·x_j (no intercept), by the normal equations. Null when the points do not pin the coefficients down. */
+export function leastSquares(xs: number[][], ys: number[]): number[] | null {
+  const n = xs[0]?.length ?? 0;
+  if (n === 0 || xs.length < n) return null;
+  const a = Array.from({ length: n }, (_, i) => [...Array.from({ length: n }, (_, j) => xs.reduce((sum, x) => sum + x[i]! * x[j]!, 0)), xs.reduce((sum, x, k) => sum + x[i]! * ys[k]!, 0)]);
+  for (let col = 0; col < n; col += 1) {
+    let pivot = col;
+    for (let row = col + 1; row < n; row += 1) if (Math.abs(a[row]![col]!) > Math.abs(a[pivot]![col]!)) pivot = row;
+    if (Math.abs(a[pivot]![col]!) < 1e-9) return null;
+    [a[col], a[pivot]] = [a[pivot]!, a[col]!];
+    for (let row = 0; row < n; row += 1) {
+      if (row === col) continue;
+      const f = a[row]![col]! / a[col]![col]!;
+      for (let k = col; k <= n; k += 1) a[row]![k]! -= f * a[col]![k]!;
+    }
+  }
+  return a.map((row, i) => row[n]! / row[i]!);
+}
+
+/** Root mean square of log(actual / fitted): how far off, as a ratio, a model typically is. */
+export function logError(actual: number[], fitted: number[]): number {
+  const errs = actual.map((y, i) => Math.log(Math.max(1, y) / Math.max(1, fitted[i]!)) ** 2);
+  return Math.sqrt(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length));
 }
 
 function main(files: string[]) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const puzzles = new Map<string, Puzzle>();
   for (const pack of ["normal", "hard", "ultra"]) for (const p of JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${pack}.json`), "utf8")) as Puzzle[]) puzzles.set(p.id, p);
-  const ladder = JSON.parse(readFileSync(resolve(root, "src/data/ladder.json"), "utf8")) as { id: string; chapter: Chapter }[];
-  const merged = new Map<number, StepCounts>();
+  const ladder = JSON.parse(readFileSync(resolve(root, "src/data/ladder.json"), "utf8")) as { id: string }[];
+  const catalog = JSON.parse(readFileSync(resolve(root, "src/data/catalog-index.json"), "utf8")) as { id: string; hash: string }[];
+  const idByKey = new Map(catalog.map((meta) => [boardKey(meta.hash), meta.id]));
+  const merged = new Map<string, StepCounts>();
   for (const file of files) {
-    for (const [step, c] of countSteps(readFileSync(file, "utf8"))) {
-      const into = merged.get(step) ?? { starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map() };
+    for (const [key, c] of countSteps(readFileSync(file, "utf8"))) {
+      const into = merged.get(key) ?? { step: c.step, starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map() };
       into.starts += c.starts;
       into.clears += c.clears;
       into.overs += c.overs;
       into.hints += c.hints;
       for (const [band, n] of c.bands) into.bands.set(band, (into.bands.get(band) ?? 0) + n);
-      merged.set(step, into);
+      merged.set(key, into);
     }
   }
-  const first = merged.get(1)?.starts ?? 0;
-  const lines = ["| レベル | 問題 | 始めた | クリア | 煮干し切れ | ヒント | たどり着く | クリア時間（中央の幅） | 予測 | 実際÷予測 |", "| ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |"];
-  const points: { actual: number; rest: number; effort: number }[] = [];
-  for (const [index, { id }] of ladder.entries()) {
-    const step = index + 1;
-    const c = merged.get(step);
-    if (!c) continue;
-    const puzzle = puzzles.get(id)!;
+  const firstStarts = Math.max(0, ...[...merged.values()].filter((c) => c.step === 1).map((c) => c.starts));
+  const lines = ["| レベル（当時） | 問題 | 始めた | クリア | 煮干し切れ | ヒント | たどり着く | クリア時間（中央の幅） | 予測 | 実際÷予測 |", "| ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |"];
+  const fit: { actual: number; search: number; effort: number; cats: number; cells: number; id: string }[] = [];
+  const unknown: string[] = [];
+  for (const [key, c] of [...merged.entries()].sort((a, b) => a[1].step - b[1].step)) {
+    const id = key.startsWith("step-") ? ladder[c.step - 1]?.id : idByKey.get(key);
+    const puzzle = id ? puzzles.get(id) : undefined;
+    if (!puzzle) {
+      unknown.push(`${key}（レベル${c.step}、始めた${c.starts}）`);
+      continue;
+    }
     const trace = traceHuman(puzzle);
     const predicted = predictSeconds(puzzle, trace);
-    const effort = humanEffort(puzzle, trace);
     const band = medianBand(c.bands);
     const actual = band ? bandSeconds(band) : null;
-    if (actual !== null && c.clears >= 5) points.push({ actual, rest: predicted - effort * SEC_PER_EFFORT, effort });
-    const reach = first > 0 ? `${Math.round((c.starts / first) * 100)}%` : "-";
-    lines.push(`| ${step} | ${id} | ${c.starts} | ${c.clears} | ${c.overs} | ${c.hints} | ${reach} | ${band ?? "-"} | ${fmt(predicted)} | ${actual ? (actual / predicted).toFixed(2) : "-"} |`);
+    if (actual !== null && c.clears >= 5) {
+      fit.push({ id: puzzle.id, actual, search: searchTime(puzzle, trace), effort: humanEffort(puzzle, trace), cats: puzzle.size - puzzle.givens.length, cells: puzzle.size * puzzle.size });
+    }
+    const reach = firstStarts > 0 ? `${Math.round((c.starts / firstStarts) * 100)}%` : "-";
+    lines.push(`| ${c.step} | ${puzzle.id} | ${c.starts} | ${c.clears} | ${c.overs} | ${c.hints} | ${reach} | ${band ?? "-"} | ${fmt(predicted)} | ${actual ? (actual / predicted).toFixed(2) : "-"} |`);
   }
   console.log("# 実際の遊び方（同意制の匿名集計）\n");
   console.log(lines.join("\n"));
-  const weight = fitEffortWeight(points);
-  console.log(`\n探す量1あたりの秒数: 今 ${SEC_PER_EFFORT}、実測に合わせると ${weight === null ? "-（クリア5件以上のレベルが足りない）" : weight.toFixed(1)}（クリア5件以上の ${points.length} レベルから）`);
-  console.log("ステップ番号はその時点の並び（src/data/ladder.json）で読む。並べ替えた日をまたぐ書き出しは分けて渡す。");
+  if (unknown.length > 0) console.log(`\n今の盤に無いもの（作り直し前の盤など）: ${unknown.join("、")}`);
+  console.log(`\n## 難しさの尺度の当てはめ（クリア5件以上の ${fit.length} 面）\n`);
+  console.log("秒 ≈ a·尺度 + b·置くねこの数 + c·マスの数。誤差は log(実際÷当てはめ) の二乗平均の平方根で、0.3 ならおよそ1.35倍ずれる。\n");
+  console.log("| 尺度 | a | b | c | 誤差 |");
+  console.log("| --- | ---: | ---: | ---: | ---: |");
+  const ys = fit.map((p) => p.actual);
+  for (const [label, pick] of [["searchTime", (p: (typeof fit)[number]) => p.search], ["humanEffort", (p: (typeof fit)[number]) => p.effort]] as const) {
+    const coef = leastSquares(fit.map((p) => [pick(p), p.cats, p.cells]), ys);
+    if (!coef) {
+      console.log(`| ${label} | - | - | - | -（面が足りない） |`);
+      continue;
+    }
+    const fitted = fit.map((p) => coef[0]! * pick(p) + coef[1]! * p.cats + coef[2]! * p.cells);
+    console.log(`| ${label} | ${coef[0]!.toFixed(2)} | ${coef[1]!.toFixed(1)} | ${coef[2]!.toFixed(2)} | ${logError(ys, fitted).toFixed(2)} |`);
+  }
+  console.log("\n誤差の小さい尺度が、実際の解く時間をよく説明している。");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

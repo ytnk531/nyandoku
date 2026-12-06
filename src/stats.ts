@@ -1,11 +1,13 @@
 import { STORAGE_PREFIX } from "./env.ts";
 import { readItem, writeItem } from "./local-store.ts";
+export { boardKey } from "./game/board-key.ts";
 
 /**
  * Opt-in anonymous counts (docs/stats.md). Only after the player says yes, and only these
  * coarse events go to GoatCounter: a ladder level started, cleared (with a time band), lost or
  * hinted; today's puzzle started or cleared; and the app opened, with how many days ago the
- * player first played, in bands. No ids, no boards, no exact times. Nothing is sent when the
+ * player first played, in bands. The level paths carry the ladder step and a short key of the
+ * board (not of the player). No player ids, no boards, no exact times. Nothing is sent when the
  * build has no site, when the player has not said yes, or from an automated browser.
  */
 
@@ -72,9 +74,9 @@ export function dayBand(days: number): string {
 
 export type LevelEvent = "start" | "clear" | "over" | "hint";
 
-/** The counted path: /level/023/clear/3-5m, /daily/start, ... */
-export function levelPath(step: number | "daily", event: LevelEvent, clearMs?: number): string {
-  const base = step === "daily" ? "/daily" : `/level/${String(step).padStart(3, "0")}`;
+/** The counted path: /level/023/k3x9ab/clear/3-5m, /daily/start, ... */
+export function levelPath(step: number | "daily", event: LevelEvent, clearMs?: number, key?: string): string {
+  const base = step === "daily" ? "/daily" : `/level/${String(step).padStart(3, "0")}${key ? `/${key}` : ""}`;
   return event === "clear" && clearMs !== undefined ? `${base}/clear/${timeBand(clearMs)}` : `${base}/${event}`;
 }
 

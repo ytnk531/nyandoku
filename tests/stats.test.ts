@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { countOpen, count, countUrl, dayBand, levelPath, setStatsSender, shouldAsk, statsSite, timeBand, writeConsent } from "../src/stats.ts";
+import { boardKey, countOpen, count, countUrl, dayBand, levelPath, setStatsSender, shouldAsk, statsSite, timeBand, writeConsent } from "../src/stats.ts";
 
 const SITE = "https://example.goatcounter.com";
 
@@ -23,6 +23,8 @@ describe("opt-in anonymous counts", () => {
   it("names paths by ladder step, with coarse time bands", () => {
     expect(levelPath(23, "start")).toBe("/level/023/start");
     expect(levelPath(23, "clear", 4 * 60000)).toBe("/level/023/clear/3-5m");
+    expect(levelPath(23, "start", undefined, "k3x9ab")).toBe("/level/023/k3x9ab/start");
+    expect(boardKey("0,0,1#1")).toMatch(/^[0-9a-z]{6}$/);
     expect(levelPath("daily", "clear", 30000)).toBe("/daily/clear/0-1m");
     expect(timeBand(45 * 60000)).toBe("40m+");
     expect(dayBand(0)).toBe("day-0");

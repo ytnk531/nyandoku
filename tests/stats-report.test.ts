@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandSeconds, countSteps, fitEffortWeight, medianBand, parseCsv } from "../scripts/stats-report.ts";
+import { bandSeconds, countSteps, leastSquares, logError, medianBand, parseCsv } from "../scripts/stats-report.ts";
 
 const CSV = [
   "2,Path,Title,Event,UserAgent,Browser,System,Session,Bot,Referrer,Referrer scheme,Screen size,Location,FirstVisit,Date",
@@ -8,7 +8,7 @@ const CSV = [
   "2,/level/001/start,,true,ua,Chrome,Android,s2,0,,,,JP,true,2026-12-07T00:00:00Z",
   "2,/level/001/clear/3-5m,,true,ua,Chrome,Android,s2,0,,,,JP,false,2026-12-07T00:04:00Z",
   "2,/level/001/start,,true,ua,Headless,Linux,s3,152,,,,US,true,2026-12-07T00:00:00Z",
-  "2,/level/002/over,,true,ua,Chrome,Android,s1,0,,,,JP,false,2026-12-07T00:09:00Z",
+  "2,/level/002/abc123/over,,true,ua,Chrome,Android,s1,0,,,,JP,false,2026-12-07T00:09:00Z",
   "2,/app/open/day-0,,true,ua,Chrome,Android,s1,0,,,,JP,true,2026-12-07T00:00:00Z",
 ].join("\n");
 
@@ -19,15 +19,20 @@ describe("stats report", () => {
 
   it("counts level events per step and leaves bots out", () => {
     const steps = countSteps(CSV);
-    expect(steps.get(1)).toMatchObject({ starts: 2, clears: 2, overs: 0 });
-    expect(steps.get(2)).toMatchObject({ starts: 0, overs: 1 });
-    expect(medianBand(steps.get(1)!.bands)).toBe("1-2m");
+    expect(steps.get("step-1")).toMatchObject({ step: 1, starts: 2, clears: 2, overs: 0 });
+    expect(steps.get("abc123")).toMatchObject({ step: 2, starts: 0, overs: 1 });
+    expect(medianBand(steps.get("step-1")!.bands)).toBe("1-2m");
   });
 
-  it("reads bands and fits the effort weight", () => {
+  it("reads bands and fits coefficients", () => {
     expect(bandSeconds("3-5m")).toBe(240);
     expect(bandSeconds("40m+")).toBe(3000);
     expect(bandSeconds("x")).toBeNull();
-    expect(fitEffortWeight([{ actual: 130, rest: 30, effort: 4 }, { actual: 230, rest: 30, effort: 8 }])).toBeCloseTo(25);
+    const xs = [[1, 2], [2, 1], [3, 3], [4, 1]];
+    const coef = leastSquares(xs, xs.map(([a, b]) => 5 * a! + 2 * b!))!;
+    expect(coef[0]).toBeCloseTo(5);
+    expect(coef[1]).toBeCloseTo(2);
+    expect(leastSquares([[1, 2]], [3])).toBeNull();
+    expect(logError([100, 200], [100, 200])).toBe(0);
   });
 });

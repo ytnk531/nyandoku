@@ -8,12 +8,14 @@
 
 | パス | いつ |
 | --- | --- |
-| `/level/023/start` | はしごのレベルの挑戦を始めた（新しい挑戦のとき1回） |
-| `/level/023/clear/3-5m` | クリアした。時間は幅（0-1, 1-2, 2-3, 3-5, 5-7, 7-10, 10-15, 15-20, 20-30, 30-40, 40m+） |
-| `/level/023/over` | 煮干しが切れた |
-| `/level/023/hint` | ヒントを使った |
+| `/level/023/k3x9ab/start` | はしごのレベルの挑戦を始めた（新しい挑戦のとき1回） |
+| `/level/023/k3x9ab/clear/3-5m` | クリアした。時間は幅（0-1, 1-2, 2-3, 3-5, 5-7, 7-10, 10-15, 15-20, 20-30, 30-40, 40m+） |
+| `/level/023/k3x9ab/over` | 煮干しが切れた |
+| `/level/023/k3x9ab/hint` | ヒントを使った |
 | `/daily/start`・`/daily/clear/<幅>` | 今日の1問 |
 | `/app/open/day-3-6` | 1日1回、開いた。はじめて遊んだ日から何日目かの幅（day-0, 1, 2, 3-6, 7-13, 14-29, 30+） |
+
+`023` はその時点のはしごの番号、`k3x9ab` は盤そのものの短い印（src/game/board-key.ts、catalog の hash から作る）。並べ替えや作り直しのあとも、盤ごとに数えられる。人の印ではない。
 
 送らないもの: 名前、盤面、正確な時間、端末を見分ける番号、セーブデータ。リクエストは cookie なし・リファラなし（`fetch` の `no-cors`・`credentials: omit`・`referrerPolicy: no-referrer`）。GoatCounter は受け取ったリクエストからブラウザの種類・画面の大きさ・国などのおおまかな数を自分で数える。これは同意の説明に書いてある。
 
@@ -39,4 +41,4 @@
 - クリアせずにやめた挑戦 ≈ start − clear − over。
 - 戻ってくる人 ≈ `/app/open/day-*` の幅ごとの数。
 
-`npx tsx scripts/stats-report.ts <GoatCounter の CSV 書き出し>` が、上の数をレベルごとの表にし、予測との比と「探す量1あたりの秒数」（SEC_PER_EFFORT）の実測での当てはめを出す。CSV は GoatCounter の Settings → Export、または API `POST /api/v0/export` で取れる。
+`npx tsx scripts/stats-report.ts <GoatCounter の CSV 書き出し>` が、上の数をレベルごとの表にし、予測との比を出し、秒 ≈ a·尺度 + b·置くねこの数 + c·マスの数 を searchTime と humanEffort の両方で当てはめて、どちらの難しさの尺度が実際の解く時間をよく説明するかを誤差で比べる。CSV は GoatCounter の Settings → Export、または API `POST /api/v0/export` で取れる。

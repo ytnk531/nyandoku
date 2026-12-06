@@ -3,6 +3,7 @@ import { hasStorage, readItem, removeItem, writeItem } from "./local-store.ts";
 import type { Puzzle } from "./game/types.ts";
 import { CATALOG } from "./game/catalog.ts";
 import { isDailyId } from "./game/daily.ts";
+import { boardKey } from "./game/board-key.ts";
 import { count, levelPath, type LevelEvent } from "./stats.ts";
 
 /**
@@ -180,9 +181,11 @@ const COUNTED: Partial<Record<PlayCode, LevelEvent>> = { w: "clear", g: "over", 
 
 /** The opt-in anonymous counts (src/stats.ts): ladder levels and today's puzzle only. */
 function countPlay(puzzleId: string, fresh: boolean, code: PlayCode, clearMs?: number): void {
-  const step = isDailyId(puzzleId) ? "daily" : CATALOG.find((meta) => meta.id === puzzleId)?.step;
+  const meta = isDailyId(puzzleId) ? undefined : CATALOG.find((item) => item.id === puzzleId);
+  const step = isDailyId(puzzleId) ? "daily" : meta?.step;
   if (!step) return;
-  if (fresh) count(levelPath(step, "start"));
+  const key = meta ? boardKey(meta.hash) : undefined;
+  if (fresh) count(levelPath(step, "start", undefined, key));
   const event = COUNTED[code];
-  if (event) count(levelPath(step, event, event === "clear" ? clearMs : undefined));
+  if (event) count(levelPath(step, event, event === "clear" ? clearMs : undefined, key));
 }
