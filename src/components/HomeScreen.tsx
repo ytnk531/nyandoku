@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CHAPTER_LABEL, chapterNumber, type Chapter } from "../game/chapters.ts";
 import { dayKey, streak } from "../game/daily.ts";
 import { CHAPTERS, continueTarget, progressFor } from "../progress.ts";
-import type { SaveFile } from "../storage.ts";
+import { boardProgress, type SaveFile } from "../storage.ts";
 import { CatFace, PawPrint } from "./CatFace.tsx";
 import { useSaveKept } from "../save-health.ts";
 import { SaveTrouble } from "./SaveTrouble.tsx";
@@ -22,6 +22,8 @@ type HomeScreenProps = {
 /** The first screen: carry on with one tap, or pick a chapter to see its levels. */
 export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRules, onTechniques, onSettings }: HomeScreenProps) {
   const target = continueTarget(save);
+  // An unfinished board pulls harder when it shows how far it got.
+  const progress = target && !target.fresh ? boardProgress(save, target.meta) : null;
   const today = dayKey(new Date());
   const dailyDone = Boolean(save.daily[today]?.clearedAt);
   const days = streak(save.daily, today);
@@ -46,7 +48,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-black leading-tight">{target.fresh ? "はじめる" : "つづきから"}</span>
             <span className="block text-sm font-bold opacity-90" data-testid="continue-level">
-              レベル {target.meta.step}・{CHAPTER_LABEL[target.meta.chapter]}
+              レベル {target.meta.step}・{progress ? `ねこ ${progress.placed}/${progress.total}匹まで` : CHAPTER_LABEL[target.meta.chapter]}
             </span>
           </span>
         </button>

@@ -1142,6 +1142,7 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       mistakes: state.mistakes,
       lives: state.lives,
       hash: stablePuzzleId(puzzle.id),
+      catsTotal: puzzle.size - puzzle.givens.length,
     };
     pruneFinishedHistory(file, puzzle.id);
   });

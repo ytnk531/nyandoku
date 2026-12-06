@@ -64,7 +64,17 @@ export type GameRecord = {
   lives?: number;
   /** Stable ID of the puzzle this board was played on. Older boards have none. */
   hash?: string;
+  /** Cats the player places to finish (size minus fixed cats), so home can show how far the board got. Older boards have none. */
+  catsTotal?: number;
 };
+
+/** How far an unfinished board got, for home's continue button: cats placed of cats to place. Null when unknown or untouched. */
+export function boardProgress(save: SaveFile, meta: { id: string; hash: string }): { placed: number; total: number } | null {
+  const game = save.games[meta.id];
+  if (!game || !game.catsTotal || (game.hash && game.hash !== meta.hash)) return null;
+  const placed = game.user.filter((cell) => cell === "cat").length;
+  return placed > 0 && placed < game.catsTotal ? { placed, total: game.catsTotal } : null;
+}
 
 export type ClearEntry = {
   firstClearedAt: string;
