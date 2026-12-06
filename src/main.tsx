@@ -2,12 +2,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
+import { installChunkRecovery } from "./chunk-recovery.ts";
 import { CrashScreen } from "./components/CrashScreen.tsx";
 import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
 import { readItem } from "./local-store.ts";
 import { registerServiceWorker } from "./pwa.ts";
 import { ensureLegacyPacks } from "./storage.ts";
 
+installChunkRecovery();
 registerServiceWorker();
 
 

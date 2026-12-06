@@ -70,12 +70,19 @@ export function loadPack(difficulty: Difficulty): Promise<Puzzle[]> {
   if (cached) return Promise.resolve(cached);
   const existing = pending.get(difficulty);
   if (existing) return existing;
-  const job = importPack(difficulty).then((list) => {
-    const sorted = [...list].sort((a, b) => a.level - b.level);
-    packs.set(difficulty, sorted);
-    pending.delete(difficulty);
-    return sorted;
-  });
+  const job = importPack(difficulty).then(
+    (list) => {
+      const sorted = [...list].sort((a, b) => a.level - b.level);
+      packs.set(difficulty, sorted);
+      pending.delete(difficulty);
+      return sorted;
+    },
+    (error: unknown) => {
+      // Forget the failure so the next attempt fetches again instead of replaying it.
+      pending.delete(difficulty);
+      throw error;
+    },
+  );
   pending.set(difficulty, job);
   return job;
 }

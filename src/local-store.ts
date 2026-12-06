@@ -46,3 +46,20 @@ export function writeItem(key: string, value: string): boolean {
   overlay.set(key, value);
   return false;
 }
+
+/** sessionStorage, with the same never-throw rules. Lives only as long as the tab. */
+export function readSessionItem(key: string): string | null {
+  try {
+    return typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeSessionItem(key: string, value: string): void {
+  try {
+    if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, value);
+  } catch {
+    // Blocked or full: the loop guard just won't remember, which is harmless.
+  }
+}

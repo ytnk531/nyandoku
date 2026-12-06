@@ -41,6 +41,7 @@ export default function App() {
   const { route, back } = useRoute();
   const routeKey = routeHash(route);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [roomOpen, setRoomOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && readItem(RULES_KEY) !== "1");
@@ -71,9 +72,15 @@ export default function App() {
       return;
     }
     let cancel = false;
-    void loadPack(meta.difficulty).then((pack) => {
-      if (!cancel) setPuzzle(pack.find((item) => item.id === meta.id) ?? null);
-    });
+    setLoadFailed(false);
+    loadPack(meta.difficulty).then(
+      (pack) => {
+        if (!cancel) setPuzzle(pack.find((item) => item.id === meta.id) ?? null);
+      },
+      () => {
+        if (!cancel) setLoadFailed(true);
+      },
+    );
     return () => {
       cancel = true;
     };
@@ -163,6 +170,17 @@ export default function App() {
           onPick={(id) => navigate({ name: "play", id })}
           onRated={() => setSave(loadSave())}
         />
+      ) : !playing && loadFailed ? (
+        <main role="alert" data-testid="load-failed" className="mx-auto flex max-w-sm flex-col items-center gap-4 px-6 py-16 text-center">
+          <p className="text-base font-black text-[#3d302c]">問題を読み込めませんでした</p>
+          <p className="text-sm leading-6 font-bold text-[#7a635c]">電波の届くところで読み込み直してください。クリアの記録と途中の盤面は端末に残っています。</p>
+          <button type="button" className="h-11 rounded-full bg-[#3d302c] px-6 text-sm font-black text-white" onClick={() => window.location.reload()}>
+            読み込み直す
+          </button>
+          <button type="button" className="text-sm font-black text-[#8d5e4a] underline" onClick={() => goBackTo(HOME)}>
+            ホームへ
+          </button>
+        </main>
       ) : !playing ? (
         <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>
       ) : (
