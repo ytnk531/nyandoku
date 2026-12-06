@@ -5,7 +5,7 @@ import { SCENES } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
 
 /**
- * axe-core (WCAG 2.1 A/AA, plus 2.2 AA: taps at least 24px apart) over every screen and dialog: contrast, names on buttons, ARIA that
+ * axe-core (WCAG 2.1 A/AA, plus 2.2 AA: taps at least 24px apart, and axe's best practices: one h1, landmarks, heading order) over every screen and dialog: contrast, names on buttons, ARIA that
  * is allowed where it sits, dialogs that have a title. A new screen or dialog in e2e/scenes.ts
  * is checked here too.
  */
@@ -29,7 +29,7 @@ for (const scene of SCENES) {
     await page.evaluate(AXE_SOURCE);
     const violations = await page.evaluate(async () => {
       const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: Violation[] }> } }).axe;
-      const result = await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] });
+      const result = await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] });
       return result.violations.map((item) => ({ id: item.id, help: item.help, nodes: item.nodes.slice(0, 3).map((node) => ({ target: node.target, failureSummary: node.failureSummary })) }));
     });
     const report = violations.map((item) => `${item.id}: ${item.help}\n${item.nodes.map((node) => `  ${node.target.join(" ")} — ${node.failureSummary ?? ""}`).join("\n")}`);
