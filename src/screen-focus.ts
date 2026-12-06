@@ -42,7 +42,8 @@ function focusOnArrival(remembered: string | undefined): boolean {
   const active = document.activeElement;
   if (active && active !== document.body && active.isConnected) return true;
   const heading = document.querySelector<HTMLElement>("main h1");
-  if (!heading) return false;
+  // A screen still loading (aria-busy) is about to be replaced: wait for the real one.
+  if (!heading || heading.closest("[aria-busy='true']")) return false;
   const part = remembered ? document.querySelector<HTMLElement>(`main [data-testid="${CSS.escape(remembered)}"]`) : null;
   if (part && !part.matches(":disabled")) {
     part.focus({ preventScroll: false });

@@ -285,7 +285,7 @@ export default function App() {
           </button>
         </main>
       ) : !playing ? (
-        <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">
+        <main aria-busy="true" className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">
           <h1>問題を読み込んでいます。</h1>
         </main>
       ) : isDailyId(playing.id) ? (
