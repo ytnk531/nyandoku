@@ -53,10 +53,28 @@ Release-Note: 2026-12-03-cats-and-clear
 
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
-| `ci` | push と pull request | `npm ci`、`npm run lint`、`npm test`、Playwright の Chromium、`npm run check`、`npm run test:e2e`。依存とブラウザはキャッシュします。失敗したときは Playwright のレポートを残します |
-| `ci` の deploy dev | `main` で検査が通ったあと | https://nyandoku-dev.deed.page/ |
-| `ci` の deploy staging | `main` で検査が通ったあと | https://nyandoku-stg.deed.page/ |
+| `ci` の checks | push と pull request | `npm run lint`、`npm run typecheck`、`npm test`、`npm run check` |
+| `ci` の e2e | push と pull request（checks と並列） | Playwright の Chromium で `npm run test:e2e`。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残します |
+| `ci` の deploy dev | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ |
+| `ci` の deploy staging | `main` で checks と e2e が通ったあと | https://nyandoku-stg.deed.page/ |
 | `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
+
+同じブランチに新しい push が来たら、`main` 以外では古い `ci` を取り消します。`main` はすべての実行を残します。
+
+## 本番に出す（手動）
+
+開発のテーマがひと区切りついて品質を確かめたら、次の時刻を待たずに本番へ出します。人でも Claude のセッションでも同じ手順です。
+
+1. 出したいコミットを `main` に push し、そのコミットの `ci` が緑で終わるのを待つ。deploy staging まで終わると、ステージングの `release.json` がそのコミットになる。
+2. `release prod` を手で起動する。
+   - ブラウザ: https://github.com/ytnk531/nyandoku/actions/workflows/release.yml の「Run workflow」→ `main`。
+   - コマンド: `gh api -X POST repos/ytnk531/nyandoku/actions/workflows/release.yml/dispatches -f ref=main`
+3. 終わるのを待って結果を見る。
+   - `gh api "repos/ytnk531/nyandoku/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[0] | {status, conclusion, html_url}'`
+   - 緑なら https://nyandoku.deed.page/ がそのコミットです。ジョブのログの `promote <sha>` で、どのコミットを出したか分かります。`no change` なら、本番はもうステージングと同じでした。
+4. 赤なら、ログで止まった段を見る。`release-gate.ts` で止まったら、体験の変わるコミットに `Release-Note` が足りません（上の「大きく変わる変更」）。check か e2e で止まったら、直して 1 からやり直します。
+
+`release prod` が出すのは、そのときステージングに載っているコミットです。`main` の先頭ではありません。ステージングへの公開が終わる前に起動すると、ひとつ前のコミットが出ます。クラウドのセッションからは `*.deed.page` に届かないので、公開の確認は Actions の結果で行います。
 
 ## 所有者がやること
 

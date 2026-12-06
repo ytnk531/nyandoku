@@ -8,14 +8,18 @@
     "build": "tsx scripts/generate-puzzles.ts && tsc -b && vite build",
     "build:dev": "VITE_NYANDOKU_ENV=development VITE_UNLOCK_ALL=1 npm run build",
     "build:stg": "VITE_NYANDOKU_ENV=staging VITE_UNLOCK_ALL=1 npm run build",
-    "lint": "oxlint",
+    "lint": "oxlint --quiet",
+    "lint:warnings": "oxlint",
+    "typecheck": "tsc -b",
     "preview": "vite preview --host 127.0.0.1 --port 4317",
     "generate": "tsx scripts/generate-puzzles.ts",
     "check": "tsx scripts/check-evaluation.ts",
     "visual-check": "tsx scripts/visual-check.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "deploy": "npm run test:e2e && tsx scripts/deploy-site.ts"
+    "deploy": "npm run test:e2e && tsx scripts/deploy-site.ts",
+    "docs:images": "NYANDOKU_WRITE_DOCS=1 npm run check && NYANDOKU_WRITE_DOCS=1 playwright test e2e/play.spec.ts e2e/color.spec.ts",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run check && npm run test:e2e"
   },
   "dependencies": {
     "@fontsource/zen-maru-gothic": "^5.3.1",

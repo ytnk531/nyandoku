@@ -46,6 +46,9 @@ npm run dev
 開発サーバーは <http://127.0.0.1:4317> です。
 
 ```bash
+npm run verify    # CI と同じ一式: lint → typecheck → test → check → e2e
+npm run lint      # oxlint のエラーだけ。警告も見るなら npm run lint:warnings
+npm run typecheck # src、scripts、tests、e2e の型
 npm test          # ルール・唯一解・ヒント経路
 npm run check     # 難しさ・楽しさ・解きごたえが並びの条件を満たすか
 npx tsx scripts/human-report.ts  # 人の手筋の順で150問を解き直し、docs/human-techniques.md に書く
@@ -56,9 +59,12 @@ npm run generate  # 問題パックを確認する。50問の採用済みパッ�
 npm run generate -- --size 9 --tier lock --count 50 --seed 123
 npm run build     # 問題を確認してから dist/ に静的ファイルを出力
 npm run preview   # ビルド結果を同じポートで確認
+npm run docs:images  # README と docs の画像（docs/screenshots/、docs/scores-*.png）を撮り直す
 ```
 
-`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が `npm run lint`、`npm test`、`npm run check`、`npm run test:e2e` を走らせます。
+e2e と `npm run check` が撮る画像は `.artifacts/`（git の対象外）に出ます。ふだんの実行で `docs/` は変わりません。Playwright の Chromium が入っていない環境では `/usr/bin/google-chrome` を使います。別のブラウザは `CHROME_PATH` で指定します。
+
+`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、lint・typecheck・test・check の `checks` と、`e2e` の2つを並べて走らせます。
 
 ## 公開
 

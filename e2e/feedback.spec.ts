@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { finishCelebration, levelTitle, placeSolution } from "./helpers.ts";
+import { artifactShot } from "./shots.ts";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -53,9 +54,7 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
   await expectClearOnBoard(page);
   await expect(page.getByTestId("clear-banner").locator("[data-testid=cat-sprite]")).toBeVisible();
-  if (existsSync("/opt/cursor/artifacts")) {
-    await page.screenshot({ path: "/opt/cursor/artifacts/clear-banner-pixel7.png" });
-  }
+  await page.screenshot({ path: artifactShot("clear-banner-pixel7.png") });
   await next.click();
   await expect(page.getByRole("heading", { name: levelTitle(second!), exact: true })).toBeVisible();
   const skipped = await page.evaluate(() => JSON.parse(localStorage.getItem("nyandoku-save-v3") ?? "{}") as { ratings?: Record<string, unknown> });
@@ -105,9 +104,7 @@ test("360x640でも次へが画面の中にある", async ({ browser }) => {
   await placeSolution(page, puzzle!);
   await finishCelebration(page);
   await expectClearOnBoard(page);
-  if (existsSync("/opt/cursor/artifacts")) {
-    await page.screenshot({ path: "/opt/cursor/artifacts/clear-banner-360.png" });
-  }
+  await page.screenshot({ path: artifactShot("clear-banner-360.png") });
   await page.getByTestId("rate-good").click();
   await page.getByTestId("rate-text-toggle").click();
   const next = page.getByTestId("next-level");

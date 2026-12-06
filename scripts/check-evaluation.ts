@@ -11,7 +11,9 @@ import { QUOTAS } from "../src/game/quotas.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const docs = resolve(root, "docs");
+// Charts go to .artifacts/ (gitignored) so a check never dirties the tree.
+// `npm run docs:images` sets NYANDOKU_WRITE_DOCS=1 to refresh docs/scores-*.png.
+const docs = process.env.NYANDOKU_WRITE_DOCS === "1" ? resolve(root, "docs") : resolve(root, ".artifacts");
 
 type Row = { puzzle: Puzzle; scores: Scores; human: ReturnType<typeof scoreHuman> };
 

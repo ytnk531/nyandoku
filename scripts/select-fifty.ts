@@ -126,7 +126,7 @@ for (const difficulty of ["normal", "hard", "ultra"] as const) {
 const archive = resolve(data, "catalog-v3.json");
 if (!existsSync(archive)) copyFileSync(resolve(data, "catalog-index.json"), archive);
 
-const index = [];
+const index: { id: string; difficulty: string; level: number; size: number; hash: string }[] = [];
 const table: Record<string, Scores> = {};
 const quota = new Map<string, number>();
 for (const difficulty of ["normal", "hard", "ultra"] as const) {

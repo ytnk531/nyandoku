@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { artifactShot } from "./shots.ts";
 
 test.describe.configure({ timeout: 180_000 });
 
 let preview: ChildProcess | undefined;
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000);
   await run(process.execPath, ["node_modules/vite/bin/vite.js", "build", "--outDir", "dist-sheet"], {
     VITE_NYANDOKU_ENV: "staging",
     VITE_UNLOCK_ALL: "1",
@@ -16,7 +18,7 @@ test.beforeAll(async () => {
     { stdio: "inherit" },
   );
   await waitFor("http://127.0.0.1:4319/");
-}, { timeout: 120_000 });
+});
 
 test.afterAll(() => {
   preview?.kill();
@@ -29,7 +31,7 @@ test("アクセサリーのコンタクトシートが基準と一致する", as
   await expect(sheet).toBeVisible();
   await expect(page.getByTestId("accessory-cell")).toHaveCount(7 * 6 * 11);
   await expect(sheet).toHaveScreenshot("accessory-contact.png", { maxDiffPixelRatio: 0.01 });
-  await page.screenshot({ path: "/opt/cursor/artifacts/accessories-sheet-page.png", fullPage: true });
+  await page.screenshot({ path: artifactShot("accessories-sheet-page.png"), fullPage: true });
   await page.close();
 });
 

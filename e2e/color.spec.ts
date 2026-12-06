@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { openPuzzle, touchTap } from "./helpers.ts";
+import { docShot } from "./shots.ts";
 
 const normal = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
 const ultra = JSON.parse(readFileSync(new URL("../src/data/puzzles-ultra.json", import.meta.url), "utf8")) as Puzzle[];
@@ -15,7 +16,7 @@ test("通常レベル1は先頭の色だけを使う", async ({ page }) => {
   const colors = await distinctColors(page);
   expect(colors).toHaveLength(level1.size);
   await showMarkCatAndHint(page, level1);
-  await page.screenshot({ path: "docs/screenshots/normal-1.png", fullPage: true });
+  await page.screenshot({ path: docShot("normal-1.png"), fullPage: true });
 });
 
 test("超難問レベル12は11色がすべて違う", async ({ page }) => {
@@ -24,7 +25,7 @@ test("超難問レベル12は11色がすべて違う", async ({ page }) => {
   const colors = await distinctColors(page);
   expect(colors).toHaveLength(level12.size);
   await showMarkCatAndHint(page, level12);
-  await page.screenshot({ path: "docs/screenshots/ultra-12.png", fullPage: true });
+  await page.screenshot({ path: docShot("ultra-12.png"), fullPage: true });
 });
 
 async function distinctColors(page: Page): Promise<string[]> {

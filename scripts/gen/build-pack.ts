@@ -52,7 +52,7 @@ for (const difficulty of ["normal", "hard", "ultra"] as const) {
   packs[difficulty] = rows;
 }
 
-const index = [];
+const index: { id: string; difficulty: string; level: number; size: number; hash: string }[] = [];
 const table: Record<string, Scores & { instant: number; logic: number; tiny: number; straight: number; min: number }> = {};
 const quota = new Map<string, number>();
 for (const difficulty of ["normal", "hard", "ultra"] as const) {

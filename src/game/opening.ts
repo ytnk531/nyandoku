@@ -1,5 +1,6 @@
 import { tracePuzzle } from "./deduce.ts";
 import { scorePuzzle } from "./evaluate.ts";
+import type { Tier } from "./rate.ts";
 import type { Difficulty, Puzzle, Step, Technique } from "./types.ts";
 
 const DIRS = [
@@ -40,7 +41,7 @@ export type Opening = {
   simpleFraction: number;
   human: number;
   branches: number;
-  tier: string;
+  tier: Tier;
   difficulty: number;
   substance: number;
   fun: number;

@@ -1,9 +1,33 @@
 # にゃんどく
 
-スマホ向けのねこロジックパズル（React + Vite + Tailwind）。説明は README.md。
+スマホ向けのねこロジックパズル（React + Vite + Tailwind）。説明は README.md、公開の流れは docs/release.md。
 
 ## 確認
 
-- `npm run lint` / `npm test` / `npm run check` / `npm run test:e2e` が CI と同じ。
+- `npm run verify` が CI と同じ一式（lint → typecheck → test → check → e2e）。個別に回すなら下の表。
 - 画面の見た目に関わる変更をしたら、コミット前に `visual-check` スキル（`.claude/skills/visual-check/SKILL.md`）の手順で、複数サイズの重なりチェックとスクリーンショット確認を必ずやる。PC 幅での位置ずれが繰り返し起きている。
-- e2e と check はスクリーンショット（`docs/screenshots/`、`docs/scores-*.png`）を書き換えるので、意図しない差分はコミット前に戻す。
+
+| コマンド | 何を見るか | 目安 |
+| --- | --- | --- |
+| `npm run lint` | oxlint のエラーだけ（CI を落とすもの）。警告も見るなら `npm run lint:warnings` | 1秒 |
+| `npm run typecheck` | `tsc -b`。src に加えて scripts / tests / e2e も型を見る（`tsconfig.tools.json`） | 数秒 |
+| `npm test` | vitest | 6秒 |
+| `npm run check` | 問題パックの難しさ・楽しさの並び | 3秒 |
+| `npm run test:e2e` | ビルドして Playwright。1ファイルだけなら `npx playwright test e2e/layout.spec.ts` | 1分強 |
+
+## クラウドのセッションで
+
+- Playwright の CDN は塞がれているが、`playwright.config.ts` と `visual-check` は自分の Chromium が無ければ `/usr/bin/google-chrome` を使う（`e2e/chrome.ts`）。一時 config は要らない。別のブラウザは `CHROME_PATH` で。
+- e2e と `npm run check` の画像は `.artifacts/`（gitignore 済み）に出る。`docs/` は書き換わらない。README や docs の画像を撮り直すときだけ `npm run docs:images` を回し、その差分をコミットする。
+- `*.deed.page` へはクラウドから届かない。公開の状態は GitHub Actions の実行結果で見る（docs/release.md の「本番に出す」）。
+
+## ハマりどころ
+
+- oxlint の `rules-of-hooks` は、`use` で始まる名前（引数の `use` も）を React の hook とみなす。hook でない関数や引数に `use...` という名前を付けない。
+- `npm run build` も `tsc -b` を通すので、tests や e2e の型エラーでもビルドが落ちる。
+
+## コミットと公開
+
+- `main` へ直接 push してよい。push すると CI（checks と e2e が並列）→ 通れば開発とステージングへ自動で出る。
+- 体験が大きく変わるコミットには `Experience-Change: yes` と `Release-Note: <id>` の2行が要る（docs/release.md）。無いと本番への昇格が止まる。
+- 本番は1日10回ステージングから自動で昇格する。テーマがひと区切りついて品質を確かめたら、手動でも出せる（docs/release.md の「本番に出す」）。

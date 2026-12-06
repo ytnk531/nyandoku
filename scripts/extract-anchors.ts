@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 import { CATS } from "../src/game/avatars.ts";
 import { CAT_SPRITES, type CatSpriteName } from "../src/components/cat-sprites.ts";
 
@@ -223,7 +223,7 @@ async function drawOverlay(anchors: Record<string, Anchor>, dest: string) {
   const cell = 128;
   const cols = CAT_SPRITES.length;
   const rows = CATS.length;
-  const composites: sharp.OverlayOptions[] = [];
+  const composites: OverlayOptions[] = [];
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const cat = CATS[row]!.id;

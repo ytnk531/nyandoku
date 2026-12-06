@@ -19,8 +19,7 @@ npx playwright test e2e/layout.spec.ts
 にぼし → ルール → ネコの色 → 盤面 が上から順に並び、互いに重ならず、画面外にはみ出さないことを確かめる。
 CI でも走る。新しく画面の上下に並ぶ部品を足したら、`e2e/layout.spec.ts` の `boxes()` にも足す。
 
-クラウド環境では Playwright の Chromium をダウンロードできないので、
-`launchOptions.executablePath: "/usr/bin/google-chrome"` を足した一時 config で走らせる。
+クラウド環境でもそのまま走る。Playwright の Chromium が無いときは `/usr/bin/google-chrome` を使う（`e2e/chrome.ts`）。
 
 ## 2. スクリーンショットを見る（必須）
 
@@ -43,4 +42,4 @@ Read で最低でも `phone-s-360x640`、`tablet-768x1024`、`desktop-l-1920x108
 ## 注意
 
 - 部品は通常のフロー（flex / grid の行）に置き、自分の高さを持たせる。`absolute` と負のオフセットや `translate` で他の部品に食い込ませる作りは、サイズが変わると必ずずれる。余白の微調整で直そうとせず、構造を直す。
-- `npm run test:e2e` は `docs/screenshots/*.png` を、`npm run check` は `docs/scores-*.png` を書き換える。コミット前に `git checkout -- docs/` で戻す。
+- e2e と `npm run check` の画像は `.artifacts/` に出るので、`docs/` は汚れない。docs の画像を撮り直すときだけ `npm run docs:images`。

@@ -5,12 +5,13 @@
  *   npm run build && npm run visual-check                       # serves dist/ itself
  *   npm run visual-check -- --url http://127.0.0.1:4317  # an already running server
  *
- * CHROME_PATH picks the browser; /usr/bin/google-chrome is used when it exists
- * (cloud sessions can't download Playwright's own Chromium).
+ * The browser comes from e2e/chrome.ts: CHROME_PATH, else Playwright's Chromium, else
+ * /usr/bin/google-chrome (cloud sessions can't download Playwright's own Chromium).
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { chromium } from "playwright";
+import { chromePath } from "../e2e/chrome.ts";
 
 const VIEWPORTS = [
   { name: "phone-s", width: 360, height: 640 },
@@ -40,8 +41,7 @@ if (urlFlag < 0) {
   }
 }
 
-const executablePath = process.env.CHROME_PATH ?? (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
-const browser = await chromium.launch({ executablePath });
+const browser = await chromium.launch({ executablePath: chromePath() });
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 try {

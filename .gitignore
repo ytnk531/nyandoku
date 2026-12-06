@@ -30,3 +30,6 @@ blob-report
 # Claude visual checks (scripts/visual-check.ts)
 .visual-check
 .human-build/
+
+# Screenshots and charts from e2e and npm run check (npm run docs:images writes docs/ instead)
+.artifacts/

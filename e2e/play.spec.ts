@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { touchTap } from "./helpers.ts";
+import { docShot } from "./shots.ts";
 
 const PUZZLES = [
   ...JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")),
@@ -38,9 +39,9 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await expect(page.getByText("難易度")).toBeVisible();
   await expect(page.getByTestId("progress")).toContainText(`/${normal.size}`);
   await expect(page.getByTestId("status")).toContainText("固定されたネコから始めましょう。");
-  await page.screenshot({ path: "docs/screenshots/start.png" });
+  await page.screenshot({ path: docShot("start.png") });
 
-  await solve(page, normal, "docs/screenshots/normal-mid.png", "docs/screenshots/normal-clear.png");
+  await solve(page, normal, docShot("normal-mid.png"), docShot("normal-clear.png"));
   await expect(page.getByTestId("unlocked-note")).toHaveCount(0);
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: "レベル 2" })).toBeVisible();
@@ -52,7 +53,7 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await page.getByTestId("levels").click();
   await expect(page.getByRole("heading", { name: "ハードレベル" })).toBeVisible();
   await page.getByTestId("levels").click();
-  await solve(page, hard, "docs/screenshots/hard-mid.png", "docs/screenshots/hard-clear.png");
+  await solve(page, hard, docShot("hard-mid.png"), docShot("hard-clear.png"));
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: "ハード レベル 2" })).toBeVisible();
 
@@ -65,8 +66,8 @@ test("遊び方から問題一覧を経て、通常・ハード・超難問を�
   await expect(page.getByRole("heading", { name: "超難問レベル" })).toBeVisible();
   await page.getByTestId("levels").click();
   await expect(page.getByTestId("board")).toBeVisible();
-  await page.screenshot({ path: "docs/screenshots/ultra-board.png" });
-  await solve(page, ultra, "docs/screenshots/ultra-mid.png", "docs/screenshots/ultra-clear.png");
+  await page.screenshot({ path: docShot("ultra-board.png") });
+  await solve(page, ultra, docShot("ultra-mid.png"), docShot("ultra-clear.png"));
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: "超難問 レベル 2" })).toBeVisible();
 });

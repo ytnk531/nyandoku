@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { chromePath } from "./e2e/chrome.ts";
 
 export default defineConfig({
   testDir: "e2e",
@@ -6,6 +7,8 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4318",
     ...devices["Pixel 7"],
+    // Cloud sessions can't download Playwright's Chromium; fall back to the system Chrome there.
+    launchOptions: { executablePath: chromePath() },
   },
   webServer: {
     command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4318 --strictPort",

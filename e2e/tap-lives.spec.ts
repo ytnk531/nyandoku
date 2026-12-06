@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { touchTap } from "./helpers.ts";
+import { artifactShot } from "./shots.ts";
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
 const puzzle = puzzles.find((item) => item.id === "normal-1");
@@ -97,14 +98,14 @@ test("1回タップと2回タップは表の6通りで、戻すは1手", async (
 });
 
 test("違うねこで煮干しが減り、3回でゲームオーバー、もう一度で戻る", async ({ page }) => {
-  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/play-pixel7.png" });
+  await page.screenshot({ path: artifactShot("play-pixel7.png") });
   const wrong = wrongCells(puzzle, 3);
   await touchTap(page, wrong[0]!, 2);
   await expect(page.getByTestId(wrong[0]!)).toHaveAttribute("data-state", "mark");
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "2");
   await expect(page.locator("[data-testid='life-heart'][data-filled='true']")).toHaveCount(2);
   await expect(page.getByTestId("paw-points")).toHaveText("0");
-  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/lives-hearts-pixel7.png" });
+  await page.screenshot({ path: artifactShot("lives-hearts-pixel7.png") });
 
   await page.getByTestId("undo").click();
   await expect(page.getByTestId(wrong[0]!)).toHaveAttribute("data-state", "empty");
@@ -132,7 +133,7 @@ test("違うねこで煮干しが減り、3回でゲームオーバー、もう�
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "0");
 
   await expectNoOverlap(page);
-  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/lives-game-over-pixel7.png" });
+  await page.screenshot({ path: artifactShot("lives-game-over-pixel7.png") });
 
   await page.getByTestId("retry").click();
   await expect(page.getByTestId("game-over")).toHaveCount(0);
@@ -155,11 +156,11 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();
-  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/play-360.png" });
+  await page.screenshot({ path: artifactShot("play-360.png") });
   for (const id of wrongCells(puzzle, 3)) await touchTap(page, id, 2);
   await expect(page.getByTestId("game-over")).toBeVisible();
   await expectNoOverlap(page);
-  if (existsArtifacts()) await page.screenshot({ path: "/opt/cursor/artifacts/lives-game-over-360.png" });
+  await page.screenshot({ path: artifactShot("lives-game-over-360.png") });
   await context.close();
 });
 
@@ -188,10 +189,6 @@ function emptyCells(board: Puzzle): string[] {
 
 function wrongCells(board: Puzzle, count: number): string[] {
   return emptyCells(board).slice(0, count);
-}
-
-function existsArtifacts(): boolean {
-  return true;
 }
 
 async function expectNoOverlap(page: Page) {

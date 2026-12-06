@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { finishCelebration, levelTitle, placeSolution } from "./helpers.ts";
+import { artifactShot } from "./shots.ts";
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
 const scores = JSON.parse(readFileSync(new URL("../src/data/level-scores.json", import.meta.url), "utf8")) as Record<string, { tier?: string }>;
@@ -59,15 +60,11 @@ test("初めてのクリアでポイントが増え、選んだねこと小物�
   await page.getByTestId("avatar-buy").click();
   await page.getByTestId("item-collar-red-bell").click();
   await expect(page.getByTestId("item-collar-red-bell")).toHaveAttribute("data-equipped", "true");
-  if (existsSync("/opt/cursor/artifacts")) {
-    await page.screenshot({ path: "/opt/cursor/artifacts/cat-room-pixel7.png" });
-  }
+  await page.screenshot({ path: artifactShot("cat-room-pixel7.png") });
   await page.getByTestId("cat-room-close").click();
   await expect(page.locator("[data-avatar='chatora']").first()).toBeVisible();
   await expect(page.locator("[data-item='collar-red-bell']").first()).toBeVisible();
-  if (existsSync("/opt/cursor/artifacts")) {
-    await page.screenshot({ path: "/opt/cursor/artifacts/board-chatora-pixel7.png" });
-  }
+  await page.screenshot({ path: artifactShot("board-chatora-pixel7.png") });
 
   await page.reload();
   await expect(page.locator("[data-avatar='chatora']").first()).toBeVisible();

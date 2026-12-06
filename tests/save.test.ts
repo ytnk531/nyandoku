@@ -72,7 +72,7 @@ describe("save", () => {
     expect(plan.writes).toEqual([]);
     expect((plan.save as SaveFile & { futureToy: { kind: string } }).futureToy.kind).toBe("cape");
     expect(plan.save.avatars.selected).toBe("cape-cat");
-    expect(plan.save.accessories.equipped.tail).toBe("future-cape");
+    expect((plan.save.accessories.equipped as Record<string, string | undefined>).tail).toBe("future-cape");
     expect(plan.save.accessories.owned).toContain("future-cape");
   });
 
