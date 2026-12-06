@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { openPuzzle, touchTap } from "./helpers.ts";
+import { givenMarksOff, openPuzzle, touchTap } from "./helpers.ts";
 import { docShot } from "./shots.ts";
 
 const normal = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
@@ -35,6 +35,7 @@ async function distinctColors(page: Page): Promise<string[]> {
 }
 
 async function showMarkCatAndHint(page: Page, puzzle: Puzzle) {
+  await givenMarksOff(page);
   const markId = wrongCell(puzzle);
   await page.getByTestId(markId).click();
   await expect(page.getByTestId(markId)).toHaveAttribute("data-state", "mark");

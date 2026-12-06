@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./fixture.ts";
+import { givenMarksOff } from "./helpers.ts";
 
 test("records taps on the device and exports them from settings", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
   await page.goto("/#/play/normal-1");
   await expect(page.getByTestId("board")).toBeVisible();
+  await givenMarksOff(page);
   const cell = page.getByTestId("cell-0-0");
   const target = (await cell.getAttribute("data-state")) === "given" ? page.getByTestId("cell-0-1") : cell;
   await target.click();

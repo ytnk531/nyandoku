@@ -23,6 +23,12 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
         </button>
         <div className="mt-3 grid gap-2">
           <SettingRow label="自動で×" detail="ねこを置くと、置けないマスに×" pressed={save.settings.autoMark} onClick={() => onSettings({ autoMark: !save.settings.autoMark })} />
+          <SettingRow
+            label="固定ネコのまわりに×"
+            detail="始めるときに、固定ネコから置けないとわかるマスに×"
+            pressed={save.settings.autoMarkGivens}
+            onClick={() => onSettings({ autoMarkGivens: !save.settings.autoMarkGivens })}
+          />
           <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
           <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
         </div>

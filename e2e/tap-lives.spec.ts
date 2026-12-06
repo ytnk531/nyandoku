@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { autoMarkOff, storedPoints, touchTap } from "./helpers.ts";
+import { autoMarkOff, givenMarksOff, storedPoints, touchTap } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
@@ -12,7 +12,7 @@ if (!puzzle) throw new Error("normal-1 is missing");
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   await page.goto("/#/play/normal-1");
@@ -100,6 +100,7 @@ test("1回タップと2回タップは表の6通りで、戻すは1手", async (
 });
 
 test("違うねこで煮干しが減り、3回でゲームオーバー、もう一度で戻る", async ({ page }) => {
+  await givenMarksOff(page);
   await page.screenshot({ path: artifactShot("play-pixel7.png") });
   const wrong = wrongCells(puzzle, 3);
   await touchTap(page, wrong[0]!, 2);
@@ -154,7 +155,7 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   await page.goto("/#/play/normal-1");

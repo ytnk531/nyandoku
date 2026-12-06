@@ -112,11 +112,22 @@ export async function storedPoints(page: Page): Promise<number> {
   return page.evaluate(() => (JSON.parse(localStorage.getItem("nyandoku-save-v3") ?? "{}") as { wallet?: { points?: number } }).wallet?.points ?? 0);
 }
 
-/** Turn off "自動で×" so a test sees only the cells it taps. */
+/** Turn off "自動で×" and "固定ネコのまわりに×" so a test sees only the cells it taps. */
 export async function autoMarkOff(page: Page) {
+  await settingsOff(page, [/自動で×/, /固定ネコのまわりに×/]);
+}
+
+/** Turn off "固定ネコのまわりに×" so an untouched board starts empty again. */
+export async function givenMarksOff(page: Page) {
+  await settingsOff(page, [/固定ネコのまわりに×/]);
+}
+
+async function settingsOff(page: Page, names: RegExp[]) {
   await page.getByRole("button", { name: "設定" }).click();
-  const row = page.getByRole("button", { name: /自動で×/ });
-  if ((await row.getAttribute("aria-pressed")) === "true") await row.click();
-  await expect(row).toHaveAttribute("aria-pressed", "false");
+  for (const name of names) {
+    const row = page.getByRole("button", { name });
+    if ((await row.getAttribute("aria-pressed")) === "true") await row.click();
+    await expect(row).toHaveAttribute("aria-pressed", "false");
+  }
   await page.getByRole("button", { name: "とじる" }).click();
 }

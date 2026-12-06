@@ -6,11 +6,12 @@ import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
+import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts";
 import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import { DIFFICULTY_LABEL, type CellUser, type Puzzle } from "../game/types.ts";
 import { UNLOCK_ALL } from "../env.ts";
-import { clearedPuzzleIds, freshUser, isCleared, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { clearedPuzzleIds, isCleared, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
@@ -50,7 +51,10 @@ type Drag = {
 
 export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, onClear, onRated, onOpenSettings }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
-  const [user, setUser] = useState<CellUser[]>(initial.user);
+  const markGivens = save.settings.autoMarkGivens;
+  // An untouched board (no moves yet) follows the setting; a board in play keeps what is on it.
+  const untouched = initial.history.length === 0 && isStartingBoard(puzzle, initial.user);
+  const [user, setUser] = useState<CellUser[]>(() => (untouched ? startingBoard(puzzle, markGivens) : initial.user));
   const [history, setHistory] = useState<Change[][]>(initial.history);
   const [elapsedMs, setElapsedMs] = useState(initial.elapsedMs);
   const [runningSince, setRunningSince] = useState<number | null>(() => (initial.timerActive ? Date.now() : null));
@@ -63,7 +67,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   const [hintView, setHint] = useState<{ data: Hint; step: 1 | 2 } | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [previewMode, setPreviewMode] = useState<StrokeMode>("mark");
-  const [status, setStatus] = useState(() => openingStatus(puzzle, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
+  const [status, setStatus] = useState(() => openingStatus(puzzle, !untouched));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
   const [cheerFor, setCheerFor] = useState<string | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
@@ -160,6 +164,15 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   }, [puzzle]);
 
   useEffect(() => () => cancelPending(), []);
+
+  // Turning "固定ネコのまわりに×" on or off from settings redraws a board nobody has touched yet.
+  useEffect(() => {
+    if (live.current.history.length > 0 || !isStartingBoard(puzzle, userRef.current)) return;
+    const next = startingBoard(puzzle, markGivens);
+    if (next.every((cell, i) => cell === userRef.current[i])) return;
+    userRef.current = next;
+    setUser(next);
+  }, [puzzle, markGivens]);
 
   useEffect(() => {
     if (!runningSince) return;
@@ -450,7 +463,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   function reset() {
     cancelPending();
     logPlay(playRef(puzzle), "r");
-    const blank = freshUser(puzzle.size);
+    const blank = startingBoard(puzzle, markGivens);
     userRef.current = blank;
     livesRef.current = STARTING_LIVES;
     setUser(blank);
@@ -823,23 +836,4 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
       </button>
     </div>
   );
-}
-
-/** Empty cells that a cat on `index` rules out: its row, column, color, and the 8 around it. */
-function autoMarks(puzzle: Puzzle, user: readonly CellUser[], index: number): Change[] {
-  const size = puzzle.size;
-  const row = Math.floor(index / size);
-  const col = index % size;
-  const region = puzzle.regions[index];
-  const given = new Set(puzzle.givens);
-  const out: Change[] = [];
-  user.forEach((cell, other) => {
-    if (other === index || cell !== "empty" || given.has(other)) return;
-    const r = Math.floor(other / size);
-    const c = other % size;
-    if (r === row || c === col || puzzle.regions[other] === region || (Math.abs(r - row) <= 1 && Math.abs(c - col) <= 1)) {
-      out.push({ index: other, prev: "empty", next: "mark" });
-    }
-  });
-  return out;
 }

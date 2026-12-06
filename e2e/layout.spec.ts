@@ -46,7 +46,7 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
     for (const difficulty of DIFFICULTIES) {
@@ -88,7 +88,7 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
     });
     await page.goto("/#/");
     await page.evaluate(() => document.fonts.ready);

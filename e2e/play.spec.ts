@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { autoMarkOff, touchTap } from "./helpers.ts";
+import { autoMarkOff, givenMarksOff, touchTap } from "./helpers.ts";
 import { docShot } from "./shots.ts";
 
 const PUZZLES = [
@@ -244,6 +244,7 @@ test("touch drag marks from an empty cell and erases from a ×", async ({ page }
 });
 
 test("undo, hint, and saved progress", async ({ page }) => {
+  await givenMarksOff(page);
   const cell = page.getByTestId("cell-0-0");
   const state = await cell.getAttribute("data-state");
   const target = state === "given" ? page.getByTestId("cell-0-1") : cell;
@@ -282,7 +283,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
@@ -465,6 +466,35 @@ test("自動で×: ねこを置くと、置けなくなった空きマスに×�
   await page.getByTestId("undo").click();
   await expect(page.getByTestId(catId)).toHaveAttribute("data-state", "empty");
   await expect(page.getByTestId(neighbor)).toHaveAttribute("data-state", "empty");
+});
+
+test("固定ネコのまわりに×: 始めから×が付き、戻すでは消えず、設定オフで消える", async ({ page }) => {
+  const given = normal.givens[0]!;
+  const row = Math.floor(given / normal.size);
+  const col = given % normal.size;
+  const sameRow = `cell-${row}-${col === 0 ? 1 : 0}`;
+  await expect(page.getByTestId(`cell-${row}-${col}`)).toHaveAttribute("data-state", "given");
+  await expect(page.getByTestId(sameRow)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId("status")).toContainText("固定されたネコから始めましょう。");
+
+  // The marks are the starting position: undo has nothing to take back.
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId(sameRow)).toHaveAttribute("data-state", "mark");
+
+  // Reopening an untouched board is not "続きから".
+  await page.reload();
+  await expect(page.getByTestId(sameRow)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId("status")).toContainText("固定されたネコから始めましょう。");
+
+  // Off: the untouched board drops them at once; reset keeps it empty.
+  await page.getByRole("button", { name: "設定" }).click();
+  const toggle = page.getByRole("button", { name: /固定ネコのまわりに×/ });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await page.getByRole("button", { name: "とじる" }).click();
+  await expect(page.getByTestId(sameRow)).toHaveAttribute("data-state", "empty");
+  await page.getByTestId("reset").click();
+  await expect(page.getByTestId(sameRow)).toHaveAttribute("data-state", "empty");
 });
 
 test("ホームの手筋集で、手筋をまとめて読み返せる", async ({ page }) => {
