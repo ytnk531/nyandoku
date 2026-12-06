@@ -2,7 +2,7 @@ import { writeConsent } from "../stats.ts";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 
 /** What is sent, in the player's words. The settings row repeats the short form. */
-export const STATS_LINES = [
+const STATS_LINES = [
   "どのレベルで詰まりやすいか、どれくらいの時間で解けているかを知って、問題を良くするために使います。",
   "送るのは「何番のレベルを始めた・クリアした・ヒントを使った」と、かかった時間のおおよその幅だけです。名前・盤面・端末を見分ける番号は送りません。",
   "集計は広告や追跡のない GoatCounter で行います。ブラウザの種類や国などのおおまかな数は、集計サービスの側で数えられます。",

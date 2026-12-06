@@ -89,3 +89,12 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 export function releaseNoteIds(): string[] {
   return RELEASE_NOTES.map((note) => note.id);
 }
+
+/** The notes after the one this player last closed: all of them when that one is unknown. */
+export function unseenNotes(seenId: string | null, notes: readonly ReleaseNote[] = RELEASE_NOTES): ReleaseNote[] {
+  if (notes.length === 0) return [];
+  if (!seenId) return [...notes];
+  const index = notes.findIndex((note) => note.id === seenId);
+  if (index < 0) return [...notes];
+  return notes.slice(index + 1);
+}

@@ -1,15 +1,7 @@
 import { NOTES_KEY } from "../env.ts";
 import { writeItem } from "../local-store.ts";
-import { RELEASE_NOTES, type ReleaseNote } from "../release/notes.ts";
+import type { ReleaseNote } from "../release/notes.ts";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
-
-export function unseenNotes(seenId: string | null, notes: readonly ReleaseNote[] = RELEASE_NOTES): ReleaseNote[] {
-  if (notes.length === 0) return [];
-  if (!seenId) return [...notes];
-  const index = notes.findIndex((note) => note.id === seenId);
-  if (index < 0) return [...notes];
-  return notes.slice(index + 1);
-}
 
 export function WhatsNew({ notes, onClose }: { notes: readonly ReleaseNote[]; onClose: () => void }) {
   // Escape counts as "わかった": the same notes should not come back.
