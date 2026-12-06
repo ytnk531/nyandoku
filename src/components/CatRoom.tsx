@@ -38,7 +38,7 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
       onClose={onClose}
       data-testid="cat-room"
       overlayClassName="block bg-transparent p-0"
-      className="fixed inset-0 flex h-dvh max-w-none flex-col overflow-hidden rounded-none bg-[#fff6f2] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-none"
+      className="fixed inset-0 flex h-dvh max-w-none flex-col overflow-hidden rounded-none bg-[#fff6f2] px-[max(0.75rem,calc((100%-560px)/2))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-none"
     >
       <div className="flex items-center gap-2">
         <SheetTitle className="text-lg font-black">ねこ部屋</SheetTitle>

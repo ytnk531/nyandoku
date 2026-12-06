@@ -1,4 +1,5 @@
 import { expect, test } from "./fixture.ts";
+import { driftBetween, horizontalPlaces } from "./layout-drift.ts";
 import { layoutProblems } from "./layout-probe.ts";
 import { SCENES } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
@@ -6,7 +7,8 @@ import { skipIntros } from "./seen.ts";
 /**
  * Every screen and dialog, at phone to desktop sizes, through the generic layout probe:
  * no text runs into other text or a button, no buttons sit on each other, nothing is cut off at
- * the sides. Each scene opens once and the same page is resized through the sizes. layout.spec.ts checks the play screen's order part by part; this one needs no list
+ * the sides, and past the phone breakpoint nothing slides out of the centered column as the
+ * window widens (e2e/layout-drift.ts). Each scene opens once and the same page is resized through the sizes. layout.spec.ts checks the play screen's order part by part; this one needs no list
  * of parts, so a new screen or dialog only needs a line in SCENES (e2e/scenes.ts).
  */
 const VIEWPORTS = [
@@ -17,6 +19,9 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
 ];
+
+/** Widths past the phone breakpoint (sm, 640px), where the game is one centered column. */
+const DRIFT_WIDTHS = [768, 1280, 1920];
 
 for (const scene of SCENES) {
   test(`重なり・はみ出しが無い ${scene.name}`, async ({ page }, testInfo) => {
@@ -34,6 +39,19 @@ for (const scene of SCENES) {
       if (problems.length === 0) continue;
       found.push(...problems.map((problem) => `${viewport.width}×${viewport.height}: ${problem}`));
       await testInfo.attach(`${viewport.width}x${viewport.height}`, { body: await page.screenshot(), contentType: "image/png" });
+    }
+    // The same window height at each width, so only the width differs (the board sizes itself by height).
+    const places = [];
+    for (const width of DRIFT_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(250);
+      places.push(await horizontalPlaces(page));
+    }
+    for (let index = 1; index < places.length; index += 1) {
+      const drift = driftBetween(places[index - 1]!, places[index]!, [DRIFT_WIDTHS[index - 1]!, DRIFT_WIDTHS[index]!]);
+      if (drift.length === 0) continue;
+      found.push(...drift.slice(0, 8).map((line) => `${DRIFT_WIDTHS[index - 1]}→${DRIFT_WIDTHS[index]} 幅: ${line}`));
+      await testInfo.attach(`drift-${DRIFT_WIDTHS[index]}`, { body: await page.screenshot(), contentType: "image/png" });
     }
     expect(found, found.join("\n")).toEqual([]);
   });
