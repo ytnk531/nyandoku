@@ -377,6 +377,27 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     onClear(frozen, live.current.hintsUsed, live.current.mistakes);
   }, [puzzle, onClear, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
 
+  // The clock stops while the game is out of sight (another app, a locked phone) and goes on
+  // when it comes back, so a puzzle left overnight does not get a clear time of hours.
+  const pausedByHide = useRef(false);
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        if (!live.current.runningSince || won.current) return;
+        const elapsed = fold(live.current).elapsedMs;
+        pausedByHide.current = true;
+        live.current = { ...live.current, elapsedMs: elapsed, runningSince: null };
+        setElapsedMs(elapsed);
+        setRunningSince(null);
+      } else if (pausedByHide.current) {
+        pausedByHide.current = false;
+        if (!won.current) setRunningSince((current) => current ?? Date.now());
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
   function ensureTimer() {
     setRunningSince((current) => current ?? Date.now());
   }
