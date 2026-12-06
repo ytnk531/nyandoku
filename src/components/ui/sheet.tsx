@@ -50,7 +50,7 @@ export function Sheet({ onClose, children, className, overlayClassName, ...rest 
               event.preventDefault();
               if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
             }}
-            className={cn("max-h-full w-full max-w-md overflow-y-auto rounded-[28px] bg-[#fff7f4] p-4 shadow-[0_16px_40px_rgba(61,48,44,0.18)] focus:outline-none", className)}
+            className={cn("max-h-full w-full max-w-md overflow-y-auto rounded-[28px] bg-[#fff7f4] p-4 shadow-[0_16px_40px_rgba(61,48,44,0.18)] focus:outline-none focus-visible:ring-3 focus-visible:ring-[#e07a5f]", className)}
             {...rest}
           >
             {children}

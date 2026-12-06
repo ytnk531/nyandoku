@@ -62,6 +62,21 @@ test("設定はフォーカスを中に移し、Escape で閉じて元のボタ�
   await expect(opener).toBeFocused();
 });
 
+test("ダイアログの枠にキーボードで来たときは、枠に印が付く", async ({ page }) => {
+  await openPuzzle(page, puzzle);
+  await page.getByRole("button", { name: "設定" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "設定" });
+  await expect(dialog).toBeVisible();
+  // The frame itself takes focus so a long dialog scrolls with the arrow keys; Tab cycles back to it.
+  for (let count = 0; count < 40; count += 1) {
+    if (await dialog.evaluate((node) => node === document.activeElement)) break;
+    await page.keyboard.press("Shift+Tab");
+  }
+  await expect(dialog).toBeFocused();
+  expect(await dialog.evaluate((node) => getComputedStyle(node).boxShadow)).toContain("rgb(224, 122, 95)");
+});
+
 test("遊び方は Escape でも閉じられ、次からは出ない", async ({ page }) => {
   await page.goto("/");
   const rules = page.getByRole("dialog", { name: "にゃんどくの遊び方" });
