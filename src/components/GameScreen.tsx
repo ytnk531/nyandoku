@@ -16,7 +16,7 @@ import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResul
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
-import { clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
@@ -1143,6 +1143,7 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       lives: state.lives,
       hash: stablePuzzleId(puzzle.id),
     };
+    pruneFinishedHistory(file, puzzle.id);
   });
 }
 

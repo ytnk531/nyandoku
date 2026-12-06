@@ -150,3 +150,24 @@ describe("boards of replaced puzzles", () => {
     }
   });
 });
+
+describe("pruneFinishedHistory", () => {
+  it("drops undo steps of cleared boards but keeps the boards, the clears and the open board's undo", async () => {
+    const { CATALOG } = await import("../src/game/catalog.ts");
+    const { emptySave, pruneFinishedHistory, stablePuzzleId } = await import("../src/storage.ts");
+    const save = emptySave("2026-12-06T00:00:00.000Z");
+    const [done, open, current] = CATALOG.slice(0, 3).map((meta) => meta.id) as [string, string, string];
+    save.progress.cleared[stablePuzzleId(done)] = { firstClearedAt: "2026-12-06T00:00:00.000Z" } as never;
+    save.progress.cleared[stablePuzzleId(current)] = { firstClearedAt: "2026-12-06T00:00:00.000Z" } as never;
+    const step = [[{ index: 0, prev: "empty", next: "mark" }]] as never;
+    for (const id of [done, open, current]) {
+      save.games[id] = { puzzleId: id, user: ["cat"], history: step, elapsedMs: 1, timerActive: false, hintsUsed: 0, mistakes: 0 } as never;
+    }
+    pruneFinishedHistory(save, current);
+    expect(save.games[done]!.history).toEqual([]);
+    expect(save.games[done]!.user).toEqual(["cat"]);
+    expect(save.games[open]!.history).toHaveLength(1);
+    expect(save.games[current]!.history).toHaveLength(1);
+    expect(Object.keys(save.progress.cleared)).toHaveLength(2);
+  });
+});

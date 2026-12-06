@@ -526,6 +526,19 @@ export function resetStoredGame(puzzle: Puzzle): void {
 /** Stable IDs of puzzles that replaced an older puzzle under the same level ID. */
 const REPLACEMENTS = new Set(Object.values(ALIASES));
 
+/**
+ * Undo steps of puzzles already cleared are dropped from the save. Every move rewrites the
+ * whole save (and its IndexedDB copy), and 200 undo steps on each of 150 boards would make it
+ * megabytes: slow on every tap on a cheap phone, and close to the browser's storage limit.
+ * The boards themselves and every clear stay; only undo on a reopened cleared board goes.
+ */
+export function pruneFinishedHistory(save: SaveFile, keepId: string): void {
+  const cleared = clearedPuzzleIds(save);
+  for (const [id, game] of Object.entries(save.games)) {
+    if (id !== keepId && game.history.length > 0 && cleared.has(id)) game.history = [];
+  }
+}
+
 export function recordFor(save: SaveFile, puzzle: Puzzle, metas: readonly PuzzleMeta[] = CATALOG): GameRecord {
   const existing = save.games[puzzle.id];
   const stable = stablePuzzleId(puzzle.id, metas);
