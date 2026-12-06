@@ -88,7 +88,7 @@ export function SaveTools({ json, onImport, onUndoImport, canUndoImport }: SaveT
             aria-label="セーブデータのファイルを選ぶ"
             type="file"
             accept="application/json,.json"
-            className="mt-2 block w-full text-xs"
+            className="mt-2 block w-full text-xs file:mr-2 file:min-h-9 file:rounded-full file:border file:border-solid file:border-[#e7dacf] file:bg-white file:px-3 file:font-bold file:text-[#7a635c]"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (!file) return;
