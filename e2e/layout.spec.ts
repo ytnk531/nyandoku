@@ -3,7 +3,7 @@ import type { Difficulty } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 
 /**
- * Layout guard: the play screen's stacked parts (にぼし → ルール → 盤面のマス) must not
+ * Layout guard: the play screen's stacked parts (ヘッダー → にぼし → ルール → 盤面のマス) must not
  * overlap each other or run off the screen, at phone, tablet and desktop sizes.
  * Elements that position themselves (absolute / translate) are easy to break this way,
  * and pixel snapshots at one size don't catch it, so this checks boxes at many sizes.
@@ -32,6 +32,7 @@ async function boxes(page: Page): Promise<Box[]> {
     const add = (name: string, rect: DOMRect | null) => {
       if (rect) parts.push({ name, top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right });
     };
+    add("header", visible(document.querySelector("[data-testid='screen-header']")));
     add("lives", visible(document.querySelector("[data-testid='lives']")));
     add("rule-strip", visible(document.querySelector("[data-testid='rule-strip']")));
     add("board", visible(document.querySelector("[data-testid='board']")));
@@ -45,21 +46,17 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ultra-ramp");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
-    await page.goto("/");
-    await page.evaluate(() => document.fonts.ready);
-
     for (const difficulty of DIFFICULTIES) {
-      if (difficulty !== "normal") {
-        await page.getByTestId("difficulty-menu").click();
-        await page.getByTestId(`difficulty-option-${difficulty}`).click();
-      }
+      await page.goto(`/#/play/${difficulty}-1`);
+      await page.evaluate(() => document.fonts.ready);
       await expect(page.getByTestId("board")).toBeVisible();
 
       const parts = await boxes(page);
-      expect(parts.map((part) => part.name)).toEqual(expect.arrayContaining(["lives", "board"]));
+      expect(parts.map((part) => part.name)).toEqual(expect.arrayContaining(["header", "lives", "board"]));
+      await expectHeaderApart(page, viewport.width);
       // Stacked top to bottom: each part ends at or above where the next one starts.
       for (let index = 1; index < parts.length; index += 1) {
         const above = parts[index - 1]!;
@@ -71,6 +68,46 @@ for (const viewport of VIEWPORTS) {
         expect(part.right, `${difficulty}: ${part.name} が右にはみ出している`).toBeLessThanOrEqual(viewport.width + 0.5);
       }
     }
+    await context.close();
+  });
+}
+
+/** The back button, the title and the right-hand button sit side by side, inside the screen. */
+async function expectHeaderApart(page: Page, width: number) {
+  const [back, title] = await Promise.all([page.getByTestId("back").boundingBox(), page.getByTestId("screen-title").boundingBox()]);
+  expect(back && title).toBeTruthy();
+  expect(back!.x).toBeGreaterThanOrEqual(-0.5);
+  expect(back!.height).toBeGreaterThanOrEqual(44);
+  expect(back!.x + back!.width, "戻るボタンが見出しに重なっている").toBeLessThanOrEqual(title!.x + 0.5);
+  expect(title!.x + title!.width).toBeLessThanOrEqual(width + 0.5);
+}
+
+for (const viewport of VIEWPORTS) {
+  test(`ホームとレベル一覧が画面に収まる ${viewport.width}×${viewport.height}`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      localStorage.setItem("nyandoku-rules-seen", "1");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
+    });
+    await page.goto("/#/");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    for (const id of ["continue", "home-difficulty-normal", "home-difficulty-ultra", "cat-room-open", "settings"]) {
+      const box = await page.getByTestId(id).boundingBox();
+      expect(box, id).toBeTruthy();
+      expect(box!.x, `${id} が左にはみ出している`).toBeGreaterThanOrEqual(-0.5);
+      expect(box!.x + box!.width, `${id} が右にはみ出している`).toBeLessThanOrEqual(viewport.width + 0.5);
+      expect(box!.height, `${id} が小さすぎる`).toBeGreaterThanOrEqual(44);
+    }
+    const bottom = await page.getByTestId("settings").boundingBox();
+    expect(bottom!.y + bottom!.height, "ホームの下のボタンが画面外").toBeLessThanOrEqual(viewport.height + 0.5);
+
+    await page.getByTestId("home-difficulty-hard").click();
+    await expect(page.getByTestId("levels-screen")).toBeVisible();
+    await expectHeaderApart(page, viewport.width);
+    const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(scroll).toBeLessThanOrEqual(1);
     await context.close();
   });
 }

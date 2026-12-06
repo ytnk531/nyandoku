@@ -13,6 +13,9 @@ test("サイトのデータを拒否するブラウザでも遊び始められ�
   await expect(page.getByTestId("crash-screen")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "スキップ" }).click();
+  // Nothing is remembered, so the "what's new" note follows the rule guide.
+  await page.getByTestId("notes-close").click();
+  await page.getByTestId("continue").click();
   await expect(page.getByRole("button", { name: /^1行目、1列目/ })).toBeVisible();
 });
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { finishCelebration, levelTitle, placeSolution } from "./helpers.ts";
+import { finishCelebration, levelTitle, placeSolution, storedPoints } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -42,7 +42,7 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
   });
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByRole("heading", { name: levelTitle(first!), exact: true })).toBeVisible();
   await placeSolution(page, first!);
   await finishCelebration(page);
@@ -62,7 +62,7 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
 
   await placeSolution(page, second!);
   await finishCelebration(page);
-  const points = await page.getByTestId("paw-points").innerText();
+  const points = await storedPoints(page);
   await page.getByTestId("rate-good").click();
   await page.getByTestId("reason-spark").click();
   await page.getByTestId("rate-text-toggle").click();
@@ -76,9 +76,10 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
     const raw = localStorage.getItem("nyandoku-save-v3") ?? "";
     return raw.includes("spark") && raw.includes("ひらめいた");
   });
-  await expect(page.getByTestId("paw-points")).toHaveText(points);
+  expect(await storedPoints(page)).toBe(points);
   await page.reload();
-  await expect(page.getByTestId("paw-points")).toHaveText(points);
+  await expect(page.getByTestId("board")).toBeVisible();
+  expect(await storedPoints(page)).toBe(points);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("nyandoku-save-v3") ?? "{}") as { ratings: Record<string, { rating: string; reasons: string[]; text: string }> });
   const rating = Object.values(saved.ratings)[0];
   expect(rating?.rating).toBe("good");
@@ -96,11 +97,11 @@ test("360x640でも次へが画面の中にある", async ({ browser }) => {
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ultra-ramp");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   const puzzle = puzzles.find((item) => item.id === "normal-1");
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByRole("heading", { name: levelTitle(puzzle!), exact: true })).toBeVisible();
   await placeSolution(page, puzzle!);
   await finishCelebration(page);

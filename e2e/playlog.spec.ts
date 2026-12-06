@@ -3,7 +3,7 @@ import { expect, test } from "./fixture.ts";
 
 test("records taps on the device and exports them from settings", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByTestId("board")).toBeVisible();
   const cell = page.getByTestId("cell-0-0");
   const target = (await cell.getAttribute("data-state")) === "given" ? page.getByTestId("cell-0-1") : cell;

@@ -1,6 +1,6 @@
-import { ArrowLeft, ChevronDown, Flame, Lightbulb, Lock, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
+import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { CATALOG, loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
+import { metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
 import { awardFor } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
@@ -8,20 +8,16 @@ import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
-import { DIFFICULTY_LABEL, type CellUser, type Difficulty, type Puzzle } from "../game/types.ts";
+import { DIFFICULTY_LABEL, type CellUser, type Puzzle } from "../game/types.ts";
 import { UNLOCK_ALL } from "../env.ts";
-import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
-import { flushOutbox } from "../feedback/flush.ts";
-import { buyAccessory, buyAvatar, clearedPuzzleIds, freshUser, isCleared, lastPlayedId, ratingFor, recordFor, recordRating, selectAvatar, stablePuzzleId, toggleAccessory, updateSave, type Change, type RatingValue, type SaveFile, type Settings } from "../storage.ts";
-import { switchChoice, type SwitchChoice } from "../game/switch-target.ts";
+import { clearedPuzzleIds, freshUser, isCleared, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
-import { CatRoom } from "./CatRoom.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
 import { RatingBar } from "./RatingBar.tsx";
-import { SaveTools } from "./SaveTools.tsx";
-import { PlayLogTools } from "./PlayLogTools.tsx";
-import { logPlay, type PuzzleRef } from "../playlog.ts";
+import { logPlay } from "../playlog.ts";
+import { ScreenHeader } from "./ScreenHeader.tsx";
 import { useCatLife } from "./useCatLife.ts";
 import { useCelebration } from "./useCelebration.ts";
 import { useReducedMotion } from "./useReducedMotion.ts";
@@ -29,13 +25,15 @@ import { useReducedMotion } from "./useReducedMotion.ts";
 type GameScreenProps = {
   puzzle: Puzzle;
   save: SaveFile;
-  resumed: boolean;
-  onPlay: (puzzle: Puzzle) => void;
+  /** Where the header's back button goes, as the player reads it: "ホーム" or "レベル一覧". */
+  backLabel: string;
+  onBack: () => void;
+  /** Up to this difficulty's level list, from the clear and game-over cards. */
+  onLevels: () => void;
+  onNext: (puzzle: Puzzle) => void;
   onClear: (elapsedMs: number, hintsUsed: number, mistakes: number) => void;
-  onImport: (raw: string) => Promise<string | null>;
   onRated: () => void;
-  onRules: () => void;
-  onSettings: (patch: Partial<Settings>) => void;
+  onOpenSettings: () => void;
 };
 
 type Drag = {
@@ -46,7 +44,7 @@ type Drag = {
   paintable: boolean;
 };
 
-export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, onSettings, onImport, onRated }: GameScreenProps) {
+export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, onClear, onRated, onOpenSettings }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
   const [user, setUser] = useState<CellUser[]>(initial.user);
   const [history, setHistory] = useState<Change[][]>(initial.history);
@@ -60,19 +58,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [shakeToken, setShakeToken] = useState(0);
   const [hintView, setHint] = useState<{ data: Hint; step: 1 | 2 } | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
-  const [levelsOpen, setLevelsOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [switchNote, setSwitchNote] = useState<string | null>(null);
-  const [lockNote, setLockNote] = useState<string | null>(null);
-  const [status, setStatus] = useState(() => openingStatus(puzzle, resumed, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
+  const [status, setStatus] = useState(() => openingStatus(puzzle, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
   const [cheerFor, setCheerFor] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [roomOpen, setRoomOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(0);
   const drag = useRef<Drag | null>(null);
@@ -158,23 +148,11 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    setMenuOpen(false);
   }, [puzzle.id]);
 
   useEffect(() => {
     logPlay(playRef(puzzle), "o");
   }, [puzzle]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Node && menuRef.current?.contains(target)) return;
-      setMenuOpen(false);
-    };
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  }, [menuOpen]);
 
   useEffect(() => () => cancelPending(), []);
 
@@ -478,119 +456,35 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const over = lives <= 0;
   const currentRating = ratingFor(save, puzzle.id);
   const showBanner = report.solved && !playing && bannerOpen;
-  const showClear = report.solved && !playing && !levelsOpen;
-
-  function choiceFor(difficulty: Difficulty): SwitchChoice {
-    const metas = metasFor(difficulty);
-    const ids = new Set(metas.filter((meta) => clearedIds.has(meta.id) || (report.solved && meta.id === puzzle.id)).map((meta) => meta.id));
-    const open = openLevelCount(metas.length, ids.size, UNLOCK_ALL, save.progress.unlockFloor[difficulty] ?? 0);
-    return switchChoice({ metas, clearedIds: ids, openCount: open, lastPlayedId: lastPlayedId(save, difficulty) });
-  }
-
-  function chooseDifficulty(difficulty: Difficulty) {
-    const choice = choiceFor(difficulty);
-    if (choice.locked || !choice.id) {
-      setSwitchNote(choice.reason);
-      return;
-    }
-    void loadPack(difficulty).then((pack) => {
-      const next = pack.find((item) => item.id === choice.id);
-      if (!next) return;
-      cancelPending();
-      writeRecord(puzzle, live.current);
-      setSwitchNote(null);
-      setMenuOpen(false);
-      if (next.id !== puzzle.id) onPlay(next);
-    });
-  }
+  const showClear = report.solved && !playing;
 
   return (
     <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}>
-      <header ref={menuRef} className="relative grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1">
-        <button
-          type="button"
-          data-testid="levels"
-          aria-label="レベル一覧"
-          aria-pressed={levelsOpen}
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
-          onClick={() => setLevelsOpen((open) => !open)}
-        >
-          <ArrowLeft className="h-6 w-6" />
-        </button>
-        <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,0.75fr)_minmax(0,1.2fr)] items-center text-center text-[#8d5e4a]">
-          <div>
-            <p className="text-lg font-black leading-none">レベル</p>
-            <h1 className="mt-1 text-[1.7rem] font-black leading-none">
-              <span className="sr-only">{levelTitle(puzzle)}</span>
-              <span aria-hidden="true">{puzzle.level}</span>
-            </h1>
-          </div>
-          <div>
-            <p className="text-lg font-black leading-none">スコア</p>
-            <button type="button" data-testid="cat-room-open" aria-label="ねこ部屋" className="mt-1 text-[1.7rem] font-black leading-none" onClick={() => setRoomOpen(true)}>
-              <span data-testid="paw-points">{save.wallet.points}</span>
-            </button>
-          </div>
-          <div>
-            <p className="text-lg font-black leading-none">難易度</p>
-            <button
-              type="button"
-              data-testid="difficulty-menu"
-              aria-haspopup="dialog"
-              aria-expanded={menuOpen}
-              className="mt-0.5 flex min-h-11 w-full min-w-11 items-center justify-center gap-0.5 text-lg leading-none font-black"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span data-testid="difficulty-label">{DIFFICULTY_LABEL[puzzle.difficulty]}</span>
-              <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        <button
-          type="button"
-          data-testid="settings"
-          aria-label="設定"
-          className="flex h-12 w-12 items-center justify-center justify-self-end rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <Gear className="h-6 w-6" />
-        </button>
-        {menuOpen ? (
-          <div data-testid="difficulty-sheet" className="absolute inset-x-0 top-full z-30 px-1 pt-2">
-            <div role="dialog" aria-label="難易度" className="rounded-[22px] bg-white p-1.5 text-[#8d5e4a] shadow-[0_12px_32px_rgba(61,48,44,0.16)]">
-              {(["normal", "hard", "ultra"] as const).map((difficulty) => {
-                const choice = choiceFor(difficulty);
-                const selected = difficulty === puzzle.difficulty;
-                return (
-                  <button
-                    key={difficulty}
-                    type="button"
-                    data-testid={`difficulty-option-${difficulty}`}
-                    data-locked={choice.locked ? "true" : "false"}
-                    className={`flex min-h-11 w-full items-center gap-2 rounded-2xl px-3 text-left text-base font-black ${selected ? "bg-[#f6ebe4]" : ""}`}
-                    onClick={() => chooseDifficulty(difficulty)}
-                  >
-                    <Flame className="h-5 w-5 shrink-0" aria-hidden="true" />
-                    <span className="flex-1">{DIFFICULTY_LABEL[difficulty]}</span>
-                    {choice.locked ? (
-                      <span className="flex max-w-[12rem] items-center gap-1 text-right text-xs leading-tight font-bold">
-                        <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {choice.reason}
-                      </span>
-                    ) : (
-                      <span data-testid={`difficulty-progress-${difficulty}`}>
-                        {choice.cleared}/{choice.total}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-              {switchNote ? <p className="px-3 py-1 text-xs font-bold">{switchNote}</p> : null}
-            </div>
-          </div>
-        ) : null}
-      </header>
+      <ScreenHeader
+        backLabel={backLabel}
+        onBack={onBack}
+        right={
+          <button
+            type="button"
+            data-testid="settings"
+            aria-label="設定"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_4px_12px_rgba(120,80,60,0.1)]"
+            onClick={onOpenSettings}
+          >
+            <Gear className="h-6 w-6" />
+          </button>
+        }
+      >
+        <h1 className="leading-none">
+          <span className="sr-only">{levelTitle(puzzle)}</span>
+          <span aria-hidden="true" className="block text-xs font-black" data-testid="difficulty-label">
+            {DIFFICULTY_LABEL[puzzle.difficulty]}
+          </span>
+          <span aria-hidden="true" className="mt-0.5 block text-2xl font-black whitespace-nowrap">
+            レベル {puzzle.level}
+          </span>
+        </h1>
+      </ScreenHeader>
 
       <div className="mx-auto mt-2 flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)]" data-testid="lives" data-lives={lives}>
         {Array.from({ length: STARTING_LIVES }, (_, index) => {
@@ -603,64 +497,6 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       <RuleStrip />
 
       <section className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
-        {levelsOpen ? (
-          <>
-          <DifficultySwitch
-            current={puzzle.difficulty}
-            onPick={(difficulty) => {
-              if (difficulty === puzzle.difficulty) return;
-              void loadPack(difficulty).then((pack) => {
-                const next = pack[0];
-                if (!next) return;
-                setLevelsOpen(false);
-                onPlay(next);
-              });
-            }}
-          />
-          {SAMPLE_LEVELS ? (
-            <LevelSampler
-              difficulty={puzzle.difficulty}
-              levels={levels}
-              currentId={puzzle.id}
-              clearedIds={clearedIds}
-              ratingOf={(id) => ratingFor(save, id)?.rating ?? null}
-              onEditRating={setEditingId}
-              editing={editingId ? <LevelRating puzzleId={editingId} save={save} onRated={onRated} /> : null}
-              onPick={(next) => {
-                setLockNote(null);
-                setLevelsOpen(false);
-                const full = puzzleById(next.id);
-                if (full && full.id !== puzzle.id) onPlay(full);
-              }}
-            />
-          ) : (
-            <LevelGrid
-              difficulty={puzzle.difficulty}
-              levels={levels}
-              currentId={puzzle.id}
-              clearedIds={clearedIds}
-              unlocked={openCount}
-              lockNote={lockNote}
-              ratingOf={(id) => ratingFor(save, id)?.rating ?? null}
-              onEditRating={setEditingId}
-              editing={editingId ? <LevelRating puzzleId={editingId} save={save} onRated={onRated} /> : null}
-              onPick={(next) => {
-                if (next.level > openCount) {
-                  const message = `レベル ${next.level}はまだロックされています。`;
-                  setLockNote(message);
-                  setStatus(message);
-                  return;
-                }
-                setLockNote(null);
-                setLevelsOpen(false);
-                const full = puzzleById(next.id);
-                if (full && full.id !== puzzle.id) onPlay(full);
-              }}
-            />
-          )}
-          </>
-        ) : (
-          <>
           <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
             <div className={showClear ? "board-fit" : "relative mx-auto w-full"}>
               <span className="sr-only" data-testid="progress">
@@ -694,8 +530,8 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
                           <button type="button" data-testid="retry" className="h-10 rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={reset}>
                             もう一度
                           </button>
-                          <button type="button" data-testid="to-levels" className="h-10 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={() => setLevelsOpen(true)}>
-                            一覧へ
+                          <button type="button" data-testid="to-levels" className="h-10 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={onLevels}>
+                            レベル一覧へ
                           </button>
                         </div>
                       </div>
@@ -734,8 +570,6 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               </RoundTool>
             </div>
           )}
-          </>
-        )}
 
         {report.solved && !playing ? null : (
           <p data-testid="status" aria-live="polite" className="mt-2 text-center text-xs font-bold text-[#8d5e4a]">
@@ -769,16 +603,28 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
                 onText={(text) => saveRating(puzzle.id, { text }, shown, mistakes, onRated)}
               />
             )}
-            {upcomingOpen && upcoming ? (
+            <div className="flex gap-2">
               <button
                 type="button"
-                data-testid="next-level"
-                className="h-12 w-full rounded-full bg-[#8d5e4a] text-base font-black text-white"
-                onClick={() => onPlay(upcoming)}
+                data-testid="clear-to-levels"
+                aria-label="レベル一覧へ"
+                className={`flex h-12 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8] ${upcomingOpen ? "w-28 shrink-0" : "flex-1"}`}
+                onClick={onLevels}
               >
-                次へ
+                <List className="h-5 w-5" aria-hidden="true" />
+                {upcomingOpen ? "一覧" : "レベル一覧へ"}
               </button>
-            ) : null}
+              {upcomingOpen && upcoming ? (
+                <button
+                  type="button"
+                  data-testid="next-level"
+                  className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white"
+                  onClick={() => onNext(upcoming)}
+                >
+                  次へ
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}
@@ -794,202 +640,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           onSkip={cheer.skip}
         />
       ) : null}
-      {roomOpen ? (
-        <CatRoom
-          save={save}
-          onClose={() => setRoomOpen(false)}
-          onBuyCat={(id) => shop((file) => buyAvatar(file, id), onRated)}
-          onSelectCat={(id) => {
-            shop((file) => selectAvatar(file, id), onRated);
-          }}
-          onBuyItem={(id) => shop((file) => buyAccessory(file, id), onRated)}
-          onToggleItem={(id) => {
-            shop((file) => toggleAccessory(file, id), onRated);
-          }}
-        />
-      ) : null}
-      {settingsOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#3d302c]/35 p-3 sm:items-center">
-          <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="w-full max-w-md rounded-[28px] bg-[#fff7f4] p-4">
-            <h2 id="settings-title" className="text-lg font-black">
-              設定
-            </h2>
-            <button
-              type="button"
-              data-testid="rules"
-              className="mt-3 h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]"
-              onClick={() => {
-                setSettingsOpen(false);
-                onRules();
-              }}
-            >
-              遊び方
-            </button>
-            <div className="mt-3 grid gap-2">
-              <SettingRow label="自動で×" detail="ねこを置くと、置けないマスに×" pressed={save.settings.autoMark} onClick={() => onSettings({ autoMark: !save.settings.autoMark })} />
-              <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
-              <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
-            </div>
-            <SaveTools json={JSON.stringify(save)} onImport={onImport} />
-            <PlayLogTools />
-            <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={() => setSettingsOpen(false)}>
-              とじる
-            </button>
-          </div>
-        </div>
-      ) : null}
     </main>
-  );
-}
-
-function shop(run: (file: SaveFile) => boolean, onRated: () => void): boolean {
-  let ok = false;
-  updateSave((file) => {
-    ok = run(file);
-  });
-  onRated();
-  return ok;
-}
-
-function saveRating(
-  puzzleId: string,
-  patch: { rating?: RatingValue; reasons?: string[]; text?: string },
-  solveMs: number | null,
-  mistakeCount: number | null,
-  onRated: () => void,
-) {
-  if (patch.rating) {
-    const meta = CATALOG.find((level) => level.id === puzzleId);
-    if (meta) logPlay(playRef(meta), "a", patch.rating);
-  }
-  updateSave((file) => {
-    const current = ratingFor(file, puzzleId);
-    const rating = patch.rating ?? current?.rating;
-    if (!rating) return;
-    recordRating(file, puzzleId, {
-      rating,
-      reasons: patch.reasons ?? current?.reasons ?? [],
-      text: patch.text ?? current?.text ?? "",
-      solveMs,
-      mistakes: mistakeCount,
-    });
-  });
-  onRated();
-  void flushOutbox();
-}
-
-function LevelRating({ puzzleId, save, onRated }: { puzzleId: string; save: SaveFile; onRated: () => void }) {
-  const rating = ratingFor(save, puzzleId);
-  const best = save.progress.cleared[stablePuzzleId(puzzleId)]?.bestMs ?? null;
-  return (
-    <div className="mb-3 rounded-2xl bg-[#fff7f4] p-2 ring-1 ring-[#f0e4dc]">
-      <RatingBar
-        value={rating?.rating ?? null}
-        reasons={rating?.reasons ?? []}
-        text={rating?.text ?? ""}
-        onRate={(next) => saveRating(puzzleId, { rating: next, reasons: [] }, best, null, onRated)}
-        onReasons={(reasons) => saveRating(puzzleId, { reasons }, best, null, onRated)}
-        onText={(text) => saveRating(puzzleId, { text }, best, null, onRated)}
-      />
-    </div>
-  );
-}
-
-function SettingRow({ label, detail, pressed, onClick }: { label: string; detail: string; pressed: boolean; onClick: () => void }) {
-  return (
-    <button type="button" aria-pressed={pressed} className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[#f0e4dc]" onClick={onClick}>
-      <span>
-        <span className="block text-sm font-black">{label}</span>
-        <span className="block text-xs font-bold text-[#7a635c]">{detail}</span>
-      </span>
-      <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#23735a]" : "bg-[#f3eeeb] text-[#8b746d]"}`}>{pressed ? "オン" : "オフ"}</span>
-    </button>
-  );
-}
-
-function LevelGrid({
-  difficulty,
-  levels,
-  currentId,
-  clearedIds,
-  unlocked,
-  lockNote,
-  ratingOf,
-  onEditRating,
-  editing,
-  onPick,
-}: {
-  difficulty: Difficulty;
-  levels: { id: string; level: number }[];
-  currentId: string;
-  clearedIds: Set<string>;
-  unlocked: number;
-  lockNote: string | null;
-  ratingOf?: (id: string) => RatingValue | null;
-  onEditRating?: (id: string) => void;
-  editing?: ReactNode;
-  onPick: (puzzle: { id: string; level: number }) => void;
-}) {
-  return (
-    <div>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-black">{DIFFICULTY_LABEL[difficulty]}レベル</h2>
-        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#23735a]" data-testid="unlocked-count">
-          {unlocked}/{levels.length} 解放済み
-        </p>
-      </div>
-      {lockNote ? (
-        <p className="mb-3 text-center text-sm font-bold text-[#b14b5c]" data-testid="lock-message">
-          {lockNote}
-        </p>
-      ) : null}
-      {editing}
-      <div className="max-h-[68vh] overflow-y-auto pr-1">
-        <div className="grid grid-cols-5 gap-2">
-          {levels.map((level) => {
-            const current = level.id === currentId;
-            const cleared = clearedIds.has(level.id);
-            const locked = level.level > unlocked;
-            const rating = ratingOf?.(level.id) ?? null;
-            return (
-              <div key={level.id} className="relative">
-                <button
-                  type="button"
-                  data-testid={`level-${level.id}`}
-                  data-locked={locked ? "true" : "false"}
-                  aria-current={current ? "true" : undefined}
-                  className={`flex h-12 w-full items-center justify-center rounded-2xl text-sm font-black ${
-                    locked
-                      ? "bg-[#f6f1ee] text-[#b7a59d]"
-                      : current
-                        ? "bg-[#3d302c] text-white"
-                        : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
-                  }`}
-                  onClick={() => onPick(level)}
-                >
-                  <span className="flex flex-col items-center leading-none">
-                    <span>{level.level}</span>
-                    {locked ? <Lock className="mt-0.5 h-3 w-3" aria-hidden="true" /> : null}
-                  </span>
-                  {cleared ? <span className="sr-only">クリア済み</span> : null}
-                  {locked ? <span className="sr-only">ロック</span> : null}
-                </button>
-                {rating && onEditRating ? (
-                  <button
-                    type="button"
-                    data-testid={`rating-mark-${level.id}`}
-                    className="absolute top-0.5 right-0.5 h-4 min-w-4 rounded-full bg-white px-0.5 text-[8px] leading-4 font-black text-[#3d302c]"
-                    onClick={() => onEditRating(level.id)}
-                  >
-                    {rating === "good" ? "G" : rating === "bad" ? "B" : "ふ"}
-                  </button>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -1006,28 +657,6 @@ function RoundTool({ label, testId, pressed = false, onClick, children }: { labe
     >
       {children}
     </button>
-  );
-}
-
-function DifficultySwitch({ current, onPick }: { current: Difficulty; onPick: (difficulty: Difficulty) => void }) {
-  return (
-    <div className="mb-3 flex justify-center gap-1 rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]">
-      {(["normal", "hard", "ultra"] as const).map((difficulty) => {
-        const selected = current === difficulty;
-        return (
-          <button
-            key={difficulty}
-            type="button"
-            data-testid={`mode-${difficulty}`}
-            aria-pressed={selected}
-            className={`min-h-11 rounded-full px-4 text-sm font-black ${selected ? "bg-[#8d5e4a] text-white" : "text-[#8d5e4a]"}`}
-            onClick={() => onPick(difficulty)}
-          >
-            {DIFFICULTY_LABEL[difficulty]}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -1071,9 +700,9 @@ function MiniCells({ cells }: { cells: string[] }) {
   );
 }
 
-function openingStatus(puzzle: Puzzle, resumed: boolean, dirty: boolean): string {
+function openingStatus(puzzle: Puzzle, dirty: boolean): string {
   const label = levelTitle(puzzle);
-  if (resumed && dirty) return `続きから再開します。${label}の準備ができました。`;
+  if (dirty) return `続きから再開します。${label}の準備ができました。`;
   if (puzzle.givens.length > 0) return "固定されたネコから始めましょう。";
   return `${label}を読み込みました。今回は固定ネコがありません。`;
 }
@@ -1141,10 +770,6 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       hash: stablePuzzleId(puzzle.id),
     };
   });
-}
-
-function playRef(puzzle: Pick<Puzzle, "id" | "difficulty" | "level" | "size">): PuzzleRef {
-  return { id: puzzle.id, difficulty: puzzle.difficulty, level: puzzle.level, size: puzzle.size, stableId: stablePuzzleId(puzzle.id) };
 }
 
 /**

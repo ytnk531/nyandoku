@@ -9,7 +9,7 @@ if (!puzzle) throw new Error("normal-1 is missing");
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByTestId("board")).toBeVisible();
 });
 

@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { levelTitle } from "./helpers.ts";
 
 type Meta = { id: string; difficulty: Puzzle["difficulty"]; level: number; size: number; hash: string };
 
@@ -26,8 +25,9 @@ test("今の保存形式のクリアは新しい版を開いても残る", async
     }),
   );
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: levelTitle(puzzle!), exact: true })).toBeVisible();
-  await page.getByTestId("levels").click();
+  // The old save's clear carries over: home offers the next level, the list marks level 1.
+  await expect(page.getByTestId("continue-level")).toHaveText("通常 レベル 2");
+  await page.getByTestId("home-difficulty-normal").click();
   await expect(page.getByTestId("level-normal-1")).toContainText("クリア済み");
   const stored = await page.evaluate(() => ({
     legacy: localStorage.getItem("nyandoku-save-v2"),
@@ -65,7 +65,7 @@ test("指紋が残っている古いクリアだけを引き継ぐ", async ({ pa
     }),
   );
   await page.goto("/");
-  await expect(page.getByTestId("play-screen")).toBeVisible();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
   const stored = await page.evaluate(() => ({
     legacy: localStorage.getItem("nyandoku-save-v2"),
     current: localStorage.getItem("nyandoku-save-v3"),
@@ -83,7 +83,7 @@ test("指紋が残っている古いクリアだけを引き継ぐ", async ({ pa
   if (meta) {
     expect(current.progress.cleared[meta.hash]?.bestMs).toBe(4200);
     expect(current.lastPuzzleId).toBe(meta.id);
-    await page.getByTestId("levels").click();
+    await page.getByTestId(`home-difficulty-${meta.difficulty}`).click();
     await expect(page.getByTestId(`level-${meta.id}`)).toContainText("クリア済み");
   } else {
     expect(current.progress.cleared).toEqual({});

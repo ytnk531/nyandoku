@@ -20,7 +20,7 @@ test("初めてのクリアでポイントが増え、選んだねこと小物�
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
   });
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByRole("heading", { name: levelTitle(first!), exact: true })).toBeVisible();
 
   let expected = 0;
@@ -32,13 +32,17 @@ test("初めてのクリアでポイントが増え、選んだねこと小物�
     await expect(page.getByTestId("clear-points")).toHaveText(`+${gain}`);
     await finishCelebration(page);
     expected += gain;
-    await expect(page.getByTestId("paw-points")).toHaveText(String(expected));
     if (level < 8) {
       await page.getByTestId("next-level").click();
       await expect(page.getByRole("heading", { name: levelTitle({ difficulty: "normal", level: level + 1 }), exact: true })).toBeVisible();
     }
   }
 
+  // Points and the cat room live on home.
+  await page.getByTestId("back").click();
+  await page.getByTestId("back").click();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect(page.getByTestId("paw-points")).toHaveText(String(expected));
   await page.getByTestId("cat-room-open").click();
   await expect(page.getByTestId("cat-grid")).toBeVisible();
   const grid = await page.getByTestId("cat-grid").boundingBox();

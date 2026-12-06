@@ -27,7 +27,7 @@ CI でも走る。新しく画面の上下に並ぶ部品を足したら、`e2e/
 npm run build && npm run visual-check
 ```
 
-`.visual-check/` に 5サイズ × 3難易度 のPNGができる（gitignore 済み）。
+`.visual-check/` に 5サイズ × （ホーム・レベル一覧・3難易度のプレイ画面）のPNGができる（gitignore 済み）。
 Read で最低でも `phone-s-360x640`、`tablet-768x1024`、`desktop-l-1920x1080` を開き、次を見る:
 
 - 部品同士の重なり、はみ出し、切れた文字、不自然に大きい/小さい余白

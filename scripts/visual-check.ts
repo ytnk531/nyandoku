@@ -1,5 +1,5 @@
 /**
- * Screenshots of the play screen at phone / tablet / desktop sizes, for every difficulty,
+ * Screenshots of home, the level list and the play screen (every difficulty) at phone / tablet / desktop sizes,
  * so a change can be looked at the way players see it. Writes to .visual-check/ (gitignored).
  *
  *   npm run build && npm run visual-check                       # serves dist/ itself
@@ -49,21 +49,26 @@ try {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ultra-ramp");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
-    await page.goto(base);
-    await page.evaluate(() => document.fonts.ready);
-    for (const difficulty of DIFFICULTIES) {
-      if (difficulty !== "normal") {
-        await page.getByTestId("difficulty-menu").click();
-        await page.getByTestId(`difficulty-option-${difficulty}`).click();
-      }
-      await page.getByTestId("board").waitFor();
+    const shoot = async (name: string) => {
+      await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(400);
-      const file = `${OUT}/${viewport.name}-${viewport.width}x${viewport.height}-${difficulty}.png`;
+      const file = `${OUT}/${viewport.name}-${viewport.width}x${viewport.height}-${name}.png`;
       await page.screenshot({ path: file });
       console.log(file);
+    };
+    await page.goto(`${base}/#/`);
+    await page.getByTestId("home-screen").waitFor();
+    await shoot("home");
+    await page.goto(`${base}/#/levels/normal`);
+    await page.getByTestId("levels-screen").waitFor();
+    await shoot("levels");
+    for (const difficulty of DIFFICULTIES) {
+      await page.goto(`${base}/#/play/${difficulty}-1`);
+      await page.getByTestId("board").waitFor();
+      await shoot(difficulty);
     }
     await page.close();
   }

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { autoMarkOff, touchTap } from "./helpers.ts";
+import { autoMarkOff, storedPoints, touchTap } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
@@ -12,10 +12,10 @@ if (!puzzle) throw new Error("normal-1 is missing");
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ultra-ramp");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
 });
@@ -106,7 +106,7 @@ test("違うねこで煮干しが減り、3回でゲームオーバー、もう�
   await expect(page.getByTestId(wrong[0]!)).toHaveAttribute("data-state", "mark");
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "2");
   await expect(page.locator("[data-testid='life-heart'][data-filled='true']")).toHaveCount(2);
-  await expect(page.getByTestId("paw-points")).toHaveText("0");
+  expect(await storedPoints(page)).toBe(0);
   await page.screenshot({ path: artifactShot("lives-hearts-pixel7.png") });
 
   await page.getByTestId("undo").click();
@@ -126,7 +126,7 @@ test("違うねこで煮干しが減り、3回でゲームオーバー、もう�
   await expect(overCat).toHaveAttribute("src", /cat-worried/);
   await expect(page.getByTestId("game-over").locator("[data-mood='worry']")).toBeVisible();
   await expect(page.getByTestId("rating-row")).toHaveCount(0);
-  await expect(page.getByTestId("paw-points")).toHaveText("0");
+  expect(await storedPoints(page)).toBe(0);
 
   const frozen = await page.getByTestId(wrong[2]!).getAttribute("data-state");
   await touchTap(page, wrong[2]!, 2);
@@ -154,16 +154,18 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ultra-ramp");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByTestId("board")).toBeVisible();
   await page.screenshot({ path: artifactShot("play-360.png") });
   for (const id of wrongCells(puzzle, 3)) await touchTap(page, id, 2);
   await expect(page.getByTestId("game-over")).toBeVisible();
   await expectNoOverlap(page);
   await page.screenshot({ path: artifactShot("lives-game-over-360.png") });
+  await page.getByTestId("to-levels").click();
+  await expect(page.getByTestId("levels-screen")).toBeVisible();
   await context.close();
 });
 

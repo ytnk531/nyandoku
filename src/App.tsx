@@ -2,18 +2,24 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ACCESSORY_SHEET, AccessoryDebug } from "@nyandoku/accessory-sheet";
 import { AvatarProvider } from "./components/AvatarContext.tsx";
 import { EnvBadge } from "./components/EnvBadge.tsx";
+import { CatRoom } from "./components/CatRoom.tsx";
 import { GameScreen } from "./components/GameScreen.tsx";
+import { HomeScreen } from "./components/HomeScreen.tsx";
+import { LevelsScreen } from "./components/LevelsScreen.tsx";
+import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { unseenNotes, WhatsNew } from "./components/WhatsNew.tsx";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
-import { CATALOG, loadPack, metasFor } from "./game/catalog.ts";
+import { loadPack } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
 import { newTechniques, parseSeen } from "./game/technique-intro.ts";
 import { TechniqueIntro } from "./components/TechniqueIntro.tsx";
 import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
-import { ensureLegacyPacks, loadSave, recordClear, replaceSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
+import { canOpen, metaById, shop } from "./progress.ts";
+import { buyAccessory, buyAvatar, ensureLegacyPacks, loadSave, recordClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 // The ?demo= pages are for checking effects on staging; players never open
 // them, so they stay out of the first download.
@@ -31,8 +37,11 @@ function demoFromLocation(): Demo {
 
 export default function App() {
   const [save, setSave] = useState<SaveFile>(() => loadSave());
+  const { route, back } = useRoute();
+  const routeKey = routeHash(route);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
-  const [resumed, setResumed] = useState(() => Boolean(loadSave().lastPuzzleId));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && readItem(RULES_KEY) !== "1");
   const [demo, setDemo] = useState<Demo>(demoFromLocation);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -45,18 +54,31 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // Every screen change re-reads the save (the play screen writes its board straight to
+  // storage) and opens the puzzle a play address names, once the save allows it.
   useEffect(() => {
+    setSave(loadSave());
+    window.scrollTo(0, 0);
+    if (route.name !== "play") return;
+    const meta = metaById(route.id);
+    if (!meta) {
+      navigate(HOME, { replace: true, back: null });
+      return;
+    }
+    if (!canOpen(loadSave(), meta)) {
+      navigate({ name: "levels", difficulty: meta.difficulty }, { replace: true, back: null });
+      return;
+    }
     let cancel = false;
-    const file = loadSave();
-    const meta = (file.lastPuzzleId && CATALOG.find((item) => item.id === file.lastPuzzleId)) || metasFor("normal")[0];
-    void loadPack(meta?.difficulty ?? "normal").then((pack) => {
-      if (cancel) return;
-      setPuzzle(pack.find((item) => item.id === meta?.id) ?? pack[0] ?? null);
+    void loadPack(meta.difficulty).then((pack) => {
+      if (!cancel) setPuzzle(pack.find((item) => item.id === meta.id) ?? null);
     });
     return () => {
       cancel = true;
     };
-  }, []);
+    // routeKey stands for route: the object is new on every history event.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey]);
 
   useEffect(() => {
     if (demo || rulesOpen) return;
@@ -98,8 +120,9 @@ export default function App() {
     setDemo(null);
   }
 
+  const playing = route.name === "play" && puzzle?.id === route.id ? puzzle : null;
   const notes = unseenNotes(readItem(NOTES_KEY));
-  const lessons = useMemo(() => (puzzle ? newTechniques(puzzle, techniquesSeen) : []), [puzzle, techniquesSeen]);
+  const lessons = useMemo(() => (playing ? newTechniques(playing, techniquesSeen) : []), [playing, techniquesSeen]);
   const showLessons = !demo && !rulesOpen && !(notesOpen && notes.length > 0) && lessons.length > 0;
 
   if (ACCESSORY_SHEET && hash === "#/debug/accessories") return <AccessoryDebug />;
@@ -117,36 +140,61 @@ export default function App() {
             <ConflictDemo onExit={leaveDemo} />
           )}
         </Suspense>
-      ) : !puzzle ? (
+      ) : route.name === "home" ? (
+        <HomeScreen
+          save={save}
+          onContinue={(id) => navigate({ name: "play", id })}
+          onDifficulty={(difficulty) => navigate({ name: "levels", difficulty })}
+          onRoom={() => setRoomOpen(true)}
+          onRules={() => setRulesOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+        />
+      ) : route.name === "levels" ? (
+        <LevelsScreen
+          key={route.difficulty}
+          difficulty={route.difficulty}
+          save={save}
+          onBack={() => goBackTo(HOME)}
+          onDifficulty={(difficulty) => navigate({ name: "levels", difficulty }, { replace: true })}
+          onPick={(id) => navigate({ name: "play", id })}
+          onRated={() => setSave(loadSave())}
+        />
+      ) : !playing ? (
         <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>
       ) : (
-        <GameScreen
-          key={puzzle.id}
-          puzzle={puzzle}
+        <PlayRoute puzzle={playing} back={back} save={save} setSave={setSave} onOpenSettings={() => setSettingsOpen(true)} />
+      )}
+      {roomOpen ? (
+        <CatRoom
           save={save}
-          resumed={resumed}
-          onPlay={(next) => {
-            setResumed(false);
-            setSave(loadSave());
-            setPuzzle(next);
+          onClose={() => setRoomOpen(false)}
+          onBuyCat={(id) => shop((file) => buyAvatar(file, id), () => setSave(loadSave()))}
+          onSelectCat={(id) => {
+            shop((file) => selectAvatar(file, id), () => setSave(loadSave()));
           }}
-          onClear={(elapsedMs, hintsUsed, mistakes) => {
-            updateSave((file) => {
-              recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);
-            });
-            setSave(loadSave());
+          onBuyItem={(id) => shop((file) => buyAccessory(file, id), () => setSave(loadSave()))}
+          onToggleItem={(id) => {
+            shop((file) => toggleAccessory(file, id), () => setSave(loadSave()));
           }}
+        />
+      ) : null}
+      {settingsOpen ? (
+        <SettingsDialog
+          save={save}
+          onSettings={patchSettings}
           onImport={async (raw) => {
             await ensureLegacyPacks(raw);
             const result = replaceSave(raw);
             setSave(result.save);
             return result.error;
           }}
-          onRated={() => setSave(loadSave())}
-          onRules={() => setRulesOpen(true)}
-          onSettings={patchSettings}
+          onRules={() => {
+            setSettingsOpen(false);
+            setRulesOpen(true);
+          }}
+          onClose={() => setSettingsOpen(false)}
         />
-      )}
+      ) : null}
       {demo ? null : (
         <RuleGuide
           open={rulesOpen}
@@ -169,5 +217,30 @@ export default function App() {
         />
       ) : null}
     </AvatarProvider>
+  );
+}
+
+/** The play screen, with its back button pointed at the screen the player came from. */
+function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Puzzle; back: Route | null; save: SaveFile; setSave: (save: SaveFile) => void; onOpenSettings: () => void }) {
+  const levels: Route = { name: "levels", difficulty: puzzle.difficulty };
+  const target = back ?? parentOf({ name: "play", id: puzzle.id }, () => puzzle.difficulty) ?? levels;
+  return (
+    <GameScreen
+      key={puzzle.id}
+      puzzle={puzzle}
+      save={save}
+      backLabel={target.name === "home" ? "ホーム" : "レベル一覧"}
+      onBack={() => goBackTo(target)}
+      onLevels={() => goBackTo(levels)}
+      onNext={(next) => navigate({ name: "play", id: next.id }, { replace: true })}
+      onClear={(elapsedMs, hintsUsed, mistakes) => {
+        updateSave((file) => {
+          recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);
+        });
+        setSave(loadSave());
+      }}
+      onRated={() => setSave(loadSave())}
+      onOpenSettings={onOpenSettings}
+    />
   );
 }

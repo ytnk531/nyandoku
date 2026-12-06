@@ -33,7 +33,7 @@ test("表情の見本が並ぶ", async ({ page }) => {
 
 test("新しくなったことを初回だけ出す", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("nyandoku-rules-seen", "1"));
-  await page.goto("/");
+  await page.goto("/#/play/normal-1");
   await expect(page.getByRole("dialog", { name: "ねこの顔と、クリアの祝いが変わりました" })).toBeVisible();
   await page.getByTestId("notes-close").click();
   await page.reload();

@@ -36,7 +36,7 @@ export async function openPuzzle(page: Page, puzzle: Puzzle) {
       cleared: priorClears(puzzle),
     }),
   );
-  await page.goto("/");
+  await page.goto(`/#/play/${puzzle.id}`);
   await expect(page.getByRole("heading", { name: levelTitle(puzzle), exact: true })).toBeVisible();
   await expect(page.getByTestId("board")).toBeVisible();
 }
@@ -105,6 +105,11 @@ export async function expectClearedAndNext(page: Page, puzzle: Puzzle, total: nu
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: levelTitle({ difficulty: puzzle.difficulty, level: puzzle.level + 1 }), exact: true })).toBeVisible();
   await expect(page.getByTestId("board")).toBeVisible();
+}
+
+/** Paw points in the stored save (the play screen doesn't show them; home does). */
+export async function storedPoints(page: Page): Promise<number> {
+  return page.evaluate(() => (JSON.parse(localStorage.getItem("nyandoku-save-v3") ?? "{}") as { wallet?: { points?: number } }).wallet?.points ?? 0);
 }
 
 /** Turn off "自動で×" so a test sees only the cells it taps. */
