@@ -74,7 +74,11 @@ test("遊び方は Escape でも閉じられ、次からは出ない", async ({ 
 
 test("タブの題名が今いる画面を表す", async ({ page }) => {
   await page.goto("/#/");
+  // Close the first-run rules once it is open: Escape pressed before it appears does nothing.
+  const rules = page.getByRole("dialog");
+  await expect(rules).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(rules).toHaveCount(0);
   await expect(page).toHaveTitle("にゃんどく");
   await page.goto("/#/techniques");
   await expect(page).toHaveTitle("手筋集 | にゃんどく");
