@@ -82,7 +82,11 @@ async function superseded(): Promise<boolean> {
   if (latestOnly && (await newerHeadWillDeploy())) return true;
   if (skipIfOlder) {
     const deployed = await deployedSha(site as Site);
-    if (deployed && deployed !== sha && isAncestor(sha, deployed)) {
+    if (deployed === sha) {
+      console.log(`::notice title=deploy ${site}::${sha.slice(0, 12)} はもう出ているので、出し直しません。`);
+      return true;
+    }
+    if (deployed && isAncestor(sha, deployed)) {
       console.log(`::notice title=deploy ${site}::${deployed.slice(0, 12)} の方が新しいので、${sha.slice(0, 12)} は出さずに終えます。`);
       return true;
     }

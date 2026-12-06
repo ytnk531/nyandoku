@@ -15,9 +15,10 @@ on:
     - cron: "0 14 * * *"
   workflow_dispatch:
 
-concurrency:
-  group: nyandoku-release-prod
-  cancel-in-progress: false
+# No concurrency group: several sessions dispatch this at once, and a queued run that a newer
+# one replaces ends as "cancelled", which reads like a failed release. Runs may overlap instead;
+# deploy-site.ts --skip-if-older never puts production back to an older commit, and doesn't
+# publish a commit that is already live.
 
 permissions:
   contents: read
@@ -85,7 +86,7 @@ jobs:
           VITE_STATS_SITE: ${{ vars.STATS_SITE }}
 
       - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
-        run: npx tsx scripts/deploy-site.ts --site=nyandoku
+        run: npx tsx scripts/deploy-site.ts --site=nyandoku --skip-if-older
         env:
           DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
 
