@@ -33,3 +33,4 @@ blob-report
 
 # Screenshots and charts from e2e and npm run check (npm run docs:images writes docs/ instead)
 .artifacts/
+.polish-build/

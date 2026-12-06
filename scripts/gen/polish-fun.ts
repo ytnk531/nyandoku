@@ -1,0 +1,123 @@
+/**
+ * Raise the remembered fun ("ねこ心拍", src/game/experience.ts) of the puzzles that are in the
+ * packs now, by moving region borders from each current puzzle. A puzzle is replaced only when
+ * the new board still meets its level's spec (same key technique, counts and climaxes, no
+ * trial), keeps the board size, givens and the older deduce.ts tier (points and quotas use it),
+ * and gains at least MIN_GAIN fun. The level ID stays; the old board's hash becomes an alias of
+ * the new one, so clears carry over and only an unfinished board of a changed puzzle restarts.
+ *
+ *   PARTS=4 PART=0 npx tsx scripts/gen/polish-fun.ts make   # one of 4 parallel workers
+ *   npx tsx scripts/gen/polish-fun.ts apply                 # writes packs, index, aliases, scores
+ *   npx tsx scripts/build-ladder.ts && npx tsx scripts/gen/build-human.ts rescore
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { canonicalKey } from "../../src/game/canonical.ts";
+import { scorePuzzle } from "../../src/game/evaluate.ts";
+import { scoreHuman, specFor, specGap } from "../../src/game/human-score.ts";
+import { minRegionFor } from "../../src/game/opening.ts";
+import { mulberry32 } from "../../src/game/rng.ts";
+import type { Difficulty, Puzzle } from "../../src/game/types.ts";
+import { legalLater } from "./human-climb.ts";
+import { flipBorder } from "./shape-move.ts";
+
+const root = resolve(import.meta.dirname, "../..");
+const data = resolve(root, "src/data");
+const work = resolve(root, ".polish-build");
+const MIN_GAIN = Number(process.env.MIN_GAIN ?? 5);
+const STEPS = Number(process.env.STEPS ?? 2500);
+const SEEDS = Number(process.env.SEEDS ?? 4);
+const PACKS = ["normal", "hard", "ultra"] as const;
+
+/** Old normal 1–10 were played by a person and found hard but fun: keep them as they are. */
+const PLAYTESTED = new Set(Array.from({ length: 10 }, (_, i) => `normal-${i + 1}`));
+
+type Made = { id: string; from: number; to: number; puzzle: Puzzle };
+
+const command = process.argv[2];
+if (command === "make") make();
+else if (command === "apply") apply();
+else {
+  console.error("usage: polish-fun.ts make | apply");
+  process.exit(1);
+}
+
+function packOf(difficulty: Difficulty): Puzzle[] {
+  return (JSON.parse(readFileSync(resolve(data, `puzzles-${difficulty}.json`), "utf8")) as Puzzle[]).sort((a, b) => a.level - b.level);
+}
+
+function make() {
+  const parts = Number(process.env.PARTS ?? 1);
+  const part = Number(process.env.PART ?? 0);
+  const all = PACKS.flatMap((difficulty) => packOf(difficulty));
+  const taken = new Set(all.map((puzzle) => canonicalKey(puzzle)));
+  const slots = all.filter((puzzle) => puzzle.level > 5 && !PLAYTESTED.has(puzzle.id));
+  const made: Made[] = [];
+  slots.forEach((slot, index) => {
+    if (index % parts !== part) return;
+    const spec = specFor(slot.difficulty, slot.level)!;
+    const tier = scorePuzzle(slot).tier;
+    const minRegion = minRegionFor(slot.difficulty, slot.level);
+    const start = scoreHuman(slot).fun;
+    let best: { puzzle: Puzzle; fun: number } | null = null;
+    for (let seed = 0; seed < SEEDS; seed += 1) {
+      const rng = mulberry32(9_100_000 + index * 101 + seed);
+      let current = slot;
+      let fun = start;
+      for (let step = 0; step < STEPS; step += 1) {
+        const next = flipBorder(current, rng.int(current.regions.length), minRegion);
+        if (!next || !legalLater(next, minRegion)) continue;
+        const scores = scoreHuman(next);
+        if (!scores.solved || scores.trials > 0 || specGap(scores, spec) !== 0) continue;
+        // Mostly uphill, with a small chance to cross a shallow dip.
+        if (scores.fun >= fun || (scores.fun > fun - 5 && rng.next() < 0.08)) {
+          current = next;
+          fun = scores.fun;
+          if ((!best || fun > best.fun) && fun >= start + MIN_GAIN && scorePuzzle(next).tier === tier && !taken.has(canonicalKey(next))) {
+            best = { puzzle: next, fun };
+          }
+        }
+      }
+    }
+    console.error(`${slot.id} fun ${start} -> ${best ? best.fun : "kept"}`);
+    if (best) made.push({ id: slot.id, from: start, to: best.fun, puzzle: { ...best.puzzle, id: slot.id, difficulty: slot.difficulty, level: slot.level } });
+  });
+  mkdirSync(work, { recursive: true });
+  writeFileSync(resolve(work, `part${part}.json`), JSON.stringify(made));
+}
+
+function apply() {
+  const made = readdirSync(work)
+    .filter((name) => /^part\d+\.json$/.test(name))
+    .flatMap((name) => JSON.parse(readFileSync(resolve(work, name), "utf8")) as Made[]);
+  if (made.length === 0) throw new Error("run make first");
+  const byId = new Map(made.map((item) => [item.id, item]));
+  const index = JSON.parse(readFileSync(resolve(data, "catalog-index.json"), "utf8")) as { id: string; hash: string }[];
+  const aliases = JSON.parse(readFileSync(resolve(data, "puzzle-aliases.json"), "utf8")) as Record<string, string>;
+  const seen = new Set<string>();
+  let replaced = 0;
+  for (const difficulty of PACKS) {
+    const pack = packOf(difficulty).map((puzzle) => {
+      const item = byId.get(puzzle.id);
+      if (!item || PLAYTESTED.has(puzzle.id)) return puzzle;
+      const oldHash = canonicalKey(puzzle);
+      const hash = canonicalKey(item.puzzle);
+      if (seen.has(hash)) return puzzle;
+      seen.add(hash);
+      // Keep earlier aliases pointing at the newest board, then alias the board being replaced.
+      for (const [from, to] of Object.entries(aliases)) if (to === oldHash) aliases[from] = hash;
+      aliases[oldHash] = hash;
+      const entry = index.find((meta) => meta.id === puzzle.id);
+      if (!entry) throw new Error(`catalog-index.json has no ${puzzle.id}`);
+      entry.hash = hash;
+      replaced += 1;
+      console.log(`${puzzle.id} fun ${item.from} -> ${item.to}`);
+      return item.puzzle;
+    });
+    writeFileSync(resolve(data, `puzzles-${difficulty}.json`), JSON.stringify(pack));
+  }
+  writeFileSync(resolve(data, "catalog-index.json"), JSON.stringify(index));
+  writeFileSync(resolve(data, "puzzle-aliases.json"), `${JSON.stringify(aliases, null, 2)}\n`);
+  console.log(`replaced ${replaced}; now run scripts/build-ladder.ts and build-human.ts rescore`);
+  if (!existsSync(resolve(data, "ladder.json"))) throw new Error("ladder.json missing");
+}

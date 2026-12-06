@@ -1,5 +1,6 @@
-import { shapeScore } from "./evaluate.ts";
-import { HUMAN_TIER, traceHuman, type HumanMove, type HumanTechnique, type HumanTrace } from "./human.ts";
+import { humanEffort } from "./effort.ts";
+import { experienceOf } from "./experience.ts";
+import { HUMAN_TIER, traceHuman, type HumanTechnique, type HumanTrace } from "./human.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
 /**
@@ -67,6 +68,8 @@ const EFFORT_CAP: Record<KeyTechnique, number> = {
   "nested-trial": 80,
 };
 
+export { humanEffort };
+
 export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle)): HumanScores {
   const moves = trace.moves.filter((move) => move.technique !== "memo");
   let key: KeyTechnique | null = null;
@@ -116,72 +119,10 @@ export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle
   // The technique sets the floor; how much searching it takes places the puzzle inside its band.
   const difficulty = key === null ? 0 : Math.round(FLOOR[key] + BAND[key] * clamp(humanEffort(puzzle, trace) / EFFORT_CAP[key]));
 
-  const size = puzzle.size;
-  const variety = new Set(moves.map((move) => (move.technique === "count-n" ? "count-2" : move.technique))).size;
-  const fun = Math.round(
-    100 *
-      clamp(
-        0.32 * clamp(climaxes / 3) +
-          0.14 * clamp(bottlenecks / 2) +
-          0.14 * clamp((variety - 1) / 4) +
-          0.16 * (1 - clamp((longestEasyRun - size * 0.6) / (size * 1.2))) +
-          0.1 * (lastKeyAt >= 0.5 ? 1 : lastKeyAt * 2) +
-          0.14 * shapeScore(puzzle) -
-          0.25 * trials,
-      ),
-  );
+  // Fun is the simulated player's remembered fun (experience.ts, "ねこ心拍").
+  const fun = experienceOf(puzzle, trace).fun;
 
   return { solved: trace.solved, key, difficulty, fun, keyMoves, climaxes, bottlenecks, longestEasyRun, widestCount, trials, lastKeyAt };
-}
-
-/**
- * How much searching a person does, on one scale for every technique. Each move costs what
- * its technique takes to spot (counting more colors at once costs more), divided by the
- * square root of how many such moves were on the board at once: one hidden move is the
- * hardest to find. A move that carries on the same scan as the one before (the same technique,
- * with one fewer left) costs a quarter, since the player is already looking there. A bigger
- * board takes longer to scan, by (size / 8)^1.5.
- *
- * Old normal 6–10 felt hard in play: 12–16 attack and lock moves, often the only one
- * available, right after five 6×6 boards solved by singles alone. Their effort (4–6) sits far
- * above the introduction (under 1). Counting five colors costs twice counting three, so
- * the count-n puzzles, which the old score put at 67–69 together, now spread out.
- */
-export function humanEffort(puzzle: Pick<Puzzle, "size">, trace: HumanTrace): number {
-  let effort = 0;
-  let prev: HumanMove | null = null;
-  for (const move of trace.moves) {
-    if (move.technique === "memo") continue;
-    let cost = spotCost(move) / Math.sqrt(Math.max(1, move.options));
-    if (prev && prev.technique === move.technique && move.options === prev.options - 1) cost *= SAME_SCAN;
-    effort += cost;
-    prev = move;
-  }
-  return effort * (puzzle.size / 8) ** 1.5;
-}
-
-const SAME_SCAN = 0.25;
-
-/** What one move takes to spot, before dividing by how many were on the board. */
-function spotCost(move: HumanMove): number {
-  switch (move.technique) {
-    case "memo":
-    case "single":
-      return 0;
-    case "lock":
-      return 0.4;
-    case "attack":
-      return 1;
-    case "count-2":
-      return 3;
-    case "count-n":
-      return 3 + 2.5 * ((move.span ?? 3) - 2);
-    case "short-trial":
-      return 12;
-    case "long-trial":
-    case "nested-trial":
-      return 20;
-  }
 }
 
 /** What a level is built to need. Levels 1–5 are the easy introduction. */
