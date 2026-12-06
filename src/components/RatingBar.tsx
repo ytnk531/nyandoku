@@ -102,7 +102,7 @@ export function RatingBar({ value, reasons, text, onRate, onReasons, onText }: R
           value={draftText}
           maxLength={200}
           placeholder="任意です"
-          className="mt-1 h-8 w-full rounded-full bg-white px-3 text-xs font-bold text-[#3d302c] ring-1 ring-[#e7dacf] outline-none"
+          className="mt-1 h-8 w-full rounded-full bg-white px-3 text-xs font-bold text-[#3d302c] ring-1 ring-[#e7dacf] outline-none focus:ring-2 focus:ring-[#8d5e4a]"
           onChange={(event) => {
             const next = event.target.value.slice(0, 200);
             setDraftText(next);

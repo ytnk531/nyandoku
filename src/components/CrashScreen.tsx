@@ -1,4 +1,6 @@
 import { Component, type ReactNode } from "react";
+import { STORAGE_KEY } from "../env.ts";
+import { readItem } from "../local-store.ts";
 
 type Props = { children: ReactNode };
 type State = { failed: boolean };
@@ -6,7 +8,9 @@ type State = { failed: boolean };
 /**
  * Last line of defence: an exception while rendering would otherwise leave a
  * blank page. The save lives in localStorage and IndexedDB, so reloading is
- * safe and is what we offer.
+ * safe and is what we offer first. If one screen keeps failing, home is a way
+ * around it, and the raw save can be written out as it is, without parsing,
+ * so a copy survives even when the save itself is what breaks.
  */
 export class CrashScreen extends Component<Props, State> {
   state: State = { failed: false };
@@ -21,6 +25,7 @@ export class CrashScreen extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children;
+    const saved = readItem(STORAGE_KEY);
     return (
       <main role="alert" data-testid="crash-screen" className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
         <p className="text-lg font-black text-[#3d302c]">うまく表示できませんでした</p>
@@ -28,7 +33,29 @@ export class CrashScreen extends Component<Props, State> {
         <button type="button" className="h-11 rounded-full bg-[#3d302c] px-6 text-sm font-black text-white" onClick={() => window.location.reload()}>
           読み込み直す
         </button>
+        <button type="button" data-testid="crash-home" className="h-11 rounded-full bg-white px-6 text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf]" onClick={openHome}>
+          ホームから開き直す
+        </button>
+        {saved ? (
+          <button type="button" data-testid="crash-save" className="h-11 rounded-full bg-white px-6 text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf]" onClick={() => downloadSave(saved)}>
+            セーブデータをファイルに保存
+          </button>
+        ) : null}
       </main>
     );
   }
+}
+
+function openHome() {
+  window.location.hash = "#/";
+  window.location.reload();
+}
+
+function downloadSave(json: string) {
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "nyandoku-save.json";
+  link.click();
+  URL.revokeObjectURL(url);
 }
