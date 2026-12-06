@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { boardKey, countOpen, count, countUrl, dayBand, levelPath, setStatsSender, shouldAsk, statsSite, timeBand, writeConsent } from "../src/stats.ts";
 
 const SITE = "https://example.goatcounter.com";
@@ -23,6 +23,7 @@ describe("opt-in anonymous counts", () => {
   it("names paths by ladder step, with coarse time bands", () => {
     expect(levelPath(23, "start")).toBe("/level/023/start");
     expect(levelPath(23, "clear", 4 * 60000)).toBe("/level/023/clear/3-5m");
+    expect(levelPath(23, "stall", 90000, "k3x9ab")).toBe("/level/023/k3x9ab/stall/1-2m");
     expect(levelPath(23, "start", undefined, "k3x9ab")).toBe("/level/023/k3x9ab/start");
     expect(boardKey("0,0,1#1")).toMatch(/^[0-9a-z]{6}$/);
     expect(levelPath("daily", "clear", 30000)).toBe("/daily/clear/0-1m");
@@ -51,5 +52,23 @@ describe("opt-in anonymous counts", () => {
   it("does not count opens when the build has no site", () => {
     writeConsent("yes");
     expect(countOpen("2026-12-01T00:00:00.000Z", new Date("2026-12-06T12:00:00Z"))).toBe(false);
+  });
+});
+
+describe("the longest stall", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("goes with a ladder clear, in the clear-time bands", async () => {
+    vi.stubEnv("VITE_STATS_SITE", SITE);
+    vi.resetModules();
+    const stats = await import("../src/stats.ts");
+    const playlog = await import("../src/playlog.ts");
+    stats.writeConsent("yes");
+    const sent: string[] = [];
+    stats.setStatsSender((url) => sent.push(new URL(url).searchParams.get("p") ?? ""));
+    playlog.logPlay({ id: "normal-1", difficulty: "normal", level: 1, size: 6, stableId: "s" }, "w", 90_000, 240_000);
+    stats.setStatsSender(null);
+    expect(sent.some((path) => /^\/level\/\d{3}\/\w+\/clear\/3-5m$/.test(path))).toBe(true);
+    expect(sent.some((path) => /^\/level\/\d{3}\/\w+\/stall\/1-2m$/.test(path))).toBe(true);
   });
 });

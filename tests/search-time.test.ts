@@ -4,7 +4,7 @@ import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
 import ultraPack from "../src/data/puzzles-ultra.json";
 import { traceHuman } from "../src/game/human.ts";
-import { DEFAULT_PARAMS, moveSearchTimes, searchTime, type SearchParams } from "../src/game/search-time.ts";
+import { DEFAULT_PARAMS, huntSearchTimes, moveSearchTimes, searchTime, type SearchParams } from "../src/game/search-time.ts";
 import type { Puzzle } from "../src/game/types.ts";
 
 const puzzles = [...normalPack, ...hardPack, ...ultraPack] as Puzzle[];
@@ -59,5 +59,17 @@ describe("search time (simulated scanning)", () => {
         expect(spearman(base, varied)).toBeGreaterThan(0.9);
       }
     }
+  });
+});
+
+describe("hunts", () => {
+  it("split the search time at each cat and add up to the whole before the last cat", () => {
+    const puzzle = (normalPack as Puzzle[]).find((p) => p.id === "normal-9")!;
+    const trace = traceHuman(puzzle, { trials: false });
+    const hunts = huntSearchTimes(puzzle, trace);
+    expect(hunts.length).toBe(trace.moves.filter((m) => m.cats.length > 0).length);
+    expect(hunts.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(searchTime(puzzle, trace) + 1e-9);
+    // normal-9 opens with a long hunt before its first cat.
+    expect(hunts[0]).toBe(Math.max(...hunts));
   });
 });

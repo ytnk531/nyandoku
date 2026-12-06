@@ -16,6 +16,26 @@ export function searchTime(puzzle: Puzzle, trace: HumanTrace, params: SearchPara
   return moveSearchTimes(puzzle, trace, params).reduce((sum, time) => sum + time, 0);
 }
 
+/**
+ * searchTime of each hunt: the moves from one cat (or the start) up to and including the next
+ * move that places a cat. Moves after the last cat are left out. The largest is the hardest hunt,
+ * the longest a player goes without a new cat; the anonymous counts send the real one with each
+ * clear (src/stats.ts "stall").
+ */
+export function huntSearchTimes(puzzle: Puzzle, trace: HumanTrace, params: SearchParams = DEFAULT_PARAMS): number[] {
+  const times = moveSearchTimes(puzzle, trace, params);
+  const hunts: number[] = [];
+  let sum = 0;
+  trace.moves.forEach((move, index) => {
+    sum += times[index] ?? 0;
+    if (move.cats.length > 0) {
+      hunts.push(sum);
+      sum = 0;
+    }
+  });
+  return hunts;
+}
+
 /** searchTime move by move, in trace order; memo moves take 0. */
 export function moveSearchTimes(puzzle: Puzzle, trace: HumanTrace, params: SearchParams = DEFAULT_PARAMS): number[] {
   const spots = scanSpots(puzzle, trace);

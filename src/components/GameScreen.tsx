@@ -123,8 +123,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const report = evaluateBoard(puzzle, cats);
   const rightCats = rightCatCount(puzzle, cats);
   // Game time of the last new right cat (or a hint, or the start): how long the player has gone without progress.
-  const [progress, setProgress] = useState(() => ({ count: rightCats, at: initial.elapsedMs }));
-  if (rightCats !== progress.count) setProgress({ count: rightCats, at: rightCats > progress.count ? shown : progress.at });
+  // `longest` is the longest such stretch that ended in a right cat this visit: the hardest hunt, sent with the clear.
+  const [progress, setProgress] = useState(() => ({ count: rightCats, at: initial.elapsedMs, longest: 0 }));
+  if (rightCats !== progress.count) {
+    const found = rightCats > progress.count;
+    setProgress({ count: rightCats, at: found ? shown : progress.at, longest: found ? Math.max(progress.longest, shown - progress.at) : progress.longest });
+  }
+  const longestStall = useRef(0);
+  longestStall.current = rightCats > progress.count ? Math.max(progress.longest, shown - progress.at) : progress.longest;
   const conflictSet = new Set(report.conflictCells);
   const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives });
   if (!report.solved) seenUnsolved.current = true;
@@ -367,7 +373,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
         : "クリアしました。準備ができたら次のレベルへ進みましょう。",
     );
-    logPlay(playRef(puzzle), "w", undefined, frozen);
+    logPlay(playRef(puzzle), "w", Math.round(longestStall.current), frozen);
     onClear(frozen, live.current.hintsUsed, live.current.mistakes);
   }, [puzzle, onClear, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
 
@@ -678,7 +684,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setElapsedMs(0);
     setRunningSince(null);
     setHintsUsed(0);
-    setProgress({ count: rightCatCount(puzzle, placedCats(puzzle, blank)), at: 0 });
+    setProgress({ count: rightCatCount(puzzle, placedCats(puzzle, blank)), at: 0, longest: 0 });
     setLives(STARTING_LIVES);
     setMistakes(0);
     setAhaCount(0);

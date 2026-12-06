@@ -72,12 +72,16 @@ export function dayBand(days: number): string {
   return "day-30+";
 }
 
-export type LevelEvent = "start" | "clear" | "over" | "hint";
+export type LevelEvent = "start" | "clear" | "over" | "hint" | "stall";
 
-/** The counted path: /level/023/k3x9ab/clear/3-5m, /daily/start, ... */
-export function levelPath(step: number | "daily", event: LevelEvent, clearMs?: number, key?: string): string {
+/**
+ * The counted path: /level/023/k3x9ab/clear/3-5m, /daily/start, ... A "stall" is sent with a clear:
+ * the longest stretch without a new right cat, in the same bands as the clear time
+ * (/level/023/k3x9ab/stall/1-2m). It checks the difficulty model's hardest hunt per level.
+ */
+export function levelPath(step: number | "daily", event: LevelEvent, ms?: number, key?: string): string {
   const base = step === "daily" ? "/daily" : `/level/${String(step).padStart(3, "0")}${key ? `/${key}` : ""}`;
-  return event === "clear" && clearMs !== undefined ? `${base}/clear/${timeBand(clearMs)}` : `${base}/${event}`;
+  return (event === "clear" || event === "stall") && ms !== undefined ? `${base}/${event}/${timeBand(ms)}` : `${base}/${event}`;
 }
 
 export function countUrl(site: string, path: string): string {

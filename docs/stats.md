@@ -10,6 +10,7 @@
 | --- | --- |
 | `/level/023/k3x9ab/start` | はしごのレベルの挑戦を始めた（新しい挑戦のとき1回） |
 | `/level/023/k3x9ab/clear/3-5m` | クリアした。時間は幅（0-1, 1-2, 2-3, 3-5, 5-7, 7-10, 10-15, 15-20, 20-30, 30-40, 40m+） |
+| `/level/023/k3x9ab/stall/1-2m` | クリアといっしょに。その挑戦で、新しい正しいねこを置かずにいちばん長く手が止まった時間（ゲーム内の時間。ヒントでも数え直す）。幅はクリア時間と同じ。はしごのレベルだけ |
 | `/level/023/k3x9ab/over` | 煮干しが切れた |
 | `/level/023/k3x9ab/hint` | ヒントを使った |
 | `/daily/start`・`/daily/clear/<幅>` | 今日の1問 |
@@ -38,7 +39,8 @@
 
 - レベル l にたどり着く割合 ≈ `/level/l/start` の訪問者数 ÷ `/level/001/start` の訪問者数。
 - 1面の時間 ≈ `/level/l/clear/*` の幅の分布。予測（docs/kpi-model.md）と比べて、humanEffort の係数を直す。
+- いちばん長い探し ≈ `/level/l/stall/*` の幅の分布。難しさのモデルの「いちばん長い探し」（`huntSearchTimes` の最大）と1面全体の探索時間の、どちらに近いかを見る。行き詰まりでヒントが光るまでの時間（src/game/stuck.ts）の、探索時間1あたりの秒もここから合わせる。
 - クリアせずにやめた挑戦 ≈ start − clear − over。
 - 戻ってくる人 ≈ `/app/open/day-*` の幅ごとの数。
 
-`npx tsx scripts/stats-report.ts <GoatCounter の CSV 書き出し>` が、上の数をレベルごとの表にし、予測との比を出し、秒 ≈ a·尺度 + b·置くねこの数 + c·マスの数 を searchTime と humanEffort の両方で当てはめて、どちらの難しさの尺度が実際の解く時間をよく説明するかを誤差で比べる。CSV は GoatCounter の Settings → Export、または API `POST /api/v0/export` で取れる。
+`npx tsx scripts/stats-report.ts <GoatCounter の CSV 書き出し>` が、上の数をレベルごとの表にし、予測との比を出し、秒 ≈ a·尺度 + b·置くねこの数 + c·マスの数 を searchTime と humanEffort の両方で当てはめて、どちらの難しさの尺度が実際の解く時間をよく説明するかを誤差で比べる。続けて、いちばん長く手が止まった時間（stall）とモデルのいちばん長い探し・1面全体の探索時間との順位相関と、探索時間1あたりの秒を出す。CSV は GoatCounter の Settings → Export、または API `POST /api/v0/export` で取れる。
