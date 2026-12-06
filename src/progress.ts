@@ -140,3 +140,14 @@ export function clearsToNextUnlock(save: SaveFile): number | null {
   }
   return null;
 }
+
+/** Where the puzzle's chapter stands once `puzzleId` counts as cleared: levels left to clear in it, of how many. */
+export function chapterStanding(save: SaveFile, puzzleId: string): { chapter: Chapter; left: number; total: number } | null {
+  const meta = metaById(puzzleId);
+  if (!meta) return null;
+  const { levels, clearedIds } = progressFor(save, meta.chapter, puzzleId);
+  return { chapter: meta.chapter, left: levels.length - clearedIds.size, total: levels.length };
+}
+
+/** Within this many levels of a chapter's end, the clear screen counts down to it. */
+export const CHAPTER_COUNTDOWN = 5;

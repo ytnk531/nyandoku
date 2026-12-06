@@ -43,3 +43,17 @@ describe("clears to the next unlock", () => {
     expect(clearsToNextUnlock(save)).toBeNull();
   });
 });
+
+describe("chapter standing", () => {
+  it("counts the levels left in the puzzle's chapter, this clear included", async () => {
+    const { chapterStanding } = await import("../src/progress.ts");
+    const { emptySave } = await import("../src/storage.ts");
+    const { metasForChapter } = await import("../src/game/catalog.ts");
+    const intro = metasForChapter("intro");
+    const save = emptySave();
+    expect(chapterStanding(save, intro[0]!.id)).toEqual({ chapter: "intro", left: intro.length - 1, total: intro.length });
+    for (const meta of intro.slice(0, -1)) save.progress.cleared[meta.hash] = { firstClearedAt: "2026-12-06T00:00:00.000Z" };
+    expect(chapterStanding(save, intro.at(-1)!.id)?.left).toBe(0);
+    expect(chapterStanding(save, "no-such-id")).toBeNull();
+  });
+});

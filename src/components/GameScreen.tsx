@@ -1,7 +1,7 @@
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { chapterOf, nextMeta } from "../game/catalog.ts";
-import { CHAPTER_LABEL } from "../game/chapters.ts";
+import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
 import { awardFor } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
@@ -14,7 +14,7 @@ import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/r
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
 import { isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
-import { clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
+import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
@@ -631,6 +631,17 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const newly = report.solved && !wasCleared && !daily ? opensOnClear(save, puzzle.id) : 0;
   const upcoming = daily ? undefined : nextMeta(puzzle.id);
   const toUnlock = report.solved && !daily ? clearsToNextUnlock(save) : null;
+  const standing = report.solved && !daily ? chapterStanding(save, puzzle.id) : null;
+  const chapterLine =
+    standing === null
+      ? null
+      : standing.left === 0
+        ? wasCleared
+          ? null
+          : `第${chapterNumber(standing.chapter)}章「${CHAPTER_LABEL[standing.chapter]}」をすべてクリアしました！`
+        : standing.left <= CHAPTER_COUNTDOWN
+          ? `あと${standing.left}面で、第${chapterNumber(standing.chapter)}章「${CHAPTER_LABEL[standing.chapter]}」をすべてクリアです。`
+          : null;
   const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
   const gained = daily ? (report.solved ? daily.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
@@ -802,12 +813,17 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       {report.solved ? (
         <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]">
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {!playing && chapterLine && (newly === 0 || standing?.left === 0) ? (
+              <p data-testid="chapter-goal" data-left={standing?.left} className="text-center text-[11px] font-bold leading-4 text-[#23735a]">
+                {chapterLine}
+              </p>
+            ) : null}
             {!playing && newly > 0 ? (
               <p data-testid="unlocked-note" className="text-center text-[11px] font-bold leading-4 text-[#23735a]">
                 新たに{newly}個のレベルが解放されました。
               </p>
             ) : null}
-            {!playing && !daily && newly === 0 && toUnlock !== null ? (
+            {!playing && !daily && newly === 0 && toUnlock !== null && !chapterLine ? (
               <p data-testid="next-unlock" className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
                 あと{toUnlock}面クリアで、次の10レベルが開きます。
               </p>

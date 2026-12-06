@@ -65,6 +65,17 @@ const SCENES: Scene[] = [
     },
   },
   {
+    name: "クリア 章の最後の1面",
+    open: async (page) => {
+      const introLast = LADDER[9]!;
+      await visit(page, `/#/play/${introLast}`, saveWith(LADDER.slice(0, 9)));
+      await placeSolution(page, byId(introLast));
+      await finishCelebration(page);
+      await expect(page.getByTestId("chapter-goal")).toBeVisible();
+      await expect(page.getByTestId("unlocked-note")).toBeVisible();
+    },
+  },
+  {
     name: "ゲームオーバー",
     open: async (page) => {
       await visit(page, `/#/play/${first.id}`);
