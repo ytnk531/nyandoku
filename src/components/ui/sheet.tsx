@@ -1,5 +1,6 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useState, type ReactNode } from "react";
+import { useBackToClose } from "../../back-close.ts";
 import { cn } from "../../lib/utils.ts";
 
 type SheetProps = {
@@ -17,12 +18,13 @@ type SheetProps = {
 /**
  * A modal sheet over the current screen. Built on Radix Dialog, so focus moves into it and
  * stays there, Escape closes it, the screen behind is hidden from screen readers, and focus
- * returns to where it was. A tap on the dimmed area does not close it (first-run guides
+ * returns to where it was. The phone's back gesture closes it too (see back-close.ts). A tap on the dimmed area does not close it (first-run guides
  * would vanish on a stray tap). Give it exactly one SheetTitle.
  */
 export function Sheet({ onClose, children, className, overlayClassName, ...rest }: SheetProps) {
   // Sheets open from state, not from a Radix Trigger, so remember the opener ourselves.
   const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
+  useBackToClose(onClose);
   return (
     <DialogPrimitive.Root
       open
