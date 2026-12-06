@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { finishCelebration, LADDER, levelTitle, placeSolution } from "./helpers.ts";
+import { finishCelebration, LADDER, levelTitle, placeSolution, saveWith } from "./helpers.ts";
+import { skipIntros } from "./seen.ts";
 import { artifactShot } from "./shots.ts";
 
 const puzzles = (["normal", "hard", "ultra"] as const).flatMap(
@@ -77,4 +78,24 @@ test("初めてのクリアでポイントが増え、選んだねこと小物�
   await expect(page.locator("[data-avatar='chatora']").first()).toBeVisible();
   await expect(page.locator("[data-item='collar-red-bell']").first()).toBeVisible();
   await expect(page.getByTestId("paw-points")).toHaveText(String(expected - 80 - 40));
+});
+
+test("ねこ部屋の確認を閉じたり解放したりすると、フォーカスは選んだねこに戻る", async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript((payload) => localStorage.setItem("nyandoku-save-v3", payload), saveWith(LADDER.slice(0, 1), { wallet: { points: 5000, earnedLog: [] } }));
+  await page.goto("/#/");
+  await page.getByTestId("cat-room-open").click();
+  const cat = page.getByTestId("cat-grid").getByRole("button").nth(1);
+  const id = await cat.getAttribute("data-testid");
+  await cat.focus();
+  await page.keyboard.press("Enter");
+  await page.getByTestId("avatar-cancel").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("avatar-confirm")).toHaveCount(0);
+  await expect(page.getByTestId(id!)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByTestId("avatar-buy").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("avatar-confirm")).toHaveCount(0);
+  await expect(page.getByTestId(id!)).toBeFocused();
 });

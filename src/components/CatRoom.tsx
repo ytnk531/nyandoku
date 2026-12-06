@@ -27,10 +27,18 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
     setPending(next);
   }
 
+  // The confirm's buttons go away with it: put focus back on the cat or item it was about.
+  function dismiss() {
+    if (!pending) return;
+    const target = `${pending.kind === "cat" ? "avatar" : "item"}-${pending.id}`;
+    setPending(null);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="${target}"]`)?.focus());
+  }
+
   function confirm() {
     if (!pending) return;
     const bought = pending.kind === "cat" ? onBuyCat(pending.id) : onBuyItem(pending.id);
-    if (bought) setPending(null);
+    if (bought) dismiss();
   }
 
   return (
@@ -135,7 +143,7 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
             </p>
           )}
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <button type="button" data-testid="avatar-cancel" className="h-10 rounded-full bg-[#f3eeeb] text-sm font-black" onClick={() => setPending(null)}>
+            <button type="button" data-testid="avatar-cancel" className="h-10 rounded-full bg-[#f3eeeb] text-sm font-black" onClick={dismiss}>
               やめる
             </button>
             <button type="button" data-testid="avatar-buy" disabled={points < pending.price} className="h-10 rounded-full bg-[#3d302c] text-sm font-black text-white disabled:opacity-40" onClick={confirm}>
