@@ -159,6 +159,7 @@ function LevelGrid({
           {open}/{levels.length} 解放済み
         </p>
       </div>
+      <ChapterBar cleared={levels.filter((level) => clearedIds.has(level.id)).length} total={levels.length} />
       {lockNote ? (
         <p className="mb-3 text-center text-sm font-bold text-[#b14b5c]" data-testid="lock-message">
           {lockNote}
@@ -221,6 +222,27 @@ function LevelGrid({
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** How much of the chapter is cleared: a bar that fills toward the chapter's end. */
+function ChapterBar({ cleared, total }: { cleared: number; total: number }) {
+  return (
+    <div className="mb-3 flex items-center gap-2" data-testid="chapter-progress" data-cleared={cleared}>
+      <div
+        className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#eadfd9]"
+        role="progressbar"
+        aria-label="この章のクリア"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={cleared}
+      >
+        <div className="h-full rounded-full bg-[#5aa77f]" style={{ width: `${total ? (cleared / total) * 100 : 0}%` }} />
+      </div>
+      <p className="shrink-0 text-xs font-black text-[#6b4f45]">
+        クリア {cleared}/{total}
+      </p>
     </div>
   );
 }

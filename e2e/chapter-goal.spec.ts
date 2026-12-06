@@ -34,3 +34,11 @@ test("章の最後の1面をクリアすると、章をクリアしたと出る"
   const earned = await page.evaluate(() => (JSON.parse(localStorage.getItem("nyandoku-save-v3")!) as { wallet: { earnedLog: { puzzleId: string; points: number }[] } }).wallet.earnedLog);
   expect(earned.filter((entry) => entry.puzzleId === "chapter-intro")).toEqual([expect.objectContaining({ points: 30 })]);
 });
+
+test("レベル一覧に、章のクリアの進み具合が出る", async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript((payload) => localStorage.setItem("nyandoku-save-v3", payload), saveWith(intro.slice(0, 3).map((entry) => entry.id)));
+  await page.goto("/#/levels/intro");
+  await expect(page.getByTestId("chapter-progress")).toContainText("クリア 3/10");
+  await expect(page.getByRole("progressbar", { name: "この章のクリア" })).toHaveAttribute("aria-valuenow", "3");
+});
