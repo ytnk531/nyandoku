@@ -4,7 +4,7 @@ import { CATALOG, loadPack, metasFor, openLevelCount, puzzleById } from "../game
 import { awardFor } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
-import { nextGuidance } from "../game/deduce.ts";
+import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
@@ -59,7 +59,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   const [mistakes, setMistakes] = useState(() => STARTING_LIVES - livesIn(initial));
   const [shakeIndex, setShakeIndex] = useState<number | null>(null);
   const [shakeToken, setShakeToken] = useState(0);
-  const [hintIndex, setHintIndex] = useState<number | null>(null);
+  const [hintView, setHint] = useState<{ data: Hint; step: 1 | 2 } | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [levelsOpen, setLevelsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -231,7 +231,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   function commit(changes: Change[], message: string) {
     if (changes.length === 0) return;
     ensureTimer();
-    setHintIndex(null);
+    setHint(null);
     setHistory((current) => [...current, changes].slice(-200));
     setStatus(message);
   }
@@ -253,7 +253,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   function remember(change: Change, taps: 1 | 2, message: string) {
     ensureTimer();
-    setHintIndex(null);
+    setHint(null);
     setStatus(message);
     if (taps === 1) {
       setHistory((current) => [...current, [change]].slice(-200));
@@ -413,7 +413,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       for (const change of [...last].reverse()) next[change.index] = change.prev;
       userRef.current = next;
       setUser(next);
-      setHintIndex(null);
+      setHint(null);
       setStatus("直前の手を戻しました。");
       return current.slice(0, -1);
     });
@@ -428,16 +428,17 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       setStatus("ボードはクリア済みです。");
       return;
     }
-    const step = nextGuidance(puzzle, userRef.current);
-    if (!step) {
+    const data = hintView?.step === 1 ? hintView.data : buildHint(puzzle, userRef.current);
+    if (!data) {
       setStatus("正解のネコはすべて配置されています。");
       return;
     }
-    setHintsUsed((count) => count + 1);
-    logPlay(playRef(puzzle), "h", step.index);
-    setHintIndex(step.index);
-    life.noticeHint(step.index);
-    setStatus(`ヒント：${coord(puzzle, step.index)}を確認しましょう。`);
+    const step: 1 | 2 = hintView?.step === 1 || data.kind !== "move" ? 2 : 1;
+    if (step === 1 || data.kind !== "move") setHintsUsed((count) => count + 1);
+    logPlay(playRef(puzzle), "h", data.targets[0]);
+    setHint({ data, step });
+    if (step === 2) life.noticeHint(data.targets[0]!);
+    setStatus(step === 1 ? "ヒント：光っているところを見てみましょう。" : "ヒント：枠のマスを確かめましょう。");
   }
 
   function reset() {
@@ -454,7 +455,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     setLives(STARTING_LIVES);
     setMistakes(0);
     setShakeIndex(null);
-    setHintIndex(null);
+    setHint(null);
     won.current = false;
     life.touch();
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
@@ -674,7 +675,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
                       puzzle={puzzle}
                       user={user}
                       conflicts={conflictSet}
-                      hintIndex={hintIndex}
+                      hint={hintView ? { targets: hintView.step === 2 ? hintView.data.targets : [], focus: hintView.step === 2 ? hintView.data.focus : hintView.data.lookFocus, becomes: hintView.data.becomes } : null}
                       preview={preview}
                       moods={moods}
                       cheer={playing ? { smiled, hopping } : null}
@@ -727,7 +728,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               <RoundTool label="戻す" testId="undo" onClick={undo}>
                 <Undo2 className="h-6 w-6" />
               </RoundTool>
-              <RoundTool label="ヒント" testId="hint" pressed={hintIndex !== null} onClick={hint}>
+              <RoundTool label="ヒント" testId="hint" pressed={hintView !== null} onClick={hint}>
                 <Lightbulb className="h-6 w-6" />
               </RoundTool>
               <RoundTool label="リセット" testId="reset" onClick={reset}>
@@ -744,6 +745,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           </p>
         )}
       </section>
+      {hintView && !report.solved && !over ? (
+        <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={() => setHint(null)} />
+      ) : null}
       {report.solved ? (
         <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]">
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -1185,4 +1189,30 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
 
 function playRef(puzzle: Pick<Puzzle, "id" | "difficulty" | "level" | "size">): PuzzleRef {
   return { id: puzzle.id, difficulty: puzzle.difficulty, level: puzzle.level, size: puzzle.size, stableId: stablePuzzleId(puzzle.id) };
+}
+
+/**
+ * Floats over the header, never over the board, so the hint stays in view
+ * on short screens where the area under the board is cut off.
+ */
+function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose: () => void }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <button
+        type="button"
+        data-testid="hint-card"
+        data-hint-step={String(step)}
+        aria-live="polite"
+        aria-label={`ヒント。${text}。タップで閉じます。`}
+        onClick={onClose}
+        className="pointer-events-auto flex w-full max-w-[30rem] items-start gap-2 rounded-2xl bg-[#fff4d6] px-3 py-2 text-left shadow-[0_8px_20px_rgba(120,80,60,0.16)] ring-1 ring-[#f0dca8]"
+      >
+        <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#c98a2b]" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] leading-5 font-bold text-[#6b4a3a]">{text}</span>
+          {step === 1 ? <span className="mt-0.5 block text-[11px] leading-4 font-bold text-[#a07a5f]">もう一度ヒントを押すと、答えのマスに枠が付きます。</span> : null}
+        </span>
+      </button>
+    </div>
+  );
 }

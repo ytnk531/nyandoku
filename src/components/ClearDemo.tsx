@@ -108,7 +108,7 @@ export function ClearDemo({ settings, onSettings, onExit }: ClearDemoProps) {
             puzzle={puzzle}
             user={user}
             conflicts={new Set()}
-            hintIndex={null}
+            hint={null}
             preview={new Set()}
             cheer={{ smiled, hopping }}
             onPointerDown={() => undefined}

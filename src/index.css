@@ -213,6 +213,16 @@ button {
   animation: heart-drop 280ms ease;
 }
 
+.hint-pulse {
+  animation: hint-pulse 1.2s ease-in-out 2;
+}
+
+@keyframes hint-pulse {
+  0%,
+  100% { transform: scale(1); }
+  50% { transform: scale(0.9); }
+}
+
 .mark-x {
   filter: drop-shadow(0 0 0.6px rgba(90, 58, 40, 0.35));
 }
@@ -263,6 +273,7 @@ button {
   .clear-banner,
   .confetti-piece,
   .cell-shake,
+  .hint-pulse,
   .heart-drop {
     animation: none;
     transition: none;

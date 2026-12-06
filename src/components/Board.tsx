@@ -4,13 +4,16 @@ import { paintFor } from "../game/palette.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { CatFace, MarkX, SweatDrop } from "./CatFace.tsx";
 
+export type BoardHint = { targets: readonly number[]; focus: readonly number[]; becomes: "cat" | "mark" | "empty" };
+
 export type VisualState = "given" | "cat" | "mark" | "empty";
 
 type BoardProps = {
   puzzle: Puzzle;
   user: readonly CellUser[];
   conflicts: ReadonlySet<number>;
-  hintIndex: number | null;
+  /** Step 1 lights `focus` and dims the rest; step 2 also rings `targets`. */
+  hint: BoardHint | null;
   preview: ReadonlySet<number>;
   cheer?: { smiled: ReadonlySet<number>; hopping: ReadonlySet<number> } | null;
   moods?: ReadonlyMap<number, CatLook & { replay?: number }> | null;
@@ -22,10 +25,12 @@ type BoardProps = {
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
 };
 
-export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hint, preview, cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
+  const targets = new Set(hint?.targets ?? []);
+  const focus = hint && hint.focus.length > 0 ? new Set(hint.focus) : null;
 
   return (
     <div
@@ -47,7 +52,8 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
         const stored: VisualState = given.has(index) ? "given" : (user[index] ?? "empty");
         const state: VisualState = preview.has(index) && stored === "empty" ? "mark" : stored;
         const conflict = (state === "cat" || state === "given") && conflicts.has(index);
-        const hinted = hintIndex === index;
+        const hinted = targets.has(index);
+        const dimmed = focus !== null && !focus.has(index);
         return (
           <button
             key={shakeIndex === index ? `${index}-${shakeToken}` : index}
@@ -57,14 +63,17 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
             data-index={index}
             data-state={state}
             data-hint={hinted ? "true" : "false"}
+            data-hint-focus={focus?.has(index) ? "true" : "false"}
             data-conflict={conflict ? "true" : "false"}
             data-color={paints[region]?.color ?? ""}
             aria-label={cellLabel(row, col, state)}
-            className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"} ${shakeIndex === index ? "cell-shake" : ""}`}
+            className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center transition-[opacity,filter] duration-200 ${hinted ? "hint-pulse" : ""} ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"} ${shakeIndex === index ? "cell-shake" : ""}`}
             data-shake={shakeIndex === index ? String(shakeToken) : "0"}
             style={{
               backgroundColor: paints[region]?.color,
               boxShadow: cellShadow(hinted, state === "given"),
+              opacity: dimmed ? 0.32 : undefined,
+              filter: dimmed ? "saturate(0.4)" : undefined,
             }}
           >
             <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"}`}>
@@ -73,6 +82,7 @@ export function Board({ puzzle, user, conflicts, hintIndex, preview, cheer = nul
                 <CatFace hop={cheer?.hopping.has(index) ?? false} {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
               ) : null}
               {conflict ? <SweatDrop /> : null}
+              {hinted && hint?.becomes === "mark" && state === "empty" ? <MarkX className="opacity-50" /> : null}
             </span>
           </button>
         );

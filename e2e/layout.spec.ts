@@ -54,7 +54,7 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-key-technique");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint");
     });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);

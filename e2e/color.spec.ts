@@ -42,7 +42,12 @@ async function showMarkCatAndHint(page: Page, puzzle: Puzzle) {
   await touchTap(page, catId, 2);
   await expect(page.getByTestId(catId)).toHaveAttribute("data-state", "cat");
   await page.getByTestId("hint").click();
-  await expect(page.locator("[data-hint='true']")).toHaveCount(1);
+  await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "1");
+  await expect(page.locator("[data-hint='true']")).toHaveCount(0);
+  expect(await page.locator("[data-hint-focus='true']").count()).toBeGreaterThan(0);
+  await page.getByTestId("hint").click();
+  await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "2");
+  expect(await page.locator("[data-hint='true']").count()).toBeGreaterThan(0);
 }
 
 function wrongCell(puzzle: Puzzle): string {

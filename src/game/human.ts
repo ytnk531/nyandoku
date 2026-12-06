@@ -60,6 +60,19 @@ export type HumanMove = {
   span?: number;
   /** For trial moves: cats the trial forced before the contradiction. */
   chain?: number;
+  /** What a person looks at to find the move. Used by hints. */
+  why?: MoveWhy;
+};
+
+/**
+ * The groups behind a move. `subject` is what the reasoning starts from:
+ * the colors (region) or the lines (row or column) named first in a hint.
+ */
+export type MoveWhy = {
+  subject: "region" | "line";
+  axis: "row" | "col";
+  regions: number[];
+  lines: number[];
 };
 
 export type HumanTrace = {
@@ -166,6 +179,20 @@ export function summarizeHuman(trace: HumanTrace): HumanSummary {
   };
 }
 
+/**
+ * Moves of the cheapest technique from a board state given as cats and ×s.
+ * `cats` are placed with their notes; `marks` are cells already ruled out.
+ */
+export function humanMovesAt(puzzle: Puzzle, cats: readonly number[], marks: readonly number[]): HumanMove[] {
+  const board = makeBoard(puzzle);
+  const state = new Uint8Array(puzzle.regions.length);
+  for (const mark of marks) state[mark] = OUT;
+  for (const cat of cats) place(board, state, cat);
+  if (isSolved(board, state) || isBroken(board, state)) return [];
+  const found = nextMoves(board, state);
+  return found.map((move) => ({ ...move, options: found.length }));
+}
+
 /** All moves of the cheapest technique that has any, in a stable order. */
 function nextMoves(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
   const finders = [singles, locks, attacks, (b: Board, s: Uint8Array) => counting(b, s, 2, 2), (b: Board, s: Uint8Array) => counting(b, s, 3, MAX_SPAN), trials];
@@ -184,15 +211,15 @@ function singles(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] 
     const open = group.cells.filter((cell) => state[cell] === UNKNOWN);
     if (open.length !== 1 || seen.has(open[0]!)) continue;
     seen.add(open[0]!);
-    out.push({ technique: "single", cats: [open[0]!], marks: [] });
+    out.push({ technique: "single", cats: [open[0]!], marks: [], why: whyOf(group) });
   }
   return out;
 }
 
 function locks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
   const out: Omit<HumanMove, "options">[] = [];
-  const push = (marks: number[]) => {
-    if (marks.length > 0) out.push({ technique: "lock", cats: [], marks });
+  const push = (marks: number[], why: MoveWhy) => {
+    if (marks.length > 0) out.push({ technique: "lock", cats: [], marks, why });
   };
   for (const region of board.regionGroups) {
     if (region.cells.some((cell) => state[cell] === CAT)) continue;
@@ -202,7 +229,10 @@ function locks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
       const ids = new Set(open.map((cell) => lineOf(board, lines, cell)));
       if (ids.size !== 1) continue;
       const line = lines[[...ids][0]!]!;
-      push(line.cells.filter((cell) => state[cell] === UNKNOWN && board.regions[cell] !== region.id));
+      push(
+        line.cells.filter((cell) => state[cell] === UNKNOWN && board.regions[cell] !== region.id),
+        { subject: "region", axis: line.kind === "col" ? "col" : "row", regions: [region.id], lines: [line.id] },
+      );
     }
   }
   for (const lines of [board.rows, board.cols]) {
@@ -213,7 +243,10 @@ function locks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
       if (open.length === 0 || colors.size !== 1) continue;
       const region = board.regionGroups[[...colors][0]!]!;
       const inLine = new Set(line.cells);
-      push(region.cells.filter((cell) => state[cell] === UNKNOWN && !inLine.has(cell)));
+      push(
+        region.cells.filter((cell) => state[cell] === UNKNOWN && !inLine.has(cell)),
+        { subject: "line", axis: line.kind === "col" ? "col" : "row", regions: [region.id], lines: [line.id] },
+      );
     }
   }
   return out;
@@ -231,7 +264,7 @@ function attacks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] 
     for (const { group, open } of openGroups) {
       if (open.length === 0 || group.cells.includes(cell)) continue;
       if (open.every((other) => sees.has(other))) {
-        out.push({ technique: "attack", cats: [], marks: [cell] });
+        out.push({ technique: "attack", cats: [], marks: [cell], why: whyOf(group) });
         break;
       }
     }
@@ -249,6 +282,7 @@ function counting(board: Board, state: Uint8Array, minSpan: number, maxSpan: num
   const technique: HumanTechnique = maxSpan <= 2 ? "count-2" : "count-n";
   const openRegions = board.regionGroups.filter((group) => !group.cells.some((cell) => state[cell] === CAT));
   for (const lines of [board.rows, board.cols]) {
+    const axis: MoveWhy["axis"] = lines === board.rows ? "row" : "col";
     const openLines = lines.filter((line) => !line.cells.some((cell) => state[cell] === CAT));
     const regionSpan = new Map<number, Set<number>>();
     for (const region of openRegions) {
@@ -267,7 +301,7 @@ function counting(board: Board, state: Uint8Array, minSpan: number, maxSpan: num
         for (let cell = 0; cell < state.length; cell += 1) {
           if (state[cell] === UNKNOWN && covered.has(lineOf(board, lines, cell)) && !inCombo.has(board.regions[cell]!)) marks.push(cell);
         }
-        addCount(out, keys, technique, marks, span);
+        addCount(out, keys, technique, marks, span, { subject: "region", axis, regions: [...combo], lines: [...covered].sort((a, b) => a - b) });
       }
       for (const combo of combinations(openLines.map((line) => line.id), span)) {
         const covered = union(combo.map((id) => lineSpan.get(id)!));
@@ -277,19 +311,24 @@ function counting(board: Board, state: Uint8Array, minSpan: number, maxSpan: num
         for (let cell = 0; cell < state.length; cell += 1) {
           if (state[cell] === UNKNOWN && covered.has(board.regions[cell]!) && !inCombo.has(lineOf(board, lines, cell))) marks.push(cell);
         }
-        addCount(out, keys, technique, marks, span);
+        addCount(out, keys, technique, marks, span, { subject: "line", axis, regions: [...covered].sort((a, b) => a - b), lines: [...combo] });
       }
     }
   }
   return out;
 }
 
-function addCount(out: Omit<HumanMove, "options">[], keys: Set<string>, technique: HumanTechnique, marks: number[], span: number) {
+function addCount(out: Omit<HumanMove, "options">[], keys: Set<string>, technique: HumanTechnique, marks: number[], span: number, why: MoveWhy) {
   if (marks.length === 0) return;
   const key = marks.join(",");
   if (keys.has(key)) return;
   keys.add(key);
-  out.push({ technique, cats: [], marks, span });
+  out.push({ technique, cats: [], marks, span, why });
+}
+
+function whyOf(group: Group): MoveWhy {
+  if (group.kind === "region") return { subject: "region", axis: "row", regions: [group.id], lines: [] };
+  return { subject: "line", axis: group.kind, regions: [], lines: [group.id] };
 }
 
 /** Place a cat, follow singles and locks, and see whether something breaks. */
