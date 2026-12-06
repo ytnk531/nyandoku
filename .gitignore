@@ -29,3 +29,4 @@ blob-report
 
 # Claude visual checks (scripts/visual-check.ts)
 .visual-check
+.human-build/

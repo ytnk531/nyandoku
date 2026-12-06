@@ -97,7 +97,7 @@ test("360x640でも次へが画面の中にある", async ({ browser }) => {
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-thoughtful");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-key-technique");
   });
   const puzzle = puzzles.find((item) => item.id === "normal-1");
   await page.goto("/");

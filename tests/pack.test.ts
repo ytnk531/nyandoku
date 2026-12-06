@@ -45,7 +45,7 @@ describe("50-pack migration", () => {
     expect(save.wallet.points).toBe(80);
     expect(save.accessories.owned).toEqual(["glasses"]);
     expect(save.progress.packConverted).toBe(true);
-    expect(save.progress.packVersion).toBe(2);
+    expect(save.progress.packVersion).toBe(3);
     expect(save.progress.unlockFloor[difficulty]).toBe(floor);
     expect(newClears(save, difficulty)).toBe(granted);
     expect(openLevelCount(50, granted, false, save.progress.unlockFloor[difficulty] ?? 0)).toBe(floor);
@@ -81,12 +81,48 @@ describe("50-pack migration", () => {
       now,
     );
     expect(save.wallet.points).toBe(40);
-    expect(save.progress.packVersion).toBe(2);
+    expect(save.progress.packVersion).toBe(3);
     expect(save.progress.unlockFloor.normal).toBe(20);
     expect(newClears(save, "normal")).toBe(12);
     expect(save.games["hard-6"]).toBeUndefined();
     const again = migrateSave(JSON.parse(JSON.stringify(save)), {}, CATALOG, now);
     expect(newClears(again, "normal")).toBe(12);
     expect(again.wallet.points).toBe(40);
+  });
+});
+
+describe("human-technique pack migration", () => {
+  it("carries clears from the thoughtful pack once and drops a changed board", async () => {
+    const thoughtful = (await import("../src/data/catalog-v5.json")).default as { id: string; hash: string; difficulty: Difficulty }[];
+    const cleared: Record<string, { firstClearedAt: string }> = {};
+    for (const meta of thoughtful.filter((item) => item.difficulty === "hard").slice(0, 23)) cleared[meta.hash] = { firstClearedAt: now };
+    const changed = thoughtful.find((meta) => meta.id === "hard-20")!;
+    const board = CATALOG.find((meta) => meta.id === "hard-20")!;
+    const save = migrateSave(
+      {
+        schemaVersion: 4,
+        createdAt: now,
+        updatedAt: now,
+        progress: { cleared, packConverted: true, packVersion: 2, unlockFloor: { hard: 30 } },
+        wallet: { points: 300, earnedLog: [] },
+        avatars: { owned: ["hachiware"], selected: "hachiware" },
+        accessories: { owned: [], equipped: {} },
+        ratings: {},
+        feedback: { installId: "keep", outbox: [] },
+        settings: {},
+        lastPuzzleId: "hard-20",
+        games: { "hard-20": { puzzleId: "hard-20", user: ["empty"], updatedAt: now } },
+      },
+      {},
+      CATALOG,
+      now,
+    );
+    expect(save.progress.packVersion).toBe(3);
+    expect(save.wallet.points).toBe(300);
+    expect(newClears(save, "hard")).toBe(23);
+    expect(save.progress.unlockFloor.hard).toBe(30);
+    expect(save.games["hard-20"] === undefined).toBe(changed.hash !== board.hash);
+    const again = migrateSave(JSON.parse(JSON.stringify(save)), {}, CATALOG, now);
+    expect(newClears(again, "hard")).toBe(23);
   });
 });

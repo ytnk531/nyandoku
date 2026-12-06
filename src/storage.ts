@@ -1,6 +1,7 @@
 import aliasesData from "./data/puzzle-aliases.json";
 import catalogV3 from "./data/catalog-v3.json";
 import catalogV4 from "./data/catalog-v4.json";
+import catalogV5 from "./data/catalog-v5.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
@@ -98,7 +99,7 @@ export type SaveFile = {
     unlockFloor: Partial<Record<Difficulty, number>>;
     /** The 1000-pack clear counts were applied once. */
     packConverted: boolean;
-    /** 2 means the thoughtful pack already received the carried clear counts. */
+    /** 2: the thoughtful pack received the carried clear counts. 3: so did the human-technique pack. */
     packVersion: number;
     /** Last board opened in each difficulty, used when that pack is fully cleared. */
     lastPlayed: Partial<Record<Difficulty, string>>;
@@ -138,7 +139,7 @@ export function emptySave(now = new Date().toISOString()): SaveFile {
     schemaVersion: SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
-    progress: { cleared: {}, unlockFloor: {}, packConverted: false, packVersion: 2, lastPlayed: {} },
+    progress: { cleared: {}, unlockFloor: {}, packConverted: false, packVersion: 3, lastPlayed: {} },
     wallet: { points: 0, earnedLog: [] },
     avatars: { owned: ["hachiware"], selected: "hachiware" },
     accessories: { owned: [], equipped: {} },
@@ -559,7 +560,10 @@ function hydrateNewer(raw: Record<string, unknown>, now: string): SaveFile {
 }
 
 const OLD_CATALOG = catalogV3 as { hash: string; difficulty: Difficulty }[];
-const FIFTY_PACK = catalogV4 as { id: string; hash: string; difficulty: Difficulty }[];
+type PackMeta = { id: string; hash: string; difficulty: Difficulty };
+const FIFTY_PACK = catalogV4 as PackMeta[];
+/** The thoughtful pack (packVersion 2), before the human-technique rebuild. */
+const THOUGHTFUL_PACK = catalogV5 as PackMeta[];
 
 /** How many levels the previous 1000-pack rule had opened. */
 function legacyOpen(total: number, completed: number): number {
@@ -590,26 +594,36 @@ function convertPack(save: SaveFile, now: string): void {
   save.schemaVersion = SCHEMA_VERSION;
 }
 
-/** Carry clear counts from the previous 50-pack onto the thoughtful pack, once. */
-function convertThoughtful(save: SaveFile, now: string): void {
-  if ((save.progress.packVersion ?? 0) >= 2) return;
+/**
+ * Carry clear counts from one 50-pack to the next, once per pack version:
+ * the first N levels of the new pack count as cleared, and an unfinished
+ * board whose puzzle changed is dropped.
+ */
+function carryPack(save: SaveFile, from: readonly PackMeta[], to: readonly PackMeta[], version: number, now: string): void {
+  if ((save.progress.packVersion ?? 0) >= version) return;
   const counts: Record<Difficulty, number> = { normal: 0, hard: 0, ultra: 0 };
-  for (const meta of FIFTY_PACK) {
+  for (const meta of from) {
     if (save.progress.cleared[meta.hash]) counts[meta.difficulty] += 1;
   }
   for (const difficulty of ["normal", "hard", "ultra"] as const) {
-    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty).sort((a, b) => a.level - b.level);
+    const metas = to.filter((meta) => meta.difficulty === difficulty).sort((a, b) => Number(a.id.split("-")[1]) - Number(b.id.split("-")[1]));
     for (const meta of metas.slice(0, Math.min(counts[difficulty], metas.length))) {
       if (!save.progress.cleared[meta.hash]) save.progress.cleared[meta.hash] = { firstClearedAt: now };
     }
   }
-  const previous = new Map(FIFTY_PACK.map((meta) => [meta.id, meta.hash]));
+  const previous = new Map(from.map((meta) => [meta.id, meta.hash]));
   for (const id of Object.keys(save.games)) {
     const oldHash = previous.get(id);
-    const next = CATALOG.find((meta) => meta.id === id);
+    const next = to.find((meta) => meta.id === id);
     if (oldHash && next && oldHash !== next.hash) delete save.games[id];
   }
-  save.progress.packVersion = 2;
+  save.progress.packVersion = version;
+}
+
+/** 50-pack → thoughtful pack (2) → human-technique pack (3). */
+function convertThoughtful(save: SaveFile, now: string): void {
+  carryPack(save, FIFTY_PACK, THOUGHTFUL_PACK, 2, now);
+  carryPack(save, THOUGHTFUL_PACK, CATALOG, 3, now);
 }
 
 function readLastPlayed(value: unknown): Partial<Record<Difficulty, string>> {

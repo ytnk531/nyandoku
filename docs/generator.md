@@ -99,3 +99,23 @@ npm run generate -- --size 9 --tier lock --count 50 --seed 123
 | `--difficulty` | ラベル。省略すると段階から決める |
 
 条件を付けたときは結果のJSONを標準出力へ出し、進捗は標準エラーへ出します。カタログのファイルは書き換えません。
+
+## 人の手筋を狙った作り直し（いまの6〜50問）
+
+`scripts/gen/build-human.ts` で、各モードの6〜50問を作り直した。盤の大きさと固定ネコの数は、それまでの枠のまま。
+
+1. 枠ごとに狙いを決める（`specFor`、`docs/evaluation.md` の「6問目以降が満たすこと」）。例: ハード31問目以降は「3色以上の数え上げを含む数え上げ2回以上、山場2回以上、仮置きなし」。
+2. 出発点は、その枠の今の盤面と、craft で作った盤面。
+3. 境界のマスを1つ隣の領域へ動かす山登りを最大600手。唯一解が変わる動き、1・2マス領域や短い直線ができる動き、開始時に即決ができる動きは取らない。評価は `狙いとの差 × 100 + 楽しさ`（`scripts/gen/human-climb.ts`）。たまに8点以内の下りも受け入れる。
+4. 狙いを満たし、楽しさが45以上の盤面が3つ見つかるか、25秒たつまで続け、楽しさがいちばん高いものを採る。満たせなかった枠は `fix` で時間を延ばして探し直す。
+5. 段（狙いの手筋）ごとに、人の手筋の難しさが低い順に並べる。
+
+```bash
+npx tsx scripts/gen/build-human.ts make normal
+npx tsx scripts/gen/build-human.ts make hard
+npx tsx scripts/gen/build-human.ts make ultra
+SLOT_MS=120000 npx tsx scripts/gen/build-human.ts fix ultra
+npx tsx scripts/gen/build-human.ts merge
+```
+
+作り直す前の50問の指紋は `src/data/catalog-v5.json` に残し、セーブのクリア数を難易度ごとに先頭から引き継ぐ（`progress.packVersion` 3）。

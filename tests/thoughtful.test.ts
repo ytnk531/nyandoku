@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { countSolutions } from "../src/game/solver.ts";
-import { isThoughtful, logicCap, measurePuzzle, minRegionFor, regionShape } from "../src/game/opening.ts";
+import { HUMAN_FUN_MIN, scoreHuman, specFor, specGap } from "../src/game/human-score.ts";
+import { measurePuzzle, regionShape } from "../src/game/opening.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
 
 const packs = (["normal", "hard", "ultra"] as const).map((difficulty) => {
@@ -23,23 +24,24 @@ describe("thoughtful puzzles", () => {
     }
   });
 
-  it("does not place a cat by a simple rule at the start, and needs a guess", () => {
-    const human: Record<Difficulty, number[]> = { normal: [], hard: [], ultra: [] };
+  it("places no cat at a glance, needs its key technique, and never a guess", () => {
+    const difficulty: Record<Difficulty, number[]> = { normal: [], hard: [], ultra: [] };
     for (const pack of packs) {
       for (const puzzle of pack) {
         if (puzzle.level <= 5) continue;
-        const shape = regionShape(puzzle.size, puzzle.regions);
         const opening = measurePuzzle(puzzle);
-        const floor = Math.min(minRegionFor(puzzle.difficulty, puzzle.level), shape.min);
         expect(opening.instantCats, puzzle.id).toBe(0);
-        expect(opening.logicCats, puzzle.id).toBeLessThanOrEqual(logicCap(puzzle.difficulty, puzzle.size));
-        expect(isThoughtful(puzzle, opening, shape, floor), puzzle.id).toBe(true);
         expect(countSolutions(puzzle.size, puzzle.regions, puzzle.givens, 2).count, puzzle.id).toBe(1);
-        human[puzzle.difficulty].push(opening.human);
+        const scores = scoreHuman(puzzle);
+        const spec = specFor(puzzle.difficulty, puzzle.level)!;
+        expect(specGap(scores, spec), `${puzzle.id} ${scores.key} x${scores.keyMoves} climax ${scores.climaxes}`).toBe(0);
+        expect(scores.trials, puzzle.id).toBe(0);
+        expect(scores.fun, puzzle.id).toBeGreaterThanOrEqual(HUMAN_FUN_MIN);
+        difficulty[puzzle.difficulty].push(scores.difficulty);
       }
     }
     const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-    expect(mean(human.normal)).toBeLessThan(mean(human.hard));
-    expect(mean(human.hard)).toBeLessThan(mean(human.ultra));
+    expect(mean(difficulty.normal)).toBeLessThan(mean(difficulty.hard));
+    expect(mean(difficulty.hard)).toBeLessThan(mean(difficulty.ultra));
   }, 180_000);
 });

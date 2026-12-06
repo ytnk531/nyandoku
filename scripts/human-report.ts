@@ -18,7 +18,7 @@ out("# 人の手筋で解き直した結果");
 out();
 out("`npx tsx scripts/human-report.ts` が書き出す。`src/game/human.ts` の解き手で、今の150問を解き直した。");
 out("この解き手は人が使う順に手を探す。メモ、単独、ロック、攻撃、2色の数え上げ、3色以上の数え上げ、短い仮置き、長い仮置き、仮置きの中の仮置きの順。");
-out("点数と `npm run check` は、まだ今までの `deduce.ts` を使っている。この表は比べるためのもの。");
+out("難しさと楽しさの点数（`src/game/human-score.ts`）と `npm run check` は、この解き手を使う。「今の段」の列は、ポイントに使う `deduce.ts` の段。");
 out();
 out("## 手筋の意味");
 out();

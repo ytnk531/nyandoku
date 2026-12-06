@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { canonicalKey } from "../src/game/canonical.ts";
 import { regionsAreConnected } from "../src/game/generate.ts";
-import { FUN_MIN, scorePuzzle, type Scores } from "../src/game/evaluate.ts";
+import { scorePuzzle, type Scores } from "../src/game/evaluate.ts";
+import { HUMAN_FUN_MIN, scoreHuman, specFor, specGap } from "../src/game/human-score.ts";
 import { orderProblems, substanceBands } from "../src/game/order.ts";
 import { QUOTAS } from "../src/game/quotas.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
@@ -12,11 +13,16 @@ import type { Difficulty, Puzzle } from "../src/game/types.ts";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docs = resolve(root, "docs");
 
-type Row = { puzzle: Puzzle; scores: Scores };
+type Row = { puzzle: Puzzle; scores: Scores; human: ReturnType<typeof scoreHuman> };
 
 const packs = (["normal", "hard", "ultra"] as const).map((difficulty) => {
   const puzzles = JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${difficulty}.json`), "utf8")) as Puzzle[];
-  return puzzles.map((puzzle) => ({ puzzle, scores: scorePuzzle(puzzle) }));
+  // Difficulty and fun come from the human-order solver. Substance and tier stay from deduce.ts.
+  return puzzles.map((puzzle) => {
+    const old = scorePuzzle(puzzle);
+    const human = scoreHuman(puzzle);
+    return { puzzle, human, scores: { ...old, difficulty: human.difficulty, fun: human.fun } };
+  });
 });
 
 const problems: string[] = [];
@@ -25,17 +31,22 @@ const names: Record<Difficulty, string> = { normal: "通常", hard: "ハード",
 for (const rows of packs) {
   const difficulty = rows[0]?.puzzle.difficulty ?? "normal";
   for (const row of rows) {
-    if (row.scores.tier === "unsolved" || row.scores.fun < FUN_MIN[row.scores.tier]) {
-      problems.push(`${row.puzzle.id}: fun ${row.scores.fun} below ${row.scores.tier} bar`);
+    if (!row.human.solved) problems.push(`${row.puzzle.id}: the human-order solver does not finish`);
+    const spec = specFor(row.puzzle.difficulty, row.puzzle.level);
+    if (spec) {
+      if (specGap(row.human, spec) !== 0) problems.push(`${row.puzzle.id}: needs ${spec.key} x${spec.minKeyMoves}, has ${row.human.key} x${row.human.keyMoves}, climaxes ${row.human.climaxes}`);
+      if (row.human.trials > 0) problems.push(`${row.puzzle.id}: needs a trial placement`);
+      if (row.human.fun < HUMAN_FUN_MIN) problems.push(`${row.puzzle.id}: fun ${row.human.fun} below ${HUMAN_FUN_MIN}`);
     }
     if (!regionsAreConnected(row.puzzle.size, row.puzzle.regions)) {
       problems.push(`${row.puzzle.id}: a region is not 4-connected`);
     }
   }
-  for (const problem of orderProblems(rows.map((row) => ({ ...row, key: canonicalKey(row.puzzle) })))) {
+  const ordered = rows.map((row) => ({ ...row, scores: { ...row.scores, substance: row.scores.difficulty }, key: canonicalKey(row.puzzle) }));
+  for (const problem of orderProblems(ordered)) {
     problems.push(`${names[difficulty]} ${problem}`);
   }
-  const bands = substanceBands(rows.map((row) => row.scores.substance));
+  const bands = substanceBands(rows.map((row) => row.scores.difficulty));
   console.log(
     `${names[difficulty]} bands ${bands.join(",") || "-"} difficulty ${rows[0]?.scores.difficulty}-${rows.at(-1)?.scores.difficulty}`,
   );
