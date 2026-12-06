@@ -45,7 +45,7 @@ jobs:
           npx tsx scripts/release-gate.ts --since="$since" --until=HEAD
 
   # Split in two shards that run side by side (CI's 2-core runner gets nothing from a second
-  # worker). Spread the files with `npx playwright test --list` if one shard grows much longer.
+  # worker). fullyParallel in playwright.config.ts splits by test, so the shards stay even.
   e2e:
     runs-on: ubuntu-latest
     strategy:

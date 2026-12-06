@@ -4,6 +4,9 @@ import { chromePath } from "./e2e/chrome.ts";
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
+  // Tests, not files, are the unit for workers and CI shards, so the two shards come out even
+  // (whole files left one shard a minute longer). Every test must stand alone.
+  fullyParallel: true,
   // Failures show up as annotations on the commit, beside the usual log.
   reporter: process.env.CI ? [["github"], ["dot"]] : "list",
   use: {
