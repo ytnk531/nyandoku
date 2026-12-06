@@ -96,14 +96,14 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
                   <span className="sr-only">第{chapterNumber(chapter)}章 </span>
                   {CHAPTER_LABEL[chapter]}
                 </span>
-                <span className="block truncate text-xs font-bold">
+                <span className="block text-xs font-bold">
                   レベル {first}〜{last}
                 </span>
               </span>
               {choice.locked && choice.cleared === 0 ? (
                 <Lock className="h-4 w-4 shrink-0" aria-label="ロック中" />
               ) : (
-                <span className="text-sm font-black tabular-nums" data-testid={`chapter-progress-${chapter}`}>
+                <span className="shrink-0 text-sm font-black whitespace-nowrap tabular-nums" data-testid={`chapter-progress-${chapter}`}>
                   {choice.cleared}/{choice.total}
                 </span>
               )}
