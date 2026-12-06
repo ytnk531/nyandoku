@@ -68,3 +68,27 @@ test("読み込めないコードは赤で知らせ、読み上げにも伝え�
   await expect(page.getByTestId("save-import-undo")).toHaveCount(0);
   expect(await stored(page)).toBe(3);
 });
+
+test("続けて2回読み込んでも、2回戻せば自分のデータに戻る", async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript((payload) => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("nyandoku-save-v3", payload);
+      sessionStorage.setItem("seeded", "1");
+    }
+  }, saveWith(LADDER.slice(0, 7)));
+  await page.goto("/");
+  await page.getByTestId("settings").click();
+  for (const count of [2, 4]) {
+    await page.getByTestId("save-import-open").click();
+    await page.getByTestId("save-import-text").fill(saveWith(LADDER.slice(0, count)));
+    await page.getByTestId("save-import").click();
+    await expect(page.getByText("読み込みました。")).toBeVisible();
+    expect(await stored(page)).toBe(count);
+  }
+  await page.getByTestId("save-import-undo").click();
+  await expect.poll(() => stored(page)).toBe(2);
+  await page.getByTestId("save-import-undo").click();
+  await expect.poll(() => stored(page)).toBe(7);
+  await expect(page.getByTestId("save-import-undo")).toHaveCount(0);
+});

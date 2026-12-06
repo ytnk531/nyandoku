@@ -6,9 +6,10 @@ type SaveToolsProps = {
   onImport: (raw: string) => Promise<string | null>;
   /** Put back the save from before the last import. */
   onUndoImport?: () => Promise<string | null>;
+  canUndoImport?: () => boolean;
 };
 
-export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
+export function SaveTools({ json, onImport, onUndoImport, canUndoImport }: SaveToolsProps) {
   const [mode, setMode] = useState<"idle" | "export" | "import">("idle");
   const [text, setText] = useState("");
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
@@ -46,7 +47,8 @@ export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
     if (!onUndoImport) return;
     const error = await onUndoImport();
     setMessage(error ? { text: error, failed: true } : { text: "読み込む前のデータに戻しました。", failed: false });
-    if (!error) setImported(false);
+    // After two imports in a row, a second undo goes back to the save from before both.
+    if (!error) setImported(canUndoImport?.() ?? false);
   }
 
   return (

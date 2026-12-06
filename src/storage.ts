@@ -532,25 +532,63 @@ export function updateSave(mutate: (save: SaveFile) => void): SaveFile {
   return save;
 }
 
-/** The save as it was before the last import, so a wrong file can be taken back. */
+/**
+ * The saves that imports replaced, newest last, so a wrong file can be taken back, one step at a
+ * time. Older builds kept one raw save here; that reads as a list of one.
+ */
 export const BEFORE_IMPORT_KEY = `${STORAGE_KEY}-before-import`;
+/** How many replaced saves are kept. The oldest one (the device's own, before any import) always stays. */
+export const IMPORT_BACKUPS = 3;
 
-export function replaceSave(raw: string): { save: SaveFile; error: string | null } {
+function readBackups(): string[] {
+  const raw = readItem(BEFORE_IMPORT_KEY);
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter((item): item is string => typeof item === "string");
+  } catch {
+    // Not JSON: still keep it, it may be the only copy of someone's progress.
+  }
+  return [raw];
+}
+
+function writeBackups(backups: readonly string[]): void {
+  writeItem(BEFORE_IMPORT_KEY, JSON.stringify(backups));
+}
+
+/** The save an undo would bring back, if any. */
+export function lastImportBackup(): string | null {
+  return readBackups().at(-1) ?? null;
+}
+
+export function canUndoImport(): boolean {
+  return readBackups().length > 0;
+}
+
+export function replaceSave(raw: string, { undo = false }: { undo?: boolean } = {}): { save: SaveFile; error: string | null } {
   const plan = planImport(raw);
   if ("error" in plan) return { save: loadSave(), error: plan.error };
   const current = readItem(STORAGE_KEY);
-  if (current && current !== raw) writeItem(BEFORE_IMPORT_KEY, current);
+  if (!undo && current && current !== raw) {
+    const backups = [...readBackups(), current];
+    // Over the limit: drop the second oldest, never the first (the save from before any import).
+    while (backups.length > IMPORT_BACKUPS) backups.splice(1, 1);
+    writeBackups(backups);
+  }
   readOnlySave = plan.readOnly;
   for (const write of plan.writes) writeItem(write.key, write.value);
   if (!plan.readOnly && plan.writes.length === 0) writeItem(STORAGE_KEY, JSON.stringify(plan.save));
   return { save: plan.save, error: null };
 }
 
-/** Put back the save from before the last import (and keep the imported one for another undo). */
+/** Put back the save from before the last import. Undo again to go one import further back. */
 export function undoImport(): { save: SaveFile; error: string | null } {
-  const before = readItem(BEFORE_IMPORT_KEY);
+  const backups = readBackups();
+  const before = backups.pop();
   if (!before) return { save: loadSave(), error: "戻せるデータがありません。" };
-  return replaceSave(before);
+  const result = replaceSave(before, { undo: true });
+  if (!result.error) writeBackups(backups);
+  return result;
 }
 
 export function saveIsReadOnly(): boolean {
