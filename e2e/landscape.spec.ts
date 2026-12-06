@@ -24,3 +24,12 @@ for (const [name, index] of [["最初の問題", 0], ["11×11の盤", 9]] as con
     expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(390);
   });
 }
+
+test("横向きのスマホでは、ヒントの札が出ても右の列の残りは隠れない", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto(`/#/play/${LADDER[0]}`);
+  await expect(page.getByTestId("board")).toBeVisible();
+  await page.getByTestId("hint").click();
+  await expect(page.getByTestId("hint-card")).toBeVisible();
+  await expect(page.getByTestId("lives")).toHaveCSS("opacity", "1");
+});
