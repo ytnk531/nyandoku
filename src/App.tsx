@@ -8,6 +8,7 @@ import { HomeScreen } from "./components/HomeScreen.tsx";
 import { LevelsScreen } from "./components/LevelsScreen.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { RuleGuide } from "./components/RuleGuide.tsx";
+import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
 import { unseenNotes, WhatsNew } from "./components/WhatsNew.tsx";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
@@ -147,8 +148,11 @@ export default function App() {
           onDifficulty={(difficulty) => navigate({ name: "levels", difficulty })}
           onRoom={() => setRoomOpen(true)}
           onRules={() => setRulesOpen(true)}
+          onTechniques={() => navigate({ name: "techniques" })}
           onSettings={() => setSettingsOpen(true)}
         />
+      ) : route.name === "techniques" ? (
+        <TechniquesScreen seen={techniquesSeen} onBack={() => goBackTo(HOME)} />
       ) : route.name === "levels" ? (
         <LevelsScreen
           key={route.difficulty}

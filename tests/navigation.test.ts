@@ -6,7 +6,7 @@ import { emptySave, recordClear } from "../src/storage.ts";
 
 describe("routes", () => {
   it("round-trips every screen through the URL hash", () => {
-    for (const route of [HOME, { name: "levels", difficulty: "ultra" }, { name: "play", id: "hard-12" }] as const) {
+    for (const route of [HOME, { name: "techniques" }, { name: "levels", difficulty: "ultra" }, { name: "play", id: "hard-12" }] as const) {
       expect(parseRoute(routeHash(route))).toEqual(route);
     }
   });
@@ -20,6 +20,7 @@ describe("routes", () => {
   it("goes up one level: play → its difficulty's levels → home", () => {
     expect(parentOf({ name: "play", id: "hard-3" }, () => "hard")).toEqual({ name: "levels", difficulty: "hard" });
     expect(parentOf({ name: "levels", difficulty: "hard" }, () => null)).toEqual(HOME);
+    expect(parentOf({ name: "techniques" }, () => null)).toEqual(HOME);
     expect(parentOf(HOME, () => null)).toBeNull();
   });
 

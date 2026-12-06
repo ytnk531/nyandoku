@@ -46,7 +46,7 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-drag-erase");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
     for (const difficulty of DIFFICULTIES) {
@@ -88,12 +88,12 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-drag-erase");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
     });
     await page.goto("/#/");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByTestId("home-screen")).toBeVisible();
-    for (const id of ["continue", "home-difficulty-normal", "home-difficulty-ultra", "cat-room-open", "settings"]) {
+    for (const id of ["continue", "home-difficulty-normal", "home-difficulty-ultra", "cat-room-open", "rules", "techniques", "settings"]) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, id).toBeTruthy();
       expect(box!.x, `${id} が左にはみ出している`).toBeGreaterThanOrEqual(-0.5);
@@ -108,6 +108,12 @@ for (const viewport of VIEWPORTS) {
     await expectHeaderApart(page, viewport.width);
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(scroll).toBeLessThanOrEqual(1);
+
+    await page.goto("/#/techniques");
+    await expect(page.getByTestId("techniques-screen")).toBeVisible();
+    await expectHeaderApart(page, viewport.width);
+    const techniquesScroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(techniquesScroll, "手筋集が横にはみ出している").toBeLessThanOrEqual(1);
     await context.close();
   });
 }

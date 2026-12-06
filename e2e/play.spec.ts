@@ -254,7 +254,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-drag-erase");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
@@ -437,4 +437,20 @@ test("自動で×: ねこを置くと、置けなくなった空きマスに×�
   await page.getByTestId("undo").click();
   await expect(page.getByTestId(catId)).toHaveAttribute("data-state", "empty");
   await expect(page.getByTestId(neighbor)).toHaveAttribute("data-state", "empty");
+});
+
+test("ホームの手筋集で、手筋をまとめて読み返せる", async ({ page }) => {
+  // beforeEach already opened a puzzle, so set the seen list and load home afresh.
+  await page.evaluate(() => localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock"])));
+  await page.goto("/#/");
+  await page.reload();
+  await page.getByTestId("techniques").click();
+  await expect(page).toHaveURL(/#\/techniques$/);
+  const entries = page.getByTestId("technique-entry");
+  await expect(entries).toHaveCount(4);
+  await expect(entries.first()).toHaveAttribute("data-technique", "lock");
+  await expect(entries.first().getByTestId("technique-unmet")).toHaveCount(0);
+  await expect(page.getByTestId("technique-unmet")).toHaveCount(3);
+  await page.getByTestId("back").click();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
 });

@@ -49,7 +49,7 @@ try {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-drag-erase");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-techniques");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
     const shoot = async (name: string) => {
@@ -65,6 +65,9 @@ try {
     await page.goto(`${base}/#/levels/normal`);
     await page.getByTestId("levels-screen").waitFor();
     await shoot("levels");
+    await page.goto(`${base}/#/techniques`);
+    await page.getByTestId("techniques-screen").waitFor();
+    await shoot("techniques");
     for (const difficulty of DIFFICULTIES) {
       await page.goto(`${base}/#/play/${difficulty}-1`);
       await page.getByTestId("board").waitFor();

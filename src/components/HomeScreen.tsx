@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, Flame, Lock, Play, Settings as Gear } from "lucide-react";
+import { BookOpen, ChevronRight, Flame, Lightbulb, Lock, Play, Settings as Gear } from "lucide-react";
 import type { ReactNode } from "react";
 import { DIFFICULTY_LABEL, type Difficulty } from "../game/types.ts";
 import { continueTarget, DIFFICULTIES, progressFor } from "../progress.ts";
@@ -11,11 +11,12 @@ type HomeScreenProps = {
   onDifficulty: (difficulty: Difficulty) => void;
   onRoom: () => void;
   onRules: () => void;
+  onTechniques: () => void;
   onSettings: () => void;
 };
 
 /** The first screen: carry on with one tap, or pick a difficulty to see its levels. */
-export function HomeScreen({ save, onContinue, onDifficulty, onRoom, onRules, onSettings }: HomeScreenProps) {
+export function HomeScreen({ save, onContinue, onDifficulty, onRoom, onRules, onTechniques, onSettings }: HomeScreenProps) {
   const target = continueTarget(save);
   return (
     <main data-testid="home-screen" className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
@@ -69,7 +70,7 @@ export function HomeScreen({ save, onContinue, onDifficulty, onRoom, onRules, on
         })}
       </div>
 
-      <div className="mt-6 grid grid-cols-3 gap-2">
+      <div className="mt-6 grid grid-cols-4 gap-2">
         <HomeTool label="ねこ部屋" testId="cat-room-open" onClick={onRoom}>
           <span className="flex items-center gap-1">
             <PawPrint className="h-5 w-5 text-[#e07a5f]" />
@@ -80,6 +81,9 @@ export function HomeScreen({ save, onContinue, onDifficulty, onRoom, onRules, on
         </HomeTool>
         <HomeTool label="遊び方" testId="rules" onClick={onRules}>
           <BookOpen className="h-5 w-5" aria-hidden="true" />
+        </HomeTool>
+        <HomeTool label="手筋集" testId="techniques" onClick={onTechniques}>
+          <Lightbulb className="h-5 w-5" aria-hidden="true" />
         </HomeTool>
         <HomeTool label="設定" testId="settings" onClick={onSettings}>
           <Gear className="h-5 w-5" aria-hidden="true" />
