@@ -7,8 +7,8 @@ import type { Page } from "@playwright/test";
  *
  * It needs no list of parts: it looks at every visible text run (by its glyph boxes) and every
  * control in the top layer (the open dialog, or the page when none is open). Parts inside a
- * scroll area are clipped to what the area shows; text cut off at a side of its box counts as a
- * problem. Give an overlay that is meant to cover the screen under it (the clear banner, a
+ * scroll area are clipped to what the area shows; text cut off at a side of its box, or a line cut
+ * at the top or bottom of a box that does not scroll, counts as a problem. Give an overlay that is meant to cover the screen under it (the clear banner, a
  * full-screen room) data-layout-layer, and what it covers is left out. Mark a single part that is
  * meant to sit on another with data-layout-overlay, and it is left out.
  */
@@ -54,6 +54,16 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       }
       return { clip, sideScroll };
     };
+    /** What boxes that don't scroll up and down let show: text cut there can't be scrolled into view. */
+    const fixedClipOf = (element: Element): Rect => {
+      let clip: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+      for (let node: Element | null = element; node && node !== document.documentElement; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        const scrolls = (style.overflowY === "auto" || style.overflowY === "scroll") && node.scrollHeight > node.clientHeight;
+        if (style.overflowY !== "visible" && !scrolls) clip = intersect(clip, node.getBoundingClientRect());
+      }
+      return clip;
+    };
     const name = (element: Element) => {
       const id = element.closest("[data-testid]")?.getAttribute("data-testid");
       const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 16);
@@ -74,6 +84,16 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         if (lost > TOLERANCE) {
           const where = raw.left < Math.max(0, clip.left) ? "左" : "右";
           problems.push(`${name(element)} が${where}で切れている・はみ出している (${Math.round(raw.right - raw.left)}px のうち ${Math.round(lost)}px が見えない)`);
+        }
+      }
+      if (kind === "text") {
+        // A line of text partly cut off at the top or bottom of a box that doesn't scroll is unreadable.
+        const fixed = fixedClipOf(element);
+        const shown = Math.min(raw.bottom, fixed.bottom) - Math.max(raw.top, fixed.top);
+        const full = raw.bottom - raw.top;
+        if (shown > TOLERANCE && full - shown > Math.max(2, full * 0.15)) {
+          const where = raw.top < fixed.top ? "上" : "下";
+          problems.push(`${name(element)} が${where}で切れている (高さ ${Math.round(full)}px のうち ${Math.round(full - shown)}px が見えない)`);
         }
       }
       if (empty(rect)) return;
