@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g transform="translate(1.87 -2.42)">
+  <defs>
+    <linearGradient id="nb-body" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="44">
+      <stop offset="0" stop-color="#5f7d9c"/>
+      <stop offset="0.4" stop-color="#a7bccd"/>
+      <stop offset="0.62" stop-color="#e6edf1"/>
+      <stop offset="1" stop-color="#f2d9a2"/>
+    </linearGradient>
+    <linearGradient id="nb-fin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9fb3c4"/>
+      <stop offset="1" stop-color="#d9e2e8"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#4b3a36" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12.27 36.09 C8.06 38.21 4.52 38.87 1.12 39.09 C5.25 41.64 7.21 42.80 8.55 43.31 C9.02 44.67 10.12 46.66 12.53 50.87 C12.87 47.48 13.63 43.96 16.03 39.97 Z" fill="url(#nb-fin)"/>
+    <path d="M28.41 23.70 C29.11 20.61 31.90 18.33 35.38 17.98 C35.08 20.02 34.88 22.05 34.88 23.06 Z" fill="url(#nb-fin)"/>
+    <path d="M11.19 37.13 L11.99 36.29 L12.77 35.45 L13.56 34.63 L14.34 33.83 L15.13 33.04 L15.93 32.27 L16.73 31.52 L17.54 30.79 L18.35 30.09 L19.18 29.40 L20.02 28.73 L20.87 28.09 L21.74 27.47 L22.62 26.87 L23.51 26.29 L24.42 25.74 L25.34 25.21 L26.28 24.71 L27.24 24.24 L28.22 23.79 L29.21 23.38 L30.22 22.99 L31.25 22.63 L32.29 22.30 L33.35 22.01 L34.43 21.74 L35.52 21.51 L36.63 21.32 L37.75 21.16 L38.89 21.03 L40.04 20.95 L41.20 20.89 L42.38 20.87 L43.56 20.89 L44.76 20.95 L45.96 21.04 L47.17 21.17 L48.39 21.33 L49.61 21.53 L50.85 21.77 L52.32 22.48 L53.70 23.33 L54.97 24.31 L56.10 25.41 L57.08 26.60 L57.88 27.87 L58.50 29.19 L58.92 30.55 L59.13 31.91 L59.14 33.25 L58.94 34.56 L58.54 35.81 L57.90 37.07 L57.07 38.22 L56.07 39.26 L54.92 40.15 L53.63 40.88 L52.22 41.45 L50.73 41.84 L49.17 42.04 L47.58 42.05 L45.97 41.87 L44.39 41.51 L42.85 40.97 L42.31 40.47 L41.77 40.00 L41.22 39.55 L40.68 39.11 L40.13 38.70 L39.58 38.31 L39.02 37.94 L38.45 37.59 L37.88 37.26 L37.30 36.95 L36.71 36.67 L36.11 36.40 L35.50 36.16 L34.88 35.94 L34.25 35.74 L33.60 35.57 L32.94 35.42 L32.27 35.30 L31.59 35.21 L30.89 35.14 L30.17 35.11 L29.45 35.10 L28.71 35.13 L27.96 35.18 L27.20 35.27 L26.42 35.40 L25.64 35.55 L24.84 35.75 L24.04 35.98 L23.22 36.24 L22.41 36.54 L21.58 36.88 L20.75 37.26 L19.92 37.67 L19.08 38.12 L18.25 38.62 L17.41 39.15 L16.58 39.73 L15.76 40.34 L14.95 41.02 Z" fill="url(#nb-body)"/>
+  </g>
+  <path d="M18.51 32.26 Q28.54 25.16 39.86 23.93" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M16.47 36.44 Q27.98 30.28 39.65 30.30" fill="none" stroke="#6f87a0" stroke-opacity="0.5" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M40.59 21.86 Q41.11 29.15 38.38 36.42" fill="none" stroke="#4b3a36" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="51.02" cy="30.72" r="5.8" fill="#fff" stroke="#4b3a36" stroke-width="1.6"/>
+  <circle cx="51.36" cy="31.19" r="4.1" fill="#2b2220"/>
+  <circle cx="53.01" cy="30.36" r="1.45" fill="#fff"/>
+  <circle cx="49.70" cy="31.80" r="0.7" fill="#fff"/>
+  <ellipse cx="48.82" cy="38.58" rx="2.6" ry="1.6" transform="rotate(22.6 48.82 38.58)" fill="#f29ca3" fill-opacity="0.85"/>
+  <path d="M54.55 37.83 Q58.02 37.32 58.18 38.48 Q56.29 40.94 54.55 37.83 Z" fill="#b8545d" stroke="#4b3a36" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+</g></svg>

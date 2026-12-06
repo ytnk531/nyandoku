@@ -112,9 +112,7 @@ export function MarkX({ className }: { className?: string }) {
 export function Niboshi({ className, filled }: { className?: string; filled: boolean }) {
   return (
     <img
-      src="/niboshi/niboshi-128.webp"
-      srcSet="/niboshi/niboshi-64.webp 64w, /niboshi/niboshi-128.webp 128w"
-      sizes="44px"
+      src="/niboshi/niboshi.svg"
       alt=""
       draggable={false}
       data-testid="life-heart"
