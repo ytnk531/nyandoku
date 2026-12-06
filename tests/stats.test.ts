@@ -58,7 +58,7 @@ describe("opt-in anonymous counts", () => {
 describe("the longest stall", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("goes with a ladder clear, in the clear-time bands", async () => {
+  it("goes with a ladder clear, in the clear-time bands, and a rating goes on its own", async () => {
     vi.stubEnv("VITE_STATS_SITE", SITE);
     vi.resetModules();
     const stats = await import("../src/stats.ts");
@@ -70,5 +70,10 @@ describe("the longest stall", () => {
     stats.setStatsSender(null);
     expect(sent.some((path) => /^\/level\/\d{3}\/\w+\/clear\/3-5m$/.test(path))).toBe(true);
     expect(sent.some((path) => /^\/level\/\d{3}\/\w+\/stall\/1-2m$/.test(path))).toBe(true);
+    sent.length = 0;
+    stats.setStatsSender((url) => sent.push(new URL(url).searchParams.get("p") ?? ""));
+    playlog.logPlay({ id: "normal-1", difficulty: "normal", level: 1, size: 6, stableId: "s" }, "a", "good");
+    stats.setStatsSender(null);
+    expect(sent).toEqual([expect.stringMatching(/^\/level\/\d{3}\/\w+\/rate\/good$/)]);
   });
 });

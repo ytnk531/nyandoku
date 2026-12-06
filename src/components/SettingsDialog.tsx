@@ -76,7 +76,7 @@ function StatsRow() {
   return (
     <SettingRow
       label="遊び方の集計に協力"
-      detail="レベルの開始・クリア・時間の幅だけを匿名で送る（名前や盤面は送らない）"
+      detail="レベルの開始・クリア・時間の幅・評価だけを匿名で送る（名前や盤面は送らない）"
       pressed={on}
       onClick={() => {
         writeConsent(on ? "no" : "yes");

@@ -164,7 +164,7 @@ export function logPlay(puzzle: PuzzleRef, code: PlayCode, detail?: number | str
   const log = current();
   const fresh = code !== "a" && !openAttempt(log, puzzle.id);
   addEvent(log, puzzle, code, Date.now(), detail, clearMs);
-  countPlay(puzzle.id, fresh, code, clearMs, code === "w" && typeof detail === "number" ? detail : undefined);
+  countPlay(puzzle.id, fresh, code, clearMs, detail);
   if (timer) clearTimeout(timer);
   timer = setTimeout(flushPlayLog, code === "w" || code === "g" ? 0 : 1000);
 }
@@ -180,7 +180,7 @@ export function playLogCount(): number {
 const COUNTED: Partial<Record<PlayCode, LevelEvent>> = { w: "clear", g: "over", h: "hint" };
 
 /** The opt-in anonymous counts (src/stats.ts): ladder levels and today's puzzle only. */
-function countPlay(puzzleId: string, fresh: boolean, code: PlayCode, clearMs?: number, stallMs?: number): void {
+function countPlay(puzzleId: string, fresh: boolean, code: PlayCode, clearMs?: number, detail?: number | string): void {
   const meta = isDailyId(puzzleId) ? undefined : CATALOG.find((item) => item.id === puzzleId);
   const step = isDailyId(puzzleId) ? "daily" : meta?.step;
   if (!step) return;
@@ -188,5 +188,6 @@ function countPlay(puzzleId: string, fresh: boolean, code: PlayCode, clearMs?: n
   if (fresh) count(levelPath(step, "start", undefined, key));
   const event = COUNTED[code];
   if (event) count(levelPath(step, event, event === "clear" ? clearMs : undefined, key));
-  if (event === "clear" && stallMs !== undefined && step !== "daily") count(levelPath(step, "stall", stallMs, key));
+  if (event === "clear" && typeof detail === "number" && step !== "daily") count(levelPath(step, "stall", detail, key));
+  if (code === "a" && step !== "daily" && (detail === "good" || detail === "ok" || detail === "bad")) count(levelPath(step, "rate", undefined, key, detail));
 }

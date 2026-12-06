@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandSeconds, countSteps, leastSquares, logError, medianBand, parseCsv, spearman } from "../scripts/stats-report.ts";
+import { bandSeconds, countSteps, leastSquares, likingOf, logError, medianBand, parseCsv, spearman } from "../scripts/stats-report.ts";
 
 const CSV = [
   "2,Path,Title,Event,UserAgent,Browser,System,Session,Bot,Referrer,Referrer scheme,Screen size,Location,FirstVisit,Date",
@@ -7,6 +7,7 @@ const CSV = [
   "2,/level/001/clear/1-2m,,true,ua,Chrome,Android,s1,0,,,,JP,false,2026-12-07T00:02:00Z",
   "2,/level/001/start,,true,ua,Chrome,Android,s2,0,,,,JP,true,2026-12-07T00:00:00Z",
   "2,/level/001/clear/3-5m,,true,ua,Chrome,Android,s2,0,,,,JP,false,2026-12-07T00:04:00Z",
+  "2,/level/001/rate/good,,true,ua,Chrome,Android,s2,0,,,,JP,false,2026-12-07T00:04:00Z",
   "2,/level/001/stall/0-1m,,true,ua,Chrome,Android,s2,0,,,,JP,false,2026-12-07T00:04:00Z",
   "2,/level/001/start,,true,ua,Headless,Linux,s3,152,,,,US,true,2026-12-07T00:00:00Z",
   "2,/level/002/abc123/over,,true,ua,Chrome,Android,s1,0,,,,JP,false,2026-12-07T00:09:00Z",
@@ -24,6 +25,8 @@ describe("stats report", () => {
     expect(steps.get("abc123")).toMatchObject({ step: 2, starts: 0, overs: 1 });
     expect(medianBand(steps.get("step-1")!.bands)).toBe("1-2m");
     expect(steps.get("step-1")!.stalls.get("0-1m")).toBe(1);
+    expect(steps.get("step-1")!.ratings).toEqual({ good: 1, ok: 0, bad: 0 });
+    expect(likingOf({ good: 3, ok: 1, bad: 1 })).toBeCloseTo(0.4);
   });
 
   it("reads bands and fits coefficients", () => {

@@ -16,7 +16,7 @@ import { huntSearchTimes, searchTime } from "../src/game/search-time.ts";
 import { boardKey } from "../src/game/board-key.ts";
 import type { Puzzle } from "../src/game/types.ts";
 
-export type StepCounts = { step: number; starts: number; clears: number; overs: number; hints: number; bands: Map<string, number>; stalls: Map<string, number> };
+export type StepCounts = { step: number; starts: number; clears: number; overs: number; hints: number; bands: Map<string, number>; stalls: Map<string, number>; ratings: { good: number; ok: number; bad: number } };
 
 /** RFC 4180 rows: quoted fields may hold commas, quotes ("") and newlines. */
 export function parseCsv(text: string): string[][] {
@@ -62,15 +62,17 @@ export function countSteps(csv: string): Map<string, StepCounts> {
   const boards = new Map<string, StepCounts>();
   for (const row of rows) {
     if (bot >= 0 && row[bot] && row[bot] !== "0") continue;
-    const match = /^\/level\/(\d+)(?:\/([0-9a-z]{6}))?\/(start|clear|over|hint|stall)(?:\/(.+))?$/.exec(row[path] ?? "");
+    const match = /^\/level\/(\d+)(?:\/([0-9a-z]{6}))?\/(start|clear|over|hint|stall|rate)(?:\/(.+))?$/.exec(row[path] ?? "");
     if (!match) continue;
     const step = Number(match[1]);
     const id = match[2] ?? `step-${step}`;
-    const entry = boards.get(id) ?? { step, starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map(), stalls: new Map() };
+    const entry = boards.get(id) ?? { step, starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map(), stalls: new Map(), ratings: { good: 0, ok: 0, bad: 0 } };
     if (match[3] === "start") entry.starts += 1;
     else if (match[3] === "over") entry.overs += 1;
     else if (match[3] === "hint") entry.hints += 1;
-    else if (match[3] === "stall") {
+    else if (match[3] === "rate") {
+      if (match[4] === "good" || match[4] === "ok" || match[4] === "bad") entry.ratings[match[4]] += 1;
+    } else if (match[3] === "stall") {
       if (match[4]) entry.stalls.set(match[4], (entry.stalls.get(match[4]) ?? 0) + 1);
     } else {
       entry.clears += 1;
@@ -129,19 +131,21 @@ function main(files: string[]) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const puzzles = new Map<string, Puzzle>();
   for (const pack of ["normal", "hard", "ultra"]) for (const p of JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${pack}.json`), "utf8")) as Puzzle[]) puzzles.set(p.id, p);
+  const scores = JSON.parse(readFileSync(resolve(root, "src/data/level-scores.json"), "utf8")) as Record<string, { fun?: number }>;
   const ladder = JSON.parse(readFileSync(resolve(root, "src/data/ladder.json"), "utf8")) as { id: string }[];
   const catalog = JSON.parse(readFileSync(resolve(root, "src/data/catalog-index.json"), "utf8")) as { id: string; hash: string }[];
   const idByKey = new Map(catalog.map((meta) => [boardKey(meta.hash), meta.id]));
   const merged = new Map<string, StepCounts>();
   for (const file of files) {
     for (const [key, c] of countSteps(readFileSync(file, "utf8"))) {
-      const into = merged.get(key) ?? { step: c.step, starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map(), stalls: new Map() };
+      const into = merged.get(key) ?? { step: c.step, starts: 0, clears: 0, overs: 0, hints: 0, bands: new Map(), stalls: new Map(), ratings: { good: 0, ok: 0, bad: 0 } };
       into.starts += c.starts;
       into.clears += c.clears;
       into.overs += c.overs;
       into.hints += c.hints;
       for (const [band, n] of c.bands) into.bands.set(band, (into.bands.get(band) ?? 0) + n);
       for (const [band, n] of c.stalls) into.stalls.set(band, (into.stalls.get(band) ?? 0) + n);
+      for (const kind of ["good", "ok", "bad"] as const) into.ratings[kind] += c.ratings[kind];
       merged.set(key, into);
     }
   }
@@ -149,6 +153,7 @@ function main(files: string[]) {
   const lines = ["| レベル（当時） | 問題 | 始めた | クリア | 煮干し切れ | ヒント | たどり着く | クリア時間（中央の幅） | 予測 | 実際÷予測 |", "| ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |"];
   const fit: { actual: number; search: number; effort: number; cats: number; cells: number; id: string }[] = [];
   const stalls: { id: string; seconds: number; peak: number; total: number }[] = [];
+  const rated: { id: string; liking: number; fun: number }[] = [];
   const unknown: string[] = [];
   for (const [key, c] of [...merged.entries()].sort((a, b) => a[1].step - b[1].step)) {
     const id = key.startsWith("step-") ? ladder[c.step - 1]?.id : idByKey.get(key);
@@ -170,6 +175,9 @@ function main(files: string[]) {
       const reasoned = traceHuman(puzzle, { trials: false });
       stalls.push({ id: puzzle.id, seconds: stallSeconds, peak: Math.max(0, ...huntSearchTimes(puzzle, reasoned)), total: searchTime(puzzle, reasoned) });
     }
+    const votes = c.ratings.good + c.ratings.ok + c.ratings.bad;
+    const fun = scores[puzzle.id]?.fun;
+    if (votes >= 5 && fun !== undefined) rated.push({ id: puzzle.id, liking: likingOf(c.ratings), fun });
     const reach = firstStarts > 0 ? `${Math.round((c.starts / firstStarts) * 100)}%` : "-";
     lines.push(`| ${c.step} | ${puzzle.id} | ${c.starts} | ${c.clears} | ${c.overs} | ${c.hints} | ${reach} | ${band ?? "-"} | ${fmt(predicted)} | ${actual ? (actual / predicted).toFixed(2) : "-"} |`);
   }
@@ -200,6 +208,18 @@ function main(files: string[]) {
     const perUnit = stalls.filter((s) => s.peak > 0).map((s) => s.seconds / s.peak).sort((a, b) => a - b);
     console.log(`- 探索時間1あたりの秒（中央）: ${(perUnit[Math.floor(perUnit.length / 2)] ?? 0).toFixed(1)}（src/game/stuck.ts の NUDGE_MS_PER_SEARCH の見直しに使う）`);
   } else console.log("- 面が足りない");
+  console.log(`\n## 評価と楽しさの点数（評価5件以上の ${rated.length} 面）\n`);
+  console.log("好かれ方 = (GOOD − BAD) ÷ 評価の数。楽しさの点数（level-scores.json の fun、ねこ心拍）との順位相関。低ければ、ねこ心拍の係数（緊張の単位・がまん・ピークエンドの重み）を見直す。\n");
+  if (rated.length >= 3) {
+    console.log(`- ねこ心拍との順位相関: ${spearman(rated.map((r) => r.liking), rated.map((r) => r.fun)).toFixed(2)}`);
+    const worst = [...rated].sort((a, b) => a.liking - b.liking).slice(0, 5);
+    console.log(`- いちばん好かれていない面: ${worst.map((r) => `${r.id}（${r.liking.toFixed(2)}、楽しさ ${r.fun}）`).join("、")}`);
+  } else console.log("- 面が足りない");
+}
+
+export function likingOf(ratings: { good: number; ok: number; bad: number }): number {
+  const votes = ratings.good + ratings.ok + ratings.bad;
+  return votes === 0 ? 0 : (ratings.good - ratings.bad) / votes;
 }
 
 function sum(bands: Map<string, number>): number {
