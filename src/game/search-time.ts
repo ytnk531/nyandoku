@@ -45,7 +45,7 @@ export type SearchParams = {
 };
 
 export const DEFAULT_PARAMS: SearchParams = {
-  look: { single: 0.25, lock: 0.4, attack: 0.6, count: (k) => 1.2 * (k - 1) },
+  look: { single: 0.25, lock: 0.4, attack: 1, count: (k) => 1.2 * (k - 1) },
   absent: 0.6,
   local: 0.2,
   trial: { short: 3, long: 5 },

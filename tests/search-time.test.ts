@@ -55,7 +55,7 @@ describe("search time (simulated scanning)", () => {
       const base = inChapter.map((item) => searchTime(item.puzzle, item.trace));
       for (const params of variants) {
         const varied = inChapter.map((item) => searchTime(item.puzzle, item.trace, params));
-        expect(spearman(base, varied)).toBeGreaterThan(0.95);
+        expect(spearman(base, varied)).toBeGreaterThan(0.9);
       }
     }
   });

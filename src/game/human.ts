@@ -114,6 +114,8 @@ type Board = {
 const SHORT_CHAIN = 2;
 /** Counting is tried up to this many colors or lines at once. */
 const MAX_SPAN = 5;
+/** A line or color with this many open cells or fewer is where a person looks for a 色ふさぎ. */
+const ATTACK_FEW = 4;
 
 /**
  * `trials: false` stops where only a trial placement would go on (the trace ends stuck). Trials
@@ -223,7 +225,8 @@ export function breakthroughAt(puzzle: Puzzle, cats: readonly number[]): HumanTe
 
 /**
  * Places a person would look at for each technique, at the board state before a move.
- * single: lines and colors without a cat. lock: colors without a cat. attack: open cells.
+ * single: lines and colors without a cat. lock: colors without a cat. attack: lines and colors
+ * with 2 to ATTACK_FEW open cells, the ones a person checks for cells that see them all.
  * count[k]: colors that fit in k lines and lines that hold k colors or fewer, the narrow ones a
  * person would start counting from; k = 2..5. A person picks the partners while looking, so this
  * grows with the board, not with the number of combinations.
@@ -269,8 +272,13 @@ function spotsAt(board: Board, state: Uint8Array): ScanSpots {
   const open = (group: Group) => !group.cells.some((cell) => state[cell] === CAT);
   const single = board.groups.filter(open).length;
   const openRegions = board.regionGroups.filter(open);
+  // A 色ふさぎ is found from a line or color with only a few places left: which cells see them all?
   let attack = 0;
-  for (const value of state) if (value === UNKNOWN) attack += 1;
+  for (const group of board.groups) {
+    if (!open(group)) continue;
+    const left = group.cells.filter((cell) => state[cell] === UNKNOWN).length;
+    if (left >= 2 && left <= ATTACK_FEW) attack += 1;
+  }
   const count = [0, 0, 0, 0, 0, 0];
   for (const lines of [board.rows, board.cols]) {
     const regionWidth = openRegions.map((region) => new Set(region.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => lineOf(board, lines, cell))).size);

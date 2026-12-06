@@ -65,9 +65,9 @@ const BAND: Record<KeyTechnique, number> = {
 const SEARCH_CAP: Record<KeyTechnique, number> = {
   single: 8,
   lock: 25,
-  attack: 250,
-  "count-2": 330,
-  "count-n": 500,
+  attack: 100,
+  "count-2": 200,
+  "count-n": 300,
   "short-trial": 600,
   "long-trial": 700,
   "nested-trial": 800,
