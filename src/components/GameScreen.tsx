@@ -664,6 +664,25 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const showBanner = report.solved && !playing && bannerOpen;
   const showClear = report.solved && !playing;
 
+  // A keyboard or screen-reader player is on a board cell when the game ends. The board is
+  // then inert, so move focus to the first thing they can do next.
+  const endedFromBoard = useRef(false);
+  useEffect(() => {
+    // Remember at the moment of the last move: the celebration may take focus before the
+    // clear screen shows.
+    if (report.solved || over) endedFromBoard.current = Boolean(boardRef.current?.contains(document.activeElement));
+  }, [report.solved, over]);
+  useEffect(() => {
+    if (!showClear && !over) return;
+    if (!endedFromBoard.current) return;
+    const target = over ? "continue" : "next-level";
+    const id = window.requestAnimationFrame(() => {
+      const button = document.querySelector<HTMLElement>(`[data-testid='${target}']`) ?? document.querySelector<HTMLElement>("[data-testid='to-levels']");
+      button?.focus();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [showClear, over]);
+
   // On a short screen (a laptop window, a phone on its side) the board alone could be taller
   // than the window, pushing the 戻す・ヒント buttons below the fold. Narrow the board until it
   // and the controls under it fit, but never below BOARD_MIN_PX: past that, scrolling wins.

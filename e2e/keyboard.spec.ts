@@ -83,3 +83,15 @@ test("タブの題名が今いる画面を表す", async ({ page }) => {
   await openPuzzle(page, puzzle);
   await expect(page).toHaveTitle(/^レベル \d+ \| にゃんどく$/);
 });
+
+test("キーボードで解き終えると、フォーカスが次のレベルへ移る", async ({ page }) => {
+  await openPuzzle(page, puzzle);
+  for (let row = 0; row < puzzle.size; row += 1) {
+    const target = row * puzzle.size + puzzle.solution[row]!;
+    if (puzzle.givens.includes(target)) continue;
+    await page.locator(`[data-index='${target}']`).focus();
+    await page.keyboard.press("c");
+  }
+  await finishCelebration(page);
+  await expect(page.getByTestId("next-level")).toBeFocused();
+});
