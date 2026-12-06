@@ -172,11 +172,14 @@ function LevelGrid({
         </p>
       </div>
       <ChapterBar cleared={levels.filter((level) => clearedIds.has(level.id)).length} total={levels.length} />
-      {lockNote ? (
-        <p className="mb-3 text-center text-sm font-bold text-[#b14b5c]" data-testid="lock-message">
-          {lockNote}
-        </p>
-      ) : null}
+      {/* Always in the page, so screen readers announce the note when a locked level is tapped. */}
+      <div role="status">
+        {lockNote ? (
+          <p className="mb-3 text-center text-sm font-bold text-[#b14b5c]" data-testid="lock-message">
+            {lockNote}
+          </p>
+        ) : null}
+      </div>
       {editing}
       <div>
         <div className="grid grid-cols-5 gap-2">

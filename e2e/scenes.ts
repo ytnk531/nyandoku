@@ -79,6 +79,15 @@ export const SCENES: Scene[] = [
     },
   },
   {
+    // A fresh player taps a level that is still locked.
+    name: "レベル一覧 ロックの案内",
+    open: async (page) => {
+      await visit(page, "/#/levels/attack");
+      await page.locator("[data-locked='true']").first().click();
+      await expect(page.getByTestId("lock-message")).toBeVisible();
+    },
+  },
+  {
     name: "レベル一覧 評価を直す",
     open: async (page) => {
       const ratings = { [hashOf(LADDER[0]!)]: { rating: "bad", reasons: [], text: "", at: "2026-12-06T00:00:00.000Z", sentAt: "2026-12-06T00:00:00.000Z" } };

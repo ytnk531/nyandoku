@@ -193,6 +193,8 @@ test("locks levels beyond the first ten", async ({ page }) => {
   await expect(page.getByTestId(`level-${eleventh}`)).toHaveAttribute("data-locked", "true");
   await page.getByTestId(`level-${eleventh}`).click();
   await expect(page.getByTestId("lock-message")).toContainText("レベル 11はまだロックされています。");
+  // Read out by screen readers: the note lands in a live region that was already there.
+  await expect(page.getByRole("status").filter({ has: page.getByTestId("lock-message") })).toHaveCount(1);
   await expect(page.getByTestId("levels-screen")).toBeVisible();
 });
 
