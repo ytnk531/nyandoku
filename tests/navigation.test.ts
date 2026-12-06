@@ -16,6 +16,12 @@ describe("routes", () => {
     expect(parseRoute("#/levels/easy")).toEqual(HOME);
   });
 
+  it("does not throw on a cut-off or mangled link", () => {
+    // A link cut in the middle of %-escapes made decodeURIComponent throw, and the app crashed.
+    expect(parseRoute("#/play/%E0%A4%A")).toEqual({ name: "play", id: "%E0%A4%A" });
+    expect(parseRoute("#/play/normal-1%")).toEqual({ name: "play", id: "normal-1%" });
+  });
+
   it("maps the old per-difficulty list addresses onto chapters", () => {
     expect(parseRoute("#/levels/normal")).toEqual({ name: "levels", chapter: "intro" });
     expect(parseRoute("#/levels/hard")).toEqual({ name: "levels", chapter: "pair" });

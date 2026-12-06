@@ -172,3 +172,10 @@ test.describe("タッチの画面", () => {
     expect(size).toBeGreaterThanOrEqual(16);
   });
 });
+
+test("途中で切れたリンク（壊れた %-エスケープ）で開いても、落ちずにホームへ行く", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/#/play/%E0%A4%A");
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect(page.getByTestId("crash-screen")).toHaveCount(0);
+});

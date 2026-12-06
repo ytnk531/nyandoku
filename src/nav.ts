@@ -27,13 +27,22 @@ const EVENT = "nyandoku:route";
 
 export const HOME: Route = { name: "home" };
 
+/** A link cut mid-escape is not valid %-encoding: keep it as typed (it then finds no puzzle) rather than throw. */
+function decodeOrRaw(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (parts[0] === "levels" && isChapter(parts[1])) return { name: "levels", chapter: parts[1] };
   if (parts[0] === "levels" && parts[1] && OLD_LISTS[parts[1]]) return { name: "levels", chapter: OLD_LISTS[parts[1]]! };
   if (parts[0] === "techniques") return { name: "techniques" };
   if (parts[0] === "daily") return { name: "daily" };
-  if (parts[0] === "play" && parts[1]) return { name: "play", id: decodeURIComponent(parts[1]) };
+  if (parts[0] === "play" && parts[1]) return { name: "play", id: decodeOrRaw(parts[1]) };
   return HOME;
 }
 
