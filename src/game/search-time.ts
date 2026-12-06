@@ -1,4 +1,5 @@
-import { scanSpots, type HumanTrace, type ScanSpots } from "./human.ts";
+import { ORIENTATION_COUNT, orientPuzzle } from "./canonical.ts";
+import { scanSpots, traceHuman, type HumanTrace, type ScanSpots } from "./human.ts";
 import type { Puzzle } from "./types.ts";
 
 /**
@@ -14,6 +15,29 @@ import type { Puzzle } from "./types.ts";
  */
 export function searchTime(puzzle: Puzzle, trace: HumanTrace, params: SearchParams = DEFAULT_PARAMS): number {
   return moveSearchTimes(puzzle, trace, params).reduce((sum, time) => sum + time, 0);
+}
+
+/**
+ * searchTime averaged over the puzzle's 8 turns and mirrors. A person's time does not depend on
+ * which way the board faces, but the solver's path does: when several moves of the same
+ * technique are on the board it takes the first one it meets, and the rest of the path follows.
+ * One orientation alone moved a puzzle's rank inside its chapter by up to 0.3 in rank
+ * correlation (3色以上の章 0.69); the mean is the same for every orientation by construction.
+ * `trace` is this orientation's path, reused; the others are traced again with trials only if
+ * this one needed them.
+ */
+export function stableSearchTime(puzzle: Puzzle, trace: HumanTrace, params: SearchParams = DEFAULT_PARAMS): number {
+  const trials = trace.moves.some((move) => move.technique.endsWith("trial"));
+  let sum = searchTime(puzzle, trace, params);
+  let count = 1;
+  for (let kind = 1; kind < ORIENTATION_COUNT; kind += 1) {
+    const turned = orientPuzzle(puzzle, kind);
+    const path = traceHuman(turned, { trials });
+    if (!path.solved) continue;
+    sum += searchTime(turned, path, params);
+    count += 1;
+  }
+  return sum / count;
 }
 
 /**

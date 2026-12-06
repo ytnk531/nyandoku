@@ -37,14 +37,18 @@ describe("ladder", () => {
     }
   });
 
-  it("is up to date with the packs (rerun scripts/build-ladder.ts after a pack rebuild)", () => {
-    const rows = orderLadder([...normalPack, ...hardPack, ...ultraPack] as Puzzle[]);
+  // Ordering traces every board in 8 orientations (stableSearchTime): do it once.
+  let ordered: ReturnType<typeof orderLadder> | null = null;
+  const ladderRows = () => (ordered ??= orderLadder([...normalPack, ...hardPack, ...ultraPack] as Puzzle[]));
+
+  it("is up to date with the packs (rerun scripts/build-ladder.ts after a pack rebuild)", { timeout: 30_000 }, () => {
+    const rows = ladderRows();
     expect(rows.map(({ id, chapter }) => ({ id, chapter }))).toEqual(LADDER);
   });
 
-  it("starts each chapter with the puzzles that take the least searching", () => {
+  it("starts each chapter with the puzzles that take the least searching", { timeout: 30_000 }, () => {
     // Old normal 6–10 (attack and lock, 12–16 findings) right after 6×6 singles felt hard in play.
-    const rows = orderLadder([...normalPack, ...hardPack, ...ultraPack] as Puzzle[]);
+    const rows = ladderRows();
     // The introduction keeps its hand-made order.
     for (const chapter of CHAPTERS.filter((name) => name !== "intro")) {
       const searches = rows.filter((row) => row.chapter === chapter).map((row) => row.search);

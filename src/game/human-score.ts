@@ -1,5 +1,5 @@
 import { humanEffort } from "./effort.ts";
-import { searchTime } from "./search-time.ts";
+import { searchTime, stableSearchTime } from "./search-time.ts";
 import { experienceOf } from "./experience.ts";
 import { HUMAN_TIER, traceHuman, type HumanTechnique, type HumanTrace } from "./human.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
@@ -18,6 +18,8 @@ export type HumanScores = {
   solved: boolean;
   key: KeyTechnique | null;
   difficulty: number;
+  /** Simulated search time over the board's turns (stableSearchTime); places the puzzle inside its band. */
+  search: number;
   fun: number;
   /** Moves that use the key technique. */
   keyMoves: number;
@@ -73,7 +75,7 @@ const SEARCH_CAP: Record<KeyTechnique, number> = {
   "nested-trial": 800,
 };
 
-export { humanEffort, searchTime };
+export { humanEffort, searchTime, stableSearchTime };
 
 export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle)): HumanScores {
   const moves = trace.moves.filter((move) => move.technique !== "memo");
@@ -122,12 +124,13 @@ export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle
   const lastKeyAt = moves.length <= 1 ? 0 : lastKeyIndex / (moves.length - 1);
 
   // The technique sets the floor; how much searching it takes places the puzzle inside its band.
-  const difficulty = key === null ? 0 : Math.round(FLOOR[key] + BAND[key] * clamp(searchTime(puzzle, trace) / SEARCH_CAP[key]));
+  const search = key === null ? 0 : stableSearchTime(puzzle, trace);
+  const difficulty = key === null ? 0 : Math.round(FLOOR[key] + BAND[key] * clamp(search / SEARCH_CAP[key]));
 
   // Fun is the simulated player's remembered fun (experience.ts, "ねこ心拍").
   const fun = experienceOf(puzzle, trace).fun;
 
-  return { solved: trace.solved, key, difficulty, fun, keyMoves, climaxes, bottlenecks, longestEasyRun, widestCount, trials, lastKeyAt };
+  return { solved: trace.solved, key, difficulty, search, fun, keyMoves, climaxes, bottlenecks, longestEasyRun, widestCount, trials, lastKeyAt };
 }
 
 /** What a level is built to need. Levels 1–5 are the easy introduction. */

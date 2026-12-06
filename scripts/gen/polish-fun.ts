@@ -20,7 +20,7 @@ import { scoreHuman, specFor, specGap } from "../../src/game/human-score.ts";
 import { minRegionFor } from "../../src/game/opening.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Difficulty, Puzzle } from "../../src/game/types.ts";
-import { searchTime } from "../../src/game/search-time.ts";
+import { stableSearchTime } from "../../src/game/search-time.ts";
 import { craftPuzzle } from "./generators.ts";
 import { legalLater } from "./human-climb.ts";
 import { flipBorder } from "./shape-move.ts";
@@ -96,7 +96,7 @@ function make() {
       return;
     }
     const startShape = shapeScore(slot);
-    const startSearch = searchTime(slot, traceHuman(slot, { trials: false }));
+    const startSearch = stableSearchTime(slot, traceHuman(slot, { trials: false }));
     const valueOf = (fun: number, shape: number, search: number) => fun + SHAPE_W * 100 * (shape - startShape) - EASE * search;
     const keeps = (puzzle: Puzzle, fun: number, shape: number, search: number) =>
       fun >= start + MIN_GAIN &&
@@ -115,7 +115,7 @@ function make() {
         const scores = scoreHuman(puzzle, trace);
         if (!scores.solved) return null;
         const shape = shapeScore(puzzle);
-        const search = searchTime(puzzle, trace);
+        const search = stableSearchTime(puzzle, trace);
         const gap = specGap(scores, spec);
         return { fun: scores.fun, shape, search, gap, value: gap * 100 + valueOf(scores.fun, shape, search) };
       };

@@ -1,5 +1,5 @@
 import { chapterForKey, CHAPTERS, type Chapter } from "./chapters.ts";
-import { scoreHuman, searchTime } from "./human-score.ts";
+import { scoreHuman } from "./human-score.ts";
 import { traceHuman } from "./human.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
@@ -9,7 +9,7 @@ const ORDER: Record<Difficulty, number> = { normal: 0, hard: 1, ultra: 2 };
 
 /**
  * Lays every puzzle out as one ladder, cut into chapters by the technique a puzzle is built
- * around. Inside a chapter, puzzles go by the simulated search time (search-time.ts: how long a
+ * around. Inside a chapter, puzzles go by the simulated search time, averaged over the board's turns (search-time.ts: how long a
  * person scanning the board takes to find each move, so a bigger board counts by itself), and a
  * chapter starts with quick finds and builds up.
  * scripts/build-ladder.ts writes the result to src/data/ladder.json.
@@ -22,7 +22,7 @@ export function orderLadder(puzzles: readonly Puzzle[]): LadderRow[] {
     return {
       id: puzzle.id,
       chapter: chapterForKey(scores.key),
-      search: searchTime(puzzle, trace),
+      search: scores.search,
       difficulty: scores.difficulty,
       origin: ORDER[puzzle.difficulty] * 1000 + puzzle.level,
     };

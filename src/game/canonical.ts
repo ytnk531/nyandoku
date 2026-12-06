@@ -13,6 +13,30 @@ const ORIENTATIONS: MapCell[] = [
   (row, col, size) => [size - 1 - col, size - 1 - row],
 ];
 
+export const ORIENTATION_COUNT = ORIENTATIONS.length;
+
+/**
+ * The same puzzle turned or mirrored (kind 0–7, 0 = as it is). Every rule is symmetric under
+ * these, so it has the same answer and needs the same techniques; only the order a solver meets
+ * the cells in changes.
+ */
+export function orientPuzzle(puzzle: Puzzle, kind: number): Puzzle {
+  const map = ORIENTATIONS[kind % ORIENTATIONS.length]!;
+  const { size } = puzzle;
+  const move = (index: number) => {
+    const [row, col] = map(Math.floor(index / size), index % size, size);
+    return row * size + col;
+  };
+  const regions = Array<number>(puzzle.regions.length);
+  puzzle.regions.forEach((region, index) => (regions[move(index)] = region));
+  const solution = Array<number>(size);
+  puzzle.solution.forEach((col, row) => {
+    const cell = move(row * size + col);
+    solution[Math.floor(cell / size)] = cell % size;
+  });
+  return { ...puzzle, regions, givens: puzzle.givens.map(move).sort((a, b) => a - b), solution };
+}
+
 /** Identity of a puzzle ignoring rotation, reflection, and region renumbering. */
 export function canonicalKey(puzzle: Pick<Puzzle, "size" | "regions" | "givens">): string {
   let best = "";

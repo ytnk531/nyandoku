@@ -14,7 +14,7 @@
 | `npm run lint` | oxlint のエラーだけ（CI を落とすもの）。警告も見るなら `npm run lint:warnings` | 1秒 |
 | `npm run lint:ratchet` | oxlint の警告の数が package.json の上限を超えないか（CI で走る）。警告は増やさない。直して減ったら、同じコミットで上限の数も下げる | 1秒 |
 | `npm run typecheck` | `tsc -b`。src に加えて scripts / tests / e2e も型を見る（`tsconfig.tools.json`） | 数秒 |
-| `npm test` | vitest | 6秒 |
+| `npm test` | vitest | 12秒 |
 | `npm run check` | 問題パックの難しさ・楽しさの並び | 3秒 |
 | `npx playwright test e2e/layout.spec.ts e2e/layout-sweep.spec.ts` | 全画面・ダイアログを 360〜1920 幅で、文字やボタンの重なり・はみ出しと、PC 幅で部品が中央の列からずれないかを機械で見る | 1分 |
 | `npm run size` | ビルド済みの dist の大きさ（gzip）を上限と比べる。入口のチャンクは 175 kB まで。CI の e2e（1つ目）でも走り、表は実行のサマリーに出る。入口に何が入っているかは `npm run size:why`（ファイル・パッケージごとの内訳） | 1秒 |

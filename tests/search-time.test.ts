@@ -4,7 +4,8 @@ import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
 import ultraPack from "../src/data/puzzles-ultra.json";
 import { traceHuman } from "../src/game/human.ts";
-import { DEFAULT_PARAMS, huntSearchTimes, moveSearchTimes, searchTime, type SearchParams } from "../src/game/search-time.ts";
+import { orientPuzzle } from "../src/game/canonical.ts";
+import { DEFAULT_PARAMS, huntSearchTimes, moveSearchTimes, searchTime, stableSearchTime, type SearchParams } from "../src/game/search-time.ts";
 import type { Puzzle } from "../src/game/types.ts";
 
 const puzzles = [...normalPack, ...hardPack, ...ultraPack] as Puzzle[];
@@ -71,5 +72,18 @@ describe("hunts", () => {
     expect(hunts.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(searchTime(puzzle, trace) + 1e-9);
     // normal-9 opens with a long hunt before its first cat.
     expect(hunts[0]).toBe(Math.max(...hunts));
+  });
+});
+
+describe("stable search time", () => {
+  it("does not depend on which way the board faces", () => {
+    for (const id of ["normal-9", "hard-37", "ultra-33"]) {
+      const puzzle = byId.get(id)!;
+      const base = stableSearchTime(puzzle, traceHuman(puzzle, { trials: false }));
+      for (const kind of [1, 3, 6]) {
+        const turned = orientPuzzle(puzzle, kind);
+        expect(stableSearchTime(turned, traceHuman(turned, { trials: false }))).toBeCloseTo(base, 6);
+      }
+    }
   });
 });
