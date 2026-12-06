@@ -827,6 +827,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                       shakeIndex={shakeIndex}
                       shakeToken={shakeToken}
                       aha={aha}
+                      letters={save.settings.regionLetters}
                       onPointerDown={onPointerDown}
                       onPointerMove={onPointerMove}
                       onPointerUp={onPointerUp}

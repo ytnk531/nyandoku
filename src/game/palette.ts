@@ -29,6 +29,25 @@ export const REGION_PALETTE: readonly RegionPaint[] = [
   { name: "ライラック", color: "#c9b4e3" },
 ];
 
+/** The letter shown for a color when the player turns on letters (A for the first color, and so on). */
+export function regionLetter(color: string | undefined): string {
+  const index = REGION_PALETTE.findIndex((paint) => paint.color === color);
+  return index < 0 ? "" : String.fromCharCode(65 + index);
+}
+
+/** Black or white, whichever stands out more on the color, for the letter drawn on it. */
+export function letterInk(color: string | undefined): string {
+  if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return "#1f1714";
+  const channel = (at: number) => {
+    const value = parseInt(color.slice(at, at + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  const black = (lum + 0.05) / (0.0098 + 0.05); // #1f1714
+  const white = 1.05 / (lum + 0.05);
+  return white > black ? "#ffffff" : "#1f1714";
+}
+
 const KEPT_APART: readonly (readonly [string, string])[] = [
   ["#5c76b3", "#6dbce7"],
   ["#e5bb4b", "#ffab6d"],

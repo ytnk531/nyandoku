@@ -54,6 +54,7 @@ export const SCENES: Scene[] = [
   { name: "今日の1問", covers: ["route:daily"], open: (page) => visitPlay(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
   { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visitPlay(page, `/#/play/${first.id}`) },
   { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visitPlay(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
+  { name: "プレイ 色に文字", open: (page) => visitPlay(page, `/#/play/${largest.id}`, saveWith(LADDER, { settings: { regionLetters: true } })) },
   { name: "設定", covers: ["SettingsDialog"], open: (page) => fromHome(page, "settings") },
   {
     name: "設定 Safari",

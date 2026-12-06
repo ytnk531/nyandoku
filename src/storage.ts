@@ -43,6 +43,8 @@ export type Settings = {
   autoMark: boolean;
   /** Start each untouched board with × on every cell the fixed cats rule out. */
   autoMarkGivens: boolean;
+  /** A letter per color in each cell's corner, for players who cannot tell some colors apart. */
+  regionLetters: boolean;
 };
 
 export type Change = {
@@ -174,6 +176,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   autoMark: true,
   autoMarkGivens: true,
+  regionLetters: false,
 };
 
 export function emptySave(now = new Date().toISOString()): SaveFile {
@@ -931,7 +934,7 @@ function readEquipped(value: unknown): Equipped {
 
 function readSettings(value: unknown): Settings {
   const raw = asRecord(value) ?? {};
-  return keepUnknown({ ...DEFAULT_SETTINGS, ...filterSettings(raw) } as Settings, raw, new Set(["shade", "conflicts", "vibrate", "sound", "autoMark", "autoMarkGivens"]));
+  return keepUnknown({ ...DEFAULT_SETTINGS, ...filterSettings(raw) } as Settings, raw, new Set(["shade", "conflicts", "vibrate", "sound", "autoMark", "autoMarkGivens", "regionLetters"]));
 }
 
 function filterSettings(raw: Record<string, unknown>): Partial<Settings> {
@@ -942,6 +945,7 @@ function filterSettings(raw: Record<string, unknown>): Partial<Settings> {
   if (typeof raw.sound === "boolean") settings.sound = raw.sound;
   if (typeof raw.autoMark === "boolean") settings.autoMark = raw.autoMark;
   if (typeof raw.autoMarkGivens === "boolean") settings.autoMarkGivens = raw.autoMarkGivens;
+  if (typeof raw.regionLetters === "boolean") settings.regionLetters = raw.regionLetters;
   return settings;
 }
 

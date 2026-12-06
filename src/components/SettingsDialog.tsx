@@ -33,6 +33,12 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
             pressed={save.settings.autoMarkGivens}
             onClick={() => onSettings({ autoMarkGivens: !save.settings.autoMarkGivens })}
           />
+          <SettingRow
+            label="色に文字を添える"
+            detail="色の見分けがつきにくいときに。マスの隅に、色ごとの文字（A〜K）"
+            pressed={save.settings.regionLetters}
+            onClick={() => onSettings({ regionLetters: !save.settings.regionLetters })}
+          />
           <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
           <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
           {STATS_SITE ? <StatsRow /> : null}

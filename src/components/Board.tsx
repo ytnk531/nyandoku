@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { CatLook } from "../game/cat-mood.ts";
-import { paintFor } from "../game/palette.ts";
+import { letterInk, paintFor, regionLetter } from "../game/palette.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { CatFace, MarkX, SweatDrop } from "./CatFace.tsx";
 
@@ -32,12 +32,14 @@ type BoardProps = {
    * screen reader's activate. One press acts like one tap; `taps: 2` places or lifts a cat.
    */
   onKeyTap?: (index: number, taps: 1 | 2) => void;
+  /** Show each color's letter in the cell corner (settings: 色に文字を添える). */
+  letters?: boolean;
 };
 
 /** How long after a pointer gesture a click still belongs to it (and is not a separate press). */
 const POINTER_CLICK_MS = 600;
 
-export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, aha = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, aha = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap, letters = false }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
@@ -159,6 +161,17 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
               filter: dimmed ? "saturate(0.4)" : undefined,
             }}
           >
+            {/* Not under a cat: the face fills the cell, and that color is settled anyway. */}
+            {letters && state !== "cat" && state !== "given" ? (
+              <span
+                aria-hidden="true"
+                data-testid="region-letter"
+                className={`pointer-events-none absolute top-[4%] left-[9%] leading-none font-black ${puzzle.size >= 10 ? "text-[9px]" : puzzle.size >= 8 ? "text-[10px]" : "text-[12px]"}`}
+                style={{ color: letterInk(paints[region]?.color) }}
+              >
+                {regionLetter(paints[region]?.color)}
+              </span>
+            ) : null}
             <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"}`}>
               {state === "mark" ? <MarkX /> : null}
               {state === "cat" || state === "given" ? (
