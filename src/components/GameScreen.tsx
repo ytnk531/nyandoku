@@ -43,6 +43,11 @@ type GameScreenProps = {
 
 type StrokeMode = "mark" | "erase";
 
+/** Smallest board the fit-to-window rule will shrink to. */
+const BOARD_MIN_PX = 260;
+/** The play screen's bottom padding when no dock is showing (see <main>). */
+const PLAY_BOTTOM_PAD_PX = 12;
+
 type Drag = {
   pointerId: number;
   origin: number;
@@ -639,6 +644,33 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const showBanner = report.solved && !playing && bannerOpen;
   const showClear = report.solved && !playing;
 
+  // On a short screen (a laptop window, a phone on its side) the board alone could be taller
+  // than the window, pushing the 戻す・ヒント buttons below the fold. Narrow the board until it
+  // and the controls under it fit, but never below BOARD_MIN_PX: past that, scrolling wins.
+  const sectionRef = useRef<HTMLElement>(null);
+  const fitRef = useRef<HTMLDivElement>(null);
+  const [fitWidth, setFitWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (showClear) return;
+    const fit = fitRef.current;
+    const section = sectionRef.current;
+    if (!fit || !section) return;
+    const measure = () => {
+      const box = fit.getBoundingClientRect();
+      const top = box.top + window.scrollY;
+      const below = section.getBoundingClientRect().bottom - box.bottom + PLAY_BOTTOM_PAD_PX;
+      const room = Math.floor(window.innerHeight - top - below) - 2;
+      // The board is square: its card's width is about its height.
+      const natural = fit.parentElement?.clientWidth ?? box.width;
+      const next = room >= natural ? null : Math.max(BOARD_MIN_PX, room);
+      setFitWidth((current) => (current === next ? current : next));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [showClear, puzzle.id]);
+
+
   return (
     <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}>
       <ScreenHeader
@@ -677,9 +709,9 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
 
       <RuleStrip />
 
-      <section className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
+      <section ref={sectionRef} className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
           <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
-            <div className={showClear ? "board-fit" : "relative mx-auto w-full"}>
+            <div ref={fitRef} className={showClear ? "board-fit" : "relative mx-auto w-full"} style={showClear || fitWidth === null ? undefined : { maxWidth: fitWidth }}>
               <span className="sr-only" data-testid="progress">
                 {report.catCount}/{puzzle.size}
               </span>
