@@ -162,6 +162,17 @@ export const SCENES: Scene[] = [
     },
   },
   {
+    // With points to spend: the buy button is live.
+    name: "ねこ部屋 小物 買う確認",
+    open: async (page) => {
+      await visit(page, "/#/", saveWith(LADDER.slice(0, 3), { wallet: { points: 5000, earnedLog: [] } }));
+      await page.getByTestId("cat-room-open").click();
+      await page.getByTestId("tab-style").click();
+      await page.locator("[data-testid^='item-']").nth(1).click();
+      await expect(page.getByTestId("avatar-confirm")).toBeVisible();
+    },
+  },
+  {
     name: "新しくなったこと", covers: ["WhatsNew"],
     skip: { notes: false },
     open: async (page) => {

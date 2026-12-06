@@ -58,6 +58,8 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
           おしゃれ
         </button>
       </div>
+      {/* The list scrolls; the confirm below takes its own room instead of covering the list. */}
+      <div data-testid="room-list" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
       {tab === "cats" ? (
         <div data-testid="cat-grid" className="mt-3 grid grid-cols-4 gap-2">
           {CATS.map((cat) => {
@@ -122,8 +124,9 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
           </div>
         </div>
       )}
+      </div>
       {pending ? (
-        <div data-testid="avatar-confirm" className="absolute inset-x-[max(0.75rem,calc((100%-560px)/2))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-3xl bg-white p-3 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
+        <div data-testid="avatar-confirm" className="mt-2 shrink-0 rounded-3xl bg-white p-3 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
           {points >= pending.price ? (
             <p className="text-sm font-black">{pending.name}を {pending.price} にくきゅうで解放します。</p>
           ) : (
