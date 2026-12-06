@@ -10,7 +10,7 @@ export function LessonBoard({ lesson }: { lesson: Lesson }) {
   return (
     <div className="mt-3 flex justify-center rounded-2xl bg-white p-3">
       {/* Cells shrink below 2rem when a large text setting would push the board out of its card. */}
-      <div className="grid w-full justify-center gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 2rem))` }} aria-hidden="true">
+      <div className="grid w-full justify-center gap-1 [forced-color-adjust:none]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 2rem))` }} aria-hidden="true">
         {Array.from({ length: rows * cols }, (_, cell) => {
           const row = Math.floor(cell / cols);
           const col = cell % cols;

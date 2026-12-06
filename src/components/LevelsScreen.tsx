@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { CHAPTER_LABEL, CHAPTER_NOTE, CHAPTER_SHORT, chapterNumber, type Chapter } from "../game/chapters.ts";
@@ -195,7 +195,7 @@ function LevelGrid({
                   <span className="flex flex-col items-center leading-none">
                     <span className="text-base">{level.level}</span>
                     <span className="mt-1 flex items-center gap-0.5 text-[10px]" data-testid={`level-size-${level.id}`}>
-                      {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : null}
+                      {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : cleared ? <Check data-testid="level-cleared-mark" className="h-2.5 w-2.5" strokeWidth={4} aria-hidden="true" /> : null}
                       <span aria-hidden="true">
                         {level.size}×{level.size}
                       </span>

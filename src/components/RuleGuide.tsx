@@ -161,7 +161,7 @@ function Demo({ kind }: { kind: (typeof SLIDES)[number]["demo"] }) {
 
 function Cell({ color, children }: { color: string; children?: ReactNode }) {
   return (
-    <div className="flex h-16 w-16 items-center justify-center rounded-2xl shadow-[0_1px_2px_rgba(78,64,55,0.16)]" style={{ backgroundColor: color }}>
+    <div className="flex h-16 w-16 items-center justify-center rounded-2xl [forced-color-adjust:none] shadow-[0_1px_2px_rgba(78,64,55,0.16)]" style={{ backgroundColor: color }}>
       {children}
     </div>
   );

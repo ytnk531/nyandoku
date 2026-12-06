@@ -61,6 +61,19 @@ test("設定の下に、どの版か（ビルドしたコミット）が出る",
   await expect(page.getByTestId("app-version")).toHaveText(/^版 [0-9a-f]{7}$/);
 });
 
+test("ハイコントラスト（強制カラー）でも、ボタンの縁と選んだ章、ルールの図が見える", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await skipIntros(page);
+  await page.goto("/#/levels/intro");
+  const width = (testId: string) => page.getByTestId(testId).evaluate((element) => getComputedStyle(element).borderTopWidth);
+  expect(await width("chapter-attack")).toBe("1px");
+  expect(await width("chapter-intro")).toBe("3px");
+  await page.getByTestId("level-normal-1").click();
+  // The rule pictures keep their colors instead of turning into blank squares.
+  const picture = page.getByTestId("rule-strip").locator("[aria-hidden='true']").first();
+  expect(await picture.evaluate((element) => getComputedStyle(element).forcedColorAdjust)).toBe("none");
+});
+
 test("Android の Chrome では Safari 向けの注意を出さない", async ({ page }) => {
   await skipIntros(page);
   await page.goto("/");

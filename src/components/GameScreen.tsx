@@ -1057,7 +1057,7 @@ function RuleCard({ title, children }: { title: string; children: ReactNode }) {
 
 function MiniCells({ cells }: { cells: string[] }) {
   return (
-    <div aria-hidden="true" className="grid shrink-0 grid-cols-3 gap-0.5">
+    <div aria-hidden="true" className="grid shrink-0 grid-cols-3 gap-0.5 [forced-color-adjust:none]">
       {cells.map((cell, index) => (
         <span key={index} className="flex h-3.5 w-3.5 items-center justify-center rounded-[3px]" style={{ background: cell === "x" || cell === "cat" ? "#c4a090" : cell }}>
           {cell === "x" ? <span className="text-[9px] leading-none font-black text-[#f2ffff]">×</span> : null}

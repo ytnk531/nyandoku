@@ -323,3 +323,16 @@ button {
 main h1[tabindex="-1"]:focus {
   outline: none;
 }
+
+/* Windows high contrast (forced colors) drops backgrounds and shadows, which is all that marks
+   most buttons here: give each one an edge, and the chosen tab, the current level and switched-on
+   settings a thick one. The board and the rule pictures keep their colors (forced-color-adjust). */
+@media (forced-colors: active) {
+  button:not([data-cell]),
+  [role="tab"] {
+    border: 1px solid ButtonText;
+  }
+  button:not([data-cell]):is([aria-selected="true"], [aria-current="true"], [aria-pressed="true"]) {
+    border: 3px solid Highlight;
+  }
+}
