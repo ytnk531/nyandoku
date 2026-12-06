@@ -30,7 +30,7 @@ export type Hint = {
 };
 
 /** `letters`: the player shows each color's letter on the board, so name it with the color. */
-export function buildHint(puzzle: Puzzle, user: readonly CellUser[], { letters = false }: { letters?: boolean } = {}): Hint | null {
+export function buildHint(puzzle: Puzzle, user: readonly CellUser[], { letters = false, near = null }: { letters?: boolean; near?: number | null } = {}): Hint | null {
   const size = puzzle.size;
   const solution = new Set(puzzle.solution.map((col, row) => row * size + col));
   const given = new Set(puzzle.givens);
@@ -71,7 +71,7 @@ export function buildHint(puzzle: Puzzle, user: readonly CellUser[], { letters =
   });
   if (cats.length >= size) return null;
 
-  const move = pickMove(humanMovesAt(puzzle, cats, marks));
+  const move = pickMove(humanMovesAt(puzzle, cats, marks), size, near);
   if (!move) {
     const next = puzzle.solution.map((col, row) => row * size + col).find((index) => !cats.includes(index));
     if (next === undefined) return null;
@@ -107,12 +107,30 @@ function named(technique: HumanTechnique): string {
 }
 
 /** Prefer the move that changes the most cells within the cheapest technique. */
-function pickMove(moves: HumanMove[]): HumanMove | null {
+/**
+ * Of the cheapest moves on the board: one that places a cat first, then the one nearest the cell
+ * the player last touched (`near`), so the hint lands where they were looking rather than wherever
+ * the solver's scan met a move first; then the one with more ×.
+ */
+function pickMove(moves: HumanMove[], size: number, near: number | null): HumanMove | null {
   if (moves.length === 0) return null;
+  const distance = (move: HumanMove) => {
+    if (near === null) return 0;
+    const cells = move.cats.length > 0 ? move.cats : move.marks;
+    let best = Infinity;
+    for (const cell of cells) best = Math.min(best, Math.max(Math.abs(Math.floor(cell / size) - Math.floor(near / size)), Math.abs((cell % size) - (near % size))));
+    return best;
+  };
   let best = moves[0]!;
+  let bestDistance = distance(best);
   for (const move of moves) {
-    if (move.cats.length > best.cats.length) best = move;
-    else if (move.cats.length === best.cats.length && move.marks.length > best.marks.length) best = move;
+    const d = distance(move);
+    const better =
+      move.cats.length !== best.cats.length ? move.cats.length > best.cats.length : d !== bestDistance ? d < bestDistance : move.marks.length > best.marks.length;
+    if (better) {
+      best = move;
+      bestDistance = d;
+    }
   }
   return best;
 }

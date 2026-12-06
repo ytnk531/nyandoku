@@ -42,6 +42,7 @@ import techniqueFindNote from "../../docs/release-notes/2026-12-06-technique-fin
 import regionLettersNote from "../../docs/release-notes/2026-12-06-region-letters.json" with { type: "json" };
 import pointsDifficultyNote from "../../docs/release-notes/2026-12-07-points-difficulty.json" with { type: "json" };
 import ladderOrientationNote from "../../docs/release-notes/2026-12-07-ladder-orientation.json" with { type: "json" };
+import hintNearNote from "../../docs/release-notes/2026-12-07-hint-near.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -93,6 +94,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   regionLettersNote,
   pointsDifficultyNote,
   ladderOrientationNote,
+  hintNearNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

@@ -672,7 +672,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       setStatus("ボードはクリア済みです。");
       return;
     }
-    const data = hintView?.step === 1 ? hintView.data : buildHint(puzzle, userRef.current, { letters: save.settings.regionLetters });
+    const data = hintView?.step === 1 ? hintView.data : buildHint(puzzle, userRef.current, { letters: save.settings.regionLetters, near: lastTouched(live.current.history) });
     hintedSinceCat.current = true;
     setContinuedAt(null);
     if (!data) {
@@ -1205,6 +1205,11 @@ function actionMessage(puzzle: Puzzle, index: number, next: CellUser): string {
   if (next === "mark") return `${where}に×印を付けました。`;
   if (next === "cat") return `${where}にネコを置きました。`;
   return `${where}を空に戻しました。`;
+}
+
+/** The cell the player changed last: hints prefer a move near it. */
+function lastTouched(history: Change[][]): number | null {
+  return history.at(-1)?.at(-1)?.index ?? null;
 }
 
 function lastPlacedCat(history: Change[][]): number | null {

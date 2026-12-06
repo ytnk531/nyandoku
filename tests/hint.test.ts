@@ -55,6 +55,24 @@ describe("hints", () => {
     expect(lettered.targets).toEqual(plain.targets);
   });
 
+  it("prefer a move near the cell the player touched last", () => {
+    let differs = 0;
+    for (const puzzle of packs.slice(0, 30)) {
+      const user: CellUser[] = Array(puzzle.size * puzzle.size).fill("empty");
+      const far = (cells: number[], near: number) =>
+        Math.min(...cells.map((cell) => Math.max(Math.abs(Math.floor(cell / puzzle.size) - Math.floor(near / puzzle.size)), Math.abs((cell % puzzle.size) - (near % puzzle.size)))));
+      const plain = buildHint(puzzle, user)!;
+      for (const near of [0, puzzle.size * puzzle.size - 1]) {
+        const hint = buildHint(puzzle, user, { near })!;
+        expect(hint.technique, puzzle.id).toBe(plain.technique);
+        expect(hint.targets.length > 0).toBe(true);
+        if (plain.becomes === hint.becomes) expect(far(hint.targets, near), puzzle.id).toBeLessThanOrEqual(far(plain.targets, near));
+        if (hint.targets[0] !== plain.targets[0]) differs += 1;
+      }
+    }
+    expect(differs).toBeGreaterThan(0);
+  });
+
   it("fix mistakes first", () => {
     const puzzle = packs[0]!;
     const size = puzzle.size;
