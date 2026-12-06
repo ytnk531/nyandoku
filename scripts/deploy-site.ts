@@ -20,6 +20,16 @@ if (!token) {
 }
 
 const sha = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim() || "unknown";
+
+// main's CI runs side by side, so an older commit can finish after a newer one has gone out.
+// With --skip-if-older, don't put the site back to an older commit.
+if (process.argv.includes("--skip-if-older")) {
+  const deployed = await deployedSha(site);
+  if (deployed && deployed !== sha && isAncestor(sha, deployed)) {
+    console.log(`::notice title=deploy ${site}::${deployed.slice(0, 12)} の方が新しいので、${sha.slice(0, 12)} は出さずに終えます。`);
+    process.exit(0);
+  }
+}
 const env = site === "nyandoku-dev" ? "development" : site === "nyandoku-stg" ? "staging" : "production";
 writeFileSync(
   "dist/release.json",
@@ -51,3 +61,20 @@ if (!response.ok) {
   process.exit(1);
 }
 console.log(`deployed ${site} HTTP ${response.status} version ${response.headers.get("x-deed-version") ?? "unknown"} sha ${sha.slice(0, 12)}`);
+
+async function deployedSha(name: Site): Promise<string | null> {
+  try {
+    const response = await fetch(`https://${name}.deed.page/release.json`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const release = (await response.json()) as { sha?: string };
+    return release.sha ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether `older` is an ancestor of `newer`. Fetches main first, since a checkout has only its own past. */
+function isAncestor(older: string, newer: string): boolean {
+  spawnSync("git", ["fetch", "--quiet", "--depth=200", "origin", "main"], { stdio: "inherit" });
+  return spawnSync("git", ["merge-base", "--is-ancestor", older, newer]).status === 0;
+}

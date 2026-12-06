@@ -7,10 +7,12 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch makes the older run pointless. main keeps every run so
-# each commit that reaches dev/stg has been checked.
+# A newer push to the same branch makes the older run pointless. On main every commit gets
+# its own run, side by side, so several pushes in a row don't queue behind each other's e2e.
+# Only the deploy jobs take turns (their own concurrency), and an older commit that finishes
+# late doesn't overwrite a newer one (deploy-site.ts --skip-if-older).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -61,6 +63,9 @@ jobs:
     needs: [checks, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-nyandoku-dev
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,13 +82,16 @@ jobs:
           fi
           npm ci
           npm run build:dev
-          npx tsx scripts/deploy-site.ts --site=nyandoku-dev
+          npx tsx scripts/deploy-site.ts --site=nyandoku-dev --skip-if-older
 
   deploy-staging:
     name: deploy staging
     needs: [checks, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-nyandoku-stg
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -100,4 +108,4 @@ jobs:
           fi
           npm ci
           npm run build:stg
-          npx tsx scripts/deploy-site.ts --site=nyandoku-stg
+          npx tsx scripts/deploy-site.ts --site=nyandoku-stg --skip-if-older
