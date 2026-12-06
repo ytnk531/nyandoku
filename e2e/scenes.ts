@@ -51,9 +51,9 @@ export const SCENES: Scene[] = [
   },
   ...CHAPTERS.map((chapter) => ({ name: `レベル一覧 ${chapter}`, covers: ["route:levels"], open: (page: Page) => visit(page, `/#/levels/${chapter}`, EVERYTHING_OPEN) })),
   { name: "手筋集", covers: ["route:techniques"], open: (page) => visit(page, "/#/techniques") },
-  { name: "今日の1問", covers: ["route:daily"], open: (page) => visit(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
-  { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visit(page, `/#/play/${first.id}`) },
-  { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visit(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
+  { name: "今日の1問", covers: ["route:daily"], open: (page) => visitPlay(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
+  { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visitPlay(page, `/#/play/${first.id}`) },
+  { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visitPlay(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
   { name: "設定", covers: ["SettingsDialog"], open: (page) => fromHome(page, "settings") },
   {
     name: "設定 Safari",
@@ -159,6 +159,12 @@ export const SCENES: Scene[] = [
     },
   },
 ];
+
+/** A play screen: its code is a chunk of its own, so wait until the board is up. */
+async function visitPlay(page: Page, url: string, save?: string) {
+  await visit(page, url, save);
+  await expect(page.getByTestId("board")).toBeVisible();
+}
 
 async function visit(page: Page, url: string, save?: string) {
   if (save) await page.addInitScript((payload) => localStorage.setItem("nyandoku-save-v3", payload), save);

@@ -4,7 +4,6 @@ import { ACCESSORY_SHEET, AccessoryDebug } from "@nyandoku/accessory-sheet";
 import { AvatarProvider } from "./components/AvatarContext.tsx";
 import { EnvBadge } from "./components/EnvBadge.tsx";
 import { CatRoom } from "./components/CatRoom.tsx";
-import { GameScreen } from "./components/GameScreen.tsx";
 import { HomeScreen } from "./components/HomeScreen.tsx";
 import { LevelsScreen } from "./components/LevelsScreen.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
@@ -27,6 +26,17 @@ import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } f
 import { canOpen, chapterStanding, dailySourceId, metaById, shop } from "./progress.ts";
 import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
 import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, rescueDone, saveNeedsRescue, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
+
+// The play screen (and the solver behind its hints) is its own chunk, so home and the level list
+// start sooner. It is fetched as soon as the first screen is up (prefetchPlay), and the service
+// worker keeps it for offline play.
+const loadGameScreen = () => import("./components/GameScreen.tsx");
+const GameScreen = lazy(() => loadGameScreen().then((module) => ({ default: module.GameScreen })));
+function prefetchPlay() {
+  const start = () => void loadGameScreen().catch(() => undefined);
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 2000 });
+  else setTimeout(start, 500);
+}
 
 // The ?demo= pages are for checking effects on staging; players never open
 // them, so they stay out of the first download.
@@ -152,6 +162,7 @@ export default function App() {
   const [statsAnswered, setStatsAnswered] = useState(false);
 
   useScreenFocus(routeKey);
+  useEffect(() => prefetchPlay(), []);
 
   useEffect(() => {
     document.title = screenTitle(route, (id) => metaById(id)?.step);
@@ -342,26 +353,28 @@ function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Pu
   const levels: Route = { name: "levels", chapter: chapterOf(puzzle.id) ?? "intro" };
   const target = back ?? parentOf({ name: "play", id: puzzle.id }, chapterOf) ?? levels;
   return (
-    <GameScreen
-      key={puzzle.id}
-      puzzle={puzzle}
-      save={save}
-      backLabel={target.name === "home" ? "ホーム" : "レベル一覧"}
-      onBack={() => goBackTo(target)}
-      onLevels={() => goBackTo(levels)}
-      onNext={(id) => navigate({ name: "play", id }, { replace: true })}
-      onDaily={() => navigate({ name: "daily" }, { replace: true })}
-      onClear={(elapsedMs, hintsUsed, mistakes) => {
-        updateSave((file) => {
-          recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);
-          const standing = chapterStanding(file, puzzle.id);
-          if (standing?.left === 0) recordChapterClear(file, standing.chapter);
-        });
-        setSave(loadSave());
-      }}
-      onRated={() => setSave(loadSave())}
-      onOpenSettings={onOpenSettings}
-    />
+    <Suspense fallback={null}>
+      <GameScreen
+        key={puzzle.id}
+        puzzle={puzzle}
+        save={save}
+        backLabel={target.name === "home" ? "ホーム" : "レベル一覧"}
+        onBack={() => goBackTo(target)}
+        onLevels={() => goBackTo(levels)}
+        onNext={(id) => navigate({ name: "play", id }, { replace: true })}
+        onDaily={() => navigate({ name: "daily" }, { replace: true })}
+        onClear={(elapsedMs, hintsUsed, mistakes) => {
+          updateSave((file) => {
+            recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);
+            const standing = chapterStanding(file, puzzle.id);
+            if (standing?.left === 0) recordChapterClear(file, standing.chapter);
+          });
+          setSave(loadSave());
+        }}
+        onRated={() => setSave(loadSave())}
+        onOpenSettings={onOpenSettings}
+      />
+    </Suspense>
   );
 }
 
@@ -371,23 +384,25 @@ function DailyRoute({ puzzle, save, setSave, onOpenSettings }: { puzzle: Puzzle;
   const done = Boolean(save.daily[day]?.clearedAt);
   const days = streak(save.daily, day);
   return (
-    <GameScreen
-      key={puzzle.id}
-      puzzle={puzzle}
-      save={save}
-      daily={{ points: done ? 0 : dailyPoints(days + 1), streak: done ? days : days + 1 }}
-      backLabel="ホーム"
-      onBack={() => goBackTo(HOME)}
-      onLevels={() => goBackTo(HOME)}
-      onNext={() => goBackTo(HOME)}
-      onClear={(elapsedMs) => {
-        updateSave((file) => {
-          recordDailyClear(file, day, elapsedMs);
-        });
-        setSave(loadSave());
-      }}
-      onRated={() => setSave(loadSave())}
-      onOpenSettings={onOpenSettings}
-    />
+    <Suspense fallback={null}>
+      <GameScreen
+        key={puzzle.id}
+        puzzle={puzzle}
+        save={save}
+        daily={{ points: done ? 0 : dailyPoints(days + 1), streak: done ? days : days + 1 }}
+        backLabel="ホーム"
+        onBack={() => goBackTo(HOME)}
+        onLevels={() => goBackTo(HOME)}
+        onNext={() => goBackTo(HOME)}
+        onClear={(elapsedMs) => {
+          updateSave((file) => {
+            recordDailyClear(file, day, elapsedMs);
+          });
+          setSave(loadSave());
+        }}
+        onRated={() => setSave(loadSave())}
+        onOpenSettings={onOpenSettings}
+      />
+    </Suspense>
   );
 }
