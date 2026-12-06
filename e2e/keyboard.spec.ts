@@ -96,7 +96,7 @@ test("キーボードで解き終えると、フォーカスが次のレベル�
     await page.locator(`[data-index='${target}']`).focus();
     await page.keyboard.press("c");
   }
-  await expect(page.getByTestId("announce")).toHaveText("クリアしました。");
+  await expect(page.getByTestId("announce")).toContainText("クリアしました。");
   await finishCelebration(page);
   await expect(page.getByTestId("next-level")).toBeFocused();
 });

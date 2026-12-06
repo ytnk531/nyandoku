@@ -863,7 +863,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       {/* Always in the page, so screen readers hear each hint, and the clear, as they come: a live region that
           arrives together with its text is often not read out. */}
       <p className="sr-only" aria-live="polite" data-testid="announce">
-        {report.solved ? "クリアしました。" : hintView && !over ? (hintView.step === 1 ? `ヒント。${hintView.data.look} ${HINT_AGAIN}` : `ヒント。${hintView.data.show}`) : ""}
+        {report.solved ? status : hintView && !over ? (hintView.step === 1 ? `ヒント。${hintView.data.look} ${HINT_AGAIN}` : `ヒント。${hintView.data.show}`) : ""}
       </p>
       {hintView && !report.solved && !over ? (
         <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={() => setHint(null)} />
