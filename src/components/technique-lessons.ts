@@ -16,6 +16,8 @@ export type Lesson = {
   lit: string[];
   /** "row,col" cells the technique turns into ×. */
   marks: string[];
+  /** Where to look for it on a real board. Shown in 手筋集. */
+  find: string;
 };
 
 export const LESSON_COLORS: Record<string, string> = {
@@ -40,6 +42,7 @@ export const LESSONS: Record<IntroTechnique, Lesson> = {
     board: ["aaabb", "cPPPb", "ccddd"],
     lit: ["P"],
     marks: ["1,0", "1,4"],
+    find: "置けるマスが少なくなった色から見て、残りが1つの行（列）にまとまっていないか確かめます。",
   },
   attack: {
     name: "色ふさぎ",
@@ -51,6 +54,7 @@ export const LESSONS: Record<IntroTechnique, Lesson> = {
     board: ["aaPPb", "accPb", "ddccb"],
     lit: ["P"],
     marks: ["1,2", "0,4"],
+    find: "空きが2〜4マスしか残っていない色や行を探し、その空きを全部見張れるマス（同じ行・列か、斜めも含めたとなり）がないか見ます。",
   },
   "count-2": {
     name: "2色の数え上げ",
@@ -62,6 +66,7 @@ export const LESSONS: Record<IntroTechnique, Lesson> = {
     board: ["PPQQQ", "PcQdd", "ccedd", "ceeed"],
     lit: ["P", "Q"],
     marks: ["1,1", "1,3", "1,4"],
+    find: "2行（2列）の幅に収まっている色を2つ探します。細長い色が並んでいる所が目印です。",
   },
   "count-n": {
     name: "3色以上の数え上げ",
@@ -73,5 +78,6 @@ export const LESSONS: Record<IntroTechnique, Lesson> = {
     board: ["PPQQRR", "PcQRRR", "PccRee", "cceeee"],
     lit: ["P", "Q", "R"],
     marks: ["1,1", "2,1", "2,2", "2,4", "2,5"],
+    find: "2色で見つからないときは、3行に収まる色を3つ、4行に4つと数を増やします。残っている色が少ない行を何本かまとめて見る、逆向きの探し方もあります。",
   },
 };

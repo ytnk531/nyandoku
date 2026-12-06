@@ -47,6 +47,10 @@ export function TechniquesScreen({ seen, onBack }: { seen: readonly string[]; on
                   <p key={line}>{line}</p>
                 ))}
               </div>
+              <p data-testid="technique-find" className="mt-2 rounded-[16px] bg-white px-3 py-2 text-sm leading-6 text-[#7a635c]">
+                <span className="font-black text-[#94621a]">探し方　</span>
+                {lesson.find}
+              </p>
             </li>
           );
         })}
