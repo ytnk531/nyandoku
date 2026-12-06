@@ -3,8 +3,8 @@ import type { Difficulty } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 
 /**
- * Layout guard: the play screen's stacked parts (にぼし → ルール → ネコの色 → 盤面) must not
- * overlap each other or run off the screen, at phone, tablet and desktop sizes.
+ * Layout guard: the play screen's stacked parts (にぼし → ルール → ネコの色 → 盤面のマス) must not
+ * overlap each other (the cat row must not cover the first row of cells either) or run off the screen, at phone, tablet and desktop sizes.
  * Elements that position themselves (absolute / translate) are easy to break this way,
  * and pixel snapshots at one size don't catch it, so this checks boxes at many sizes.
  */
@@ -73,7 +73,6 @@ for (const viewport of VIEWPORTS) {
       for (let index = 1; index < parts.length; index += 1) {
         const above = parts[index - 1]!;
         const below = parts[index]!;
-        if (above.name === "region-cats" && below.name === "board") continue; // the cats sit on the board's top edge by design
         expect(above.bottom, `${difficulty}: ${above.name} が ${below.name} に重なっている`).toBeLessThanOrEqual(below.top + 0.5);
       }
       for (const part of parts) {

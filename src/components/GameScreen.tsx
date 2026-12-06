@@ -599,7 +599,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
       <RuleStrip />
 
-      <section className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`} style={levelsOpen || showClear ? undefined : { marginTop: regionCatsClearance(puzzle.size) }}>
+      <section className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
         {levelsOpen ? (
           <>
           <DifficultySwitch
@@ -660,14 +660,14 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           <>
           <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
             <div className={showClear ? "board-fit" : "relative mx-auto w-full"}>
+              {showClear ? (
+                <span className="sr-only" data-testid="progress">
+                  {report.catCount}/{puzzle.size}
+                </span>
+              ) : (
+                <RegionCats puzzle={puzzle} user={user} catCount={report.catCount} />
+              )}
               <div className="relative rounded-[22px] bg-white px-1.5 pt-2 pb-1.5 shadow-[0_8px_20px_rgba(120,80,60,0.08)]">
-                {showClear ? (
-                  <span className="sr-only" data-testid="progress">
-                    {report.catCount}/{puzzle.size}
-                  </span>
-                ) : (
-                  <RegionCats puzzle={puzzle} user={user} catCount={report.catCount} />
-                )}
                 <div className="relative">
                   <div className={showBanner || over ? "brightness-[0.72] blur-[1.5px]" : undefined}>
                     <Board
@@ -1029,18 +1029,9 @@ function DifficultySwitch({ current, onPick }: { current: Difficulty; onPick: (d
   );
 }
 
-// RegionCats sit on the board's top edge, sticking out above it by REGION_CAT_RISE of their own
-// height. Their size scales with the board's width, so the space above the board has to scale
-// too: a fixed margin lets them run into the rule strip on wide screens.
-const REGION_CAT_WIDTH = 60; // % of the board card's width, shared by all cats
-const REGION_CAT_ASPECT = 110 / 100;
-const REGION_CAT_RISE = 0.62;
-
-/** Top margin for the board section: the cats' overhang (as % of width) plus a small gap. */
-function regionCatsClearance(size: number): string {
-  const overhang = (REGION_CAT_WIDTH / size) * REGION_CAT_ASPECT * REGION_CAT_RISE;
-  return `calc(${overhang.toFixed(3)}% + 6px)`;
-}
+// The cat row is an ordinary row above the board card: it takes its own height in the page flow,
+// so it can't run into the rule strip or the cells at any screen size.
+const REGION_CAT_WIDTH = 60; // % of the row's width, shared by all cats
 
 function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly CellUser[]; catCount: number }) {
   const paints = paintFor(puzzle);
@@ -1051,8 +1042,7 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
     if (state === "cat" || state === "given") placed[puzzle.regions[index]!] = true;
   }
   return (
-    <div data-testid="progress" className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-end justify-center"
-      style={{ transform: `translateY(-${REGION_CAT_RISE * 100}%)` }}>
+    <div data-testid="progress" className="pointer-events-none mb-1 flex items-end justify-center">
       <span className="sr-only">
         {catCount}/{puzzle.size}
       </span>
@@ -1065,7 +1055,7 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
           className="block shrink-0"
           style={{
             width: `${REGION_CAT_WIDTH / puzzle.size}%`,
-            aspectRatio: "100 / 110", // = REGION_CAT_ASPECT
+            aspectRatio: "100 / 110",
             backgroundColor: paint.color,
             opacity: placed[region] ? 1 : 0.38,
             maskImage: "url(/cats/head-silhouette.png)",

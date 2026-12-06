@@ -6,7 +6,7 @@ description: 画面の見た目に関わる変更（src/components、src/index.c
 # 見た目チェック
 
 にゃんどくでは「スマホ幅では平気だが PC 幅で重なる」系の位置ずれがよく起きる。
-原因の多くは、幅に比例して大きくなる要素（% 幅・aspect-ratio・translate %）と、固定 px の余白の組み合わせ。
+原因の多くは、`absolute` や `translate` で他の部品の上に重ねて置いた要素が、幅に比例して大きくなること。
 1つのサイズで見ただけでは気づけないので、UI を触ったら次の3つを毎回やる。
 
 ## 1. 重なりの機械チェック（必須）
@@ -42,5 +42,5 @@ Read で最低でも `phone-s-360x640`、`tablet-768x1024`、`desktop-l-1920x108
 
 ## 注意
 
-- 位置を決める値は、幅に比例するもの同士でそろえる（例: 要素が幅の x% で大きくなるなら、余白も `calc(x% + 6px)` のように % で取る）。
+- 部品は通常のフロー（flex / grid の行）に置き、自分の高さを持たせる。`absolute` と負のオフセットや `translate` で他の部品に食い込ませる作りは、サイズが変わると必ずずれる。余白の微調整で直そうとせず、構造を直す。
 - `npm run test:e2e` は `docs/screenshots/*.png` を、`npm run check` は `docs/scores-*.png` を書き換える。コミット前に `git checkout -- docs/` で戻す。
