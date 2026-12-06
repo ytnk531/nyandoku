@@ -12,6 +12,8 @@ export default defineConfig({
   // retry still shows up as "flaky" in the summary and as an annotation on the commit: fix it,
   // don't get used to it. Locally nothing is retried, so flakes stay loud while writing tests.
   retries: process.env.CI ? 1 : 0,
+  // A test.only left in a commit would quietly run one test and skip the rest on CI.
+  forbidOnly: !!process.env.CI,
   // Failures show up as annotations on the commit, beside the usual log.
   reporter: process.env.CI ? [["github"], ["dot"]] : "list",
   use: {
