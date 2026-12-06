@@ -1,5 +1,6 @@
 import type { SaveFile, Settings } from "../storage.ts";
 import { PlayLogTools } from "./PlayLogTools.tsx";
+import { SaveTrouble } from "./SaveTrouble.tsx";
 import { SaveTools } from "./SaveTools.tsx";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 
@@ -30,6 +31,7 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
           <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
           <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
         </div>
+        <SaveTrouble className="mt-3" />
         <SaveTools json={JSON.stringify(save)} onImport={onImport} />
         <PlayLogTools />
         <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={onClose}>

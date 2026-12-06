@@ -47,6 +47,16 @@ export function writeItem(key: string, value: string): boolean {
   return false;
 }
 
+/** Removes a value from storage and memory. Never throws. */
+export function removeItem(key: string): void {
+  overlay.delete(key);
+  try {
+    backing()?.removeItem(key);
+  } catch {
+    // Nothing to free, which is fine.
+  }
+}
+
 /** sessionStorage, with the same never-throw rules. Lives only as long as the tab. */
 export function readSessionItem(key: string): string | null {
   try {

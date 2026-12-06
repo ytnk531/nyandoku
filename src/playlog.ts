@@ -1,5 +1,5 @@
 import { STORAGE_PREFIX } from "./env.ts";
-import { hasStorage, readItem, writeItem } from "./local-store.ts";
+import { hasStorage, readItem, removeItem, writeItem } from "./local-store.ts";
 import type { Puzzle } from "./game/types.ts";
 
 /**
@@ -140,6 +140,20 @@ export function flushPlayLog(): void {
   // too, the log stays in memory and the game keeps working.
   cache.attempts.splice(0, Math.ceil(cache.attempts.length / 2));
   writeItem(PLAYLOG_KEY, JSON.stringify(cache));
+}
+
+/**
+ * Makes room for the save file when storage is full. The play log is only
+ * for playtests, so it gives up its older half first, then everything.
+ */
+export function shrinkPlayLog(): void {
+  const log = current();
+  if (log.attempts.length > 1) {
+    log.attempts.splice(0, Math.ceil(log.attempts.length / 2));
+    if (writeItem(PLAYLOG_KEY, JSON.stringify(log))) return;
+  }
+  log.attempts.splice(0, log.attempts.length);
+  removeItem(PLAYLOG_KEY);
 }
 
 export function logPlay(puzzle: PuzzleRef, code: PlayCode, detail?: number | string, clearMs?: number): void {

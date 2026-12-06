@@ -111,3 +111,28 @@ for (const viewport of VIEWPORTS) {
     await context.close();
   });
 }
+
+for (const viewport of VIEWPORTS) {
+  test(`保存できない注意が出てもホームが画面に収まる ${viewport.width}×${viewport.height}`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        get() {
+          throw new DOMException("The operation is insecure.", "SecurityError");
+        },
+      });
+    });
+    await page.goto("/#/");
+    await page.getByRole("button", { name: "スキップ" }).click();
+    await page.getByTestId("notes-close").click();
+    await page.evaluate(() => document.fonts.ready);
+    const notice = await page.getByTestId("save-trouble").boundingBox();
+    expect(notice, "保存できない注意が出ていない").toBeTruthy();
+    expect(notice!.x + notice!.width).toBeLessThanOrEqual(viewport.width + 0.5);
+    const bottom = await page.getByTestId("settings").boundingBox();
+    expect(bottom!.y + bottom!.height, "ホームの下のボタンが画面外").toBeLessThanOrEqual(viewport.height + 0.5);
+    await context.close();
+  });
+}

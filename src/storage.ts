@@ -8,7 +8,9 @@ import { awardFor, CHAPTER_CLEAR_BONUS, chapterBonusId } from "./game/points.ts"
 import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
 import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
-import { readItem, writeItem } from "./local-store.ts";
+import { hasStorage, readItem, writeItem } from "./local-store.ts";
+import { shrinkPlayLog } from "./playlog.ts";
+import { setSaveKept } from "./save-health.ts";
 import { mirrorSave } from "./persist.ts";
 
 export { STORAGE_KEY };
@@ -446,7 +448,13 @@ export function writeSave(save: SaveFile): void {
   if (readOnlySave) return;
   save.updatedAt = new Date().toISOString();
   const json = JSON.stringify(save);
-  safeSetItem(STORAGE_KEY, json);
+  let kept = safeSetItem(STORAGE_KEY, json);
+  if (!kept && hasStorage()) {
+    // Storage is full. The save matters more than the playtest log.
+    shrinkPlayLog();
+    kept = safeSetItem(STORAGE_KEY, json);
+  }
+  setSaveKept(kept);
   mirrorSave(json);
 }
 

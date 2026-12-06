@@ -5,6 +5,8 @@ import { dayKey, streak } from "../game/daily.ts";
 import { CHAPTERS, continueTarget, progressFor } from "../progress.ts";
 import type { SaveFile } from "../storage.ts";
 import { CatFace, PawPrint } from "./CatFace.tsx";
+import { useSaveKept } from "../save-health.ts";
+import { SaveTrouble } from "./SaveTrouble.tsx";
 
 type HomeScreenProps = {
   save: SaveFile;
@@ -23,12 +25,15 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
   const today = dayKey(new Date());
   const dailyDone = Boolean(save.daily[today]?.clearedAt);
   const days = streak(save.daily, today);
+  const kept = useSaveKept();
   return (
     <main data-testid="home-screen" className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
       <div className="flex flex-col items-center">
-        <CatFace mood="smile" className="h-20 w-20 [@media(max-height:700px)]:h-12 [@media(max-height:700px)]:w-12" sizes="80px" />
-        <h1 className="mt-1 text-3xl font-black tracking-wide [@media(max-height:700px)]:text-2xl">にゃんどく</h1>
+        {/* The save notice takes the room of a smaller cat, so home still fits a 720px-tall window. */}
+        <CatFace mood="smile" className={kept ? "h-20 w-20 [@media(max-height:700px)]:h-12 [@media(max-height:700px)]:w-12" : "h-12 w-12 [@media(max-height:700px)]:hidden"} sizes="80px" />
+        <h1 className={`mt-1 font-black tracking-wide ${kept ? "text-3xl [@media(max-height:700px)]:text-2xl" : "text-2xl"}`}>にゃんどく</h1>
       </div>
+      <SaveTrouble short className="mt-1.5" />
 
       {target ? (
         <button

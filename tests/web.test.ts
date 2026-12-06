@@ -59,3 +59,49 @@ describe("local store", () => {
     expect(readItem("k")).toBe("c");
   });
 });
+
+describe("save when storage is full", () => {
+  function budgetStorage(limit: number) {
+    const data = new Map<string, string>();
+    const used = () => [...data.values()].reduce((sum, value) => sum + value.length, 0);
+    return {
+      data,
+      storage: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem(key: string, value: string) {
+          if (used() - (data.get(key)?.length ?? 0) + value.length > limit) throw new Error("QuotaExceededError");
+          data.set(key, value);
+        },
+        removeItem: (key: string) => void data.delete(key),
+      },
+    };
+  }
+
+  it("lets the play log give up room so the save is kept", async () => {
+    vi.resetModules();
+    const { storage, data } = budgetStorage(6000);
+    vi.stubGlobal("localStorage", storage);
+    const { PLAYLOG_KEY } = await import("../src/playlog.ts");
+    const attempts = Array.from({ length: 40 }, (_, i) => ({ puzzleId: `p${i}`, stableId: `p${i}`, difficulty: "easy", level: 1, size: 5, startedAt: "", t0: 0, events: [[0, "o"]], pad: "x".repeat(100) }));
+    data.set(PLAYLOG_KEY, JSON.stringify({ schema: 1, attempts }));
+    const { emptySave, writeSave } = await import("../src/storage.ts");
+    const { saveKept } = await import("../src/save-health.ts");
+    const { STORAGE_KEY } = await import("../src/env.ts");
+    writeSave(emptySave());
+    expect(data.has(STORAGE_KEY)).toBe(true);
+    expect(saveKept()).toBe(true);
+    expect((JSON.parse(data.get(PLAYLOG_KEY) ?? '{"attempts":[]}') as { attempts: unknown[] }).attempts.length).toBeLessThan(40);
+  });
+
+  it("reports when even an empty play log leaves no room", async () => {
+    vi.resetModules();
+    const { storage, data } = budgetStorage(10);
+    vi.stubGlobal("localStorage", storage);
+    const { emptySave, writeSave } = await import("../src/storage.ts");
+    const { saveKept } = await import("../src/save-health.ts");
+    const { STORAGE_KEY } = await import("../src/env.ts");
+    writeSave(emptySave());
+    expect(data.has(STORAGE_KEY)).toBe(false);
+    expect(saveKept()).toBe(false);
+  });
+});

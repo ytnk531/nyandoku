@@ -21,6 +21,24 @@ export type Scene = { name: string; open: (page: Page) => Promise<void>; keepNot
 
 export const SCENES: Scene[] = [
   { name: "ホーム", open: (page) => visit(page, "/#/") },
+  {
+    name: "ホーム 保存できないブラウザ",
+    keepNotes: true,
+    open: async (page) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "localStorage", {
+          configurable: true,
+          get() {
+            throw new DOMException("The operation is insecure.", "SecurityError");
+          },
+        });
+      });
+      await page.goto("/#/");
+      await page.getByRole("button", { name: "スキップ" }).click();
+      await page.getByTestId("notes-close").click();
+      await expect(page.getByTestId("save-trouble")).toBeVisible();
+    },
+  },
   ...CHAPTERS.map((chapter) => ({ name: `レベル一覧 ${chapter}`, open: (page: Page) => visit(page, `/#/levels/${chapter}`, EVERYTHING_OPEN) })),
   { name: "手筋集", open: (page) => visit(page, "/#/techniques") },
   { name: "今日の1問", open: (page) => visit(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },

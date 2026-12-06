@@ -1,4 +1,5 @@
 import { expect, test } from "./fixture.ts";
+import { skipIntros } from "./seen.ts";
 
 test("サイトのデータを拒否するブラウザでも遊び始められる", async ({ page }) => {
   await page.addInitScript(() => {
@@ -15,8 +16,17 @@ test("サイトのデータを拒否するブラウザでも遊び始められ�
   await page.getByRole("button", { name: "スキップ" }).click();
   // Nothing is remembered, so the "what's new" note follows the rule guide.
   await page.getByTestId("notes-close").click();
+  // The player hears that progress stays in this tab, and where to write it out.
+  await expect(page.getByTestId("save-trouble")).toContainText("保存できません");
   await page.getByTestId("continue").click();
   await expect(page.getByRole("button", { name: /^1行目、1列目/ })).toBeVisible();
+});
+
+test("保存できるブラウザでは保存の注意を出さない", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/");
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect(page.getByTestId("save-trouble")).toHaveCount(0);
 });
 
 test("本番のビルドに共有用のタグと CSP が入る", async ({ page }) => {
