@@ -57,11 +57,13 @@ Release-Note: 2026-12-03-cats-and-clear
 
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
-| `ci` の checks | push と pull request | `npm run lint`、`npm run typecheck`、`npm test`、`npm run check` |
+| `ci` の checks | push と pull request、Actions の「Run workflow」 | `npm run lint`、`npm run typecheck`、`npm test`、`npm run check` |
 | `ci` の e2e | push と pull request（checks と並列） | Playwright の Chromium で `npm run test:e2e` を3つに分けて同時に走らせます（`--shard`）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
 | `ci` の deploy dev | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ |
 | `ci` の deploy staging | `main` で checks と e2e が通ったあと | https://nyandoku-stg.deed.page/ |
 | `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
+
+Actions が止まっていた（利用上限など）あとは、止まっている間の push の `ci` は動かないまま失敗（×）で残ります。再開したあとに新しい push が無ければ、Actions の `ci` →「Run workflow」で `main` を選ぶと、先頭のコミットを検査して開発とステージングへ出します。本番はそのあと `release prod` を「Run workflow」で（または次の時刻に自動で）。
 
 同じブランチに新しい push が来たら、`main` 以外では古い `ci` を取り消します。`main` はコミットごとに `ci` が並んで走り、前の push の e2e が終わるのを待ちません。
 
