@@ -36,3 +36,27 @@ test("ある画面が表示できなくても、ホームから開き直せて�
   await expect(page.getByTestId("home-screen")).toBeVisible();
   await expect(page.getByTestId("crash-screen")).toHaveCount(0);
 });
+
+test.describe("出し直しのあとに古いタブで", () => {
+  // The page's own requests only: no service worker answering from its cache.
+  test.use({ serviceWorkers: "block" });
+
+  test("プレイ画面のチャンクが消えていても、1度だけ読み込み直して遊べる", async ({ page }) => {
+    await skipIntros(page);
+    let missing = 1;
+    await page.route(/\/assets\/GameScreen-[^/]+\.js$/, async (route) => {
+      if (missing > 0) {
+        missing -= 1;
+        await route.fulfill({ status: 404, body: "gone" });
+        return;
+      }
+      await route.continue();
+    });
+    let loads = 0;
+    page.on("load", () => (loads += 1));
+    await page.goto(`/#/play/${LADDER[0]}`);
+    await expect(page.getByTestId("board")).toBeVisible();
+    expect(loads).toBe(2);
+    await expect(page.getByTestId("crash-screen")).toHaveCount(0);
+  });
+});
