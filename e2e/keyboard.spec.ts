@@ -111,7 +111,7 @@ test("ヒントの文が読み上げ用の欄にも入る", async ({ page }) => 
   const again = await lines.nth(1).innerText();
   await expect(page.getByTestId("announce")).toHaveText(`ヒント。${look} ${again}`);
   // The card's name is its visible text, so a screen reader on the card hears the same.
-  await expect(page.getByTestId("hint-card")).toHaveAccessibleName(`ヒント。 ${look} ${again} タップで閉じます。`);
+  await expect(page.getByTestId("hint-card")).toHaveAccessibleName(`ヒント。 ${look} ${again} タップか Escape で閉じます。`);
   // The bar under the card is only out of sight: a screen reader still reaches the title and the way back.
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /へ戻る$/ })).toHaveCount(1);
@@ -119,6 +119,9 @@ test("ヒントの文が読み上げ用の欄にも入る", async ({ page }) => 
   await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "2");
   const shown = await lines.first().innerText();
   await expect(page.getByTestId("announce")).toHaveText(`ヒント。${shown}`);
+  // Escape puts the card away, like a tap on it.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("hint-card")).toHaveCount(0);
 });
 
 test("画面が替わると、押したボタンが消えても読み上げとキーボードは見出しか、戻った画面ではさっき押した所から始まる", async ({ page }) => {

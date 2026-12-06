@@ -219,6 +219,19 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Escape puts the hint card away, as tapping it does (unless a dialog is open: Escape is its).
+  const hintOpen = hintView !== null;
+  useEffect(() => {
+    if (!hintOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("[role='dialog']")) return;
+      setHint(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hintOpen]);
+
   // Turning "固定ネコのまわりに×" on or off from settings redraws a board nobody has touched yet.
   useEffect(() => {
     if (live.current.history.length > 0 || !isStartingBoard(puzzle, userRef.current)) return;
@@ -1192,7 +1205,7 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
           <span className="sr-only">ヒント。</span>
           <span className="block text-[13px] leading-5 font-bold text-[#6b4a3a]">{text}</span>
           {step === 1 ? <span className="mt-0.5 block text-[11px] leading-4 font-bold text-[#7f5a3f]">{HINT_AGAIN}</span> : null}
-          <span className="sr-only">タップで閉じます。</span>
+          <span className="sr-only">タップか Escape で閉じます。</span>
         </span>
       </button>
     </div>
