@@ -151,13 +151,14 @@ button {
   }
 }
 
-@container (max-height: 280px) {
+/* rem, so a larger text setting (which grows the card) shrinks it on a board of the same size. */
+@container (max-height: 17.5rem) {
   .clear-banner {
     zoom: 0.78;
   }
 }
 
-@container (max-height: 210px) {
+@container (max-height: 13.125rem) {
   .clear-banner {
     zoom: 0.62;
   }

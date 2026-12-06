@@ -834,7 +834,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                     />
                   </div>
                   {over ? (
-                    <div data-testid="game-over" data-layout-layer className="absolute inset-0 z-10 flex items-center justify-center bg-[#3d302c]/20 p-2">
+                    <div data-testid="game-over" data-layout-layer className="absolute inset-0 z-10 flex [container-type:size] items-center justify-center bg-[#3d302c]/20 p-2">
                       <div data-testid="game-over-card" className="clear-banner w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
                         <CatFace mood="worry" className="mx-auto h-16 w-16" sizes="64px" />
                         <h2 className="mt-1 text-2xl font-black whitespace-nowrap leading-none">ゲームオーバー</h2>

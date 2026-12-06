@@ -77,7 +77,7 @@ export function LevelsScreen({ chapter, save, onBack, onChapter, onPick, onRated
 
 function ChapterTabs({ current, onPick }: { current: Chapter; onPick: (chapter: Chapter) => void }) {
   return (
-    <div role="tablist" aria-label="章" className="mt-4 mb-3 grid grid-cols-4 gap-1 rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]">
+    <div role="tablist" aria-label="章" className="mt-4 mb-3 grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-1 rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]">
       {CHAPTERS.map((chapter) => {
         const selected = current === chapter;
         return (

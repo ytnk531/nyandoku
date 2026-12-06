@@ -9,7 +9,8 @@ export function LessonBoard({ lesson }: { lesson: Lesson }) {
   const marks = new Set(lesson.marks);
   return (
     <div className="mt-3 flex justify-center rounded-2xl bg-white p-3">
-      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${cols}, 2rem)` }} aria-hidden="true">
+      {/* Cells shrink below 2rem when a large text setting would push the board out of its card. */}
+      <div className="grid w-full justify-center gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 2rem))` }} aria-hidden="true">
         {Array.from({ length: rows * cols }, (_, cell) => {
           const row = Math.floor(cell / cols);
           const col = cell % cols;
@@ -19,7 +20,7 @@ export function LessonBoard({ lesson }: { lesson: Lesson }) {
           return (
             <span
               key={cell}
-              className="flex h-8 w-8 items-center justify-center rounded-[7px]"
+              className="flex aspect-square w-full items-center justify-center rounded-[7px]"
               style={{
                 backgroundColor: LESSON_COLORS[letter] ?? "#ddd",
                 opacity: on || marked ? 1 : 0.4,
