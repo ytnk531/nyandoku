@@ -346,6 +346,7 @@ function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Pu
       onBack={() => goBackTo(target)}
       onLevels={() => goBackTo(levels)}
       onNext={(id) => navigate({ name: "play", id }, { replace: true })}
+      onDaily={() => navigate({ name: "daily" }, { replace: true })}
       onClear={(elapsedMs, hintsUsed, mistakes) => {
         updateSave((file) => {
           recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);

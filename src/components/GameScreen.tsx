@@ -1,3 +1,4 @@
+import { dayKey } from "../game/daily.ts";
 import { InstallButton, IosInstallHint } from "./InstallButton.tsx";
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResul
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
-import { hasChapterBonus, isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
@@ -27,6 +28,9 @@ import { useCatLife } from "./useCatLife.ts";
 import { useCelebration } from "./useCelebration.ts";
 import { useReducedMotion } from "./useReducedMotion.ts";
 
+/** Clears before the clear screen starts pointing at 今日の1問. */
+const DAILY_NUDGE_AFTER = 10;
+
 type GameScreenProps = {
   puzzle: Puzzle;
   save: SaveFile;
@@ -36,6 +40,8 @@ type GameScreenProps = {
   /** Up to this chapter's level list, from the clear and game-over cards. */
   onLevels: () => void;
   onNext: (id: string) => void;
+  /** Opens 今日の1問. Ladder levels only: the clear screen offers it while today's is not cleared. */
+  onDaily?: () => void;
   /** 今日の1問: points its first clear gives today, and the streak that clear makes. */
   daily?: { points: number; streak: number };
   onClear: (elapsedMs: number, hintsUsed: number, mistakes: number) => void;
@@ -60,7 +66,7 @@ type Drag = {
   mode: StrokeMode;
 };
 
-export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, onLevels, onNext, onClear, onRated, onOpenSettings }: GameScreenProps) {
+export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, onLevels, onNext, onDaily, onClear, onRated, onOpenSettings }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
   // Fixed when the board opens: the clear itself changes what the parent would pass.
   const [daily] = useState(dailyProp);
@@ -92,6 +98,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const [previewMode, setPreviewMode] = useState<StrokeMode>("mark");
   const [status, setStatus] = useState(() => openingStatus(puzzle, !untouched));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
+  const [today] = useState(() => dayKey(new Date()));
   const [hadChapterBonus] = useState(() => {
     const chapter = metaById(puzzle.id)?.chapter;
     return chapter === undefined || hasChapterBonus(save, chapter);
@@ -681,6 +688,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
           ? `あと${standing.left}面で、第${chapterNumber(standing.chapter)}章「${CHAPTER_LABEL[standing.chapter]}」をすべてクリアです。`
           : null;
   const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
+  // Cross-promote today's puzzle only when the clear screen has no nearer goal to show:
+  // the next 10 levels are more than 3 clears away and no chapter end is in sight. Not during
+  // the first 10 clears, when a new player should keep going up the ladder.
+  const dailyPending =
+    report.solved && !daily && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
   const gained = daily ? (report.solved ? daily.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
   const stuck = !report.solved && !over && hintView === null && runningSince !== null && shown - progress.at > stuckAfterMs(puzzle.size);
@@ -891,7 +903,12 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                 新たに{newly}個のレベルが解放されました。
               </p>
             ) : null}
-            {!playing && !daily && newly === 0 && toUnlock !== null && !chapterLine ? (
+            {dailyPending && !playing && !daily && onDaily ? (
+              <button type="button" data-testid="daily-nudge" className="mx-auto min-h-6 text-center text-[11px] font-black leading-4 text-[#c4553a] underline underline-offset-2" onClick={onDaily}>
+                今日の1問がまだです。ひと息つきに行く
+              </button>
+            ) : null}
+            {!playing && !daily && newly === 0 && toUnlock !== null && !chapterLine && !dailyPending ? (
               <p data-testid="next-unlock" className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
                 あと{toUnlock}面クリアで、次の10レベルが開きます。
               </p>
