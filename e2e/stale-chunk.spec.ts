@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { axeOf } from "./axe.ts";
 import { skipIntros } from "./seen.ts";
 
 // These tests break chunk requests on purpose, so they use the plain test (not ./fixture.ts,
@@ -34,6 +35,8 @@ test("問題データがずっと読めないときは、読み込み直しを�
   const failed = page.getByTestId("load-failed");
   await expect(failed).toBeVisible();
   await expect(failed.getByRole("heading", { level: 1, name: "問題を読み込めませんでした" })).toBeVisible();
+  const report = await axeOf(page);
+  expect(report, report.join("\n")).toEqual([]);
   await page.waitForTimeout(1000);
   expect(loads.length).toBeLessThanOrEqual(2);
   await failed.getByRole("button", { name: "ホームへ" }).click();

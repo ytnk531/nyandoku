@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { LADDER, saveWith } from "./helpers.ts";
+import { axeOf } from "./axe.ts";
 import { skipIntros } from "./seen.ts";
 
 // These tests break rendering on purpose, so they use the plain test (not ./fixture.ts,
@@ -24,6 +25,8 @@ test("ある画面が表示できなくても、ホームから開き直せて�
   await expect(page.getByTestId("crash-screen")).toBeVisible();
   // Which build broke, for a report: the commit this build was made from.
   await expect(page.getByTestId("crash-version")).toHaveText(/^版 [0-9a-f]{7}$/);
+  const report = await axeOf(page);
+  expect(report, report.join("\n")).toEqual([]);
 
   const download = page.waitForEvent("download");
   await page.getByTestId("crash-save").click();

@@ -28,9 +28,12 @@ export class CrashScreen extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     const saved = readItem(STORAGE_KEY);
     return (
-      <main role="alert" data-testid="crash-screen" className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
-        <h1 className="text-lg font-black text-[#3d302c]">うまく表示できませんでした</h1>
-        <p className="text-sm leading-6 font-bold text-[#7a635c]">クリアの記録は端末に残っています。読み込み直すと続きから遊べます。</p>
+      <main data-testid="crash-screen" className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
+        {/* Read out at once (main itself may not take role="alert"). */}
+        <div role="alert" className="flex flex-col gap-4">
+          <h1 className="text-lg font-black text-[#3d302c]">うまく表示できませんでした</h1>
+          <p className="text-sm leading-6 font-bold text-[#7a635c]">クリアの記録は端末に残っています。読み込み直すと続きから遊べます。</p>
+        </div>
         <button type="button" className="h-11 rounded-full bg-[#3d302c] px-6 text-sm font-black text-white" onClick={() => window.location.reload()}>
           読み込み直す
         </button>

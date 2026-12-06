@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { expect, test } from "./fixture.ts";
+import { AXE_SOURCE, axeReport } from "./axe.ts";
 import { SCENES } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
 
@@ -9,9 +8,7 @@ import { skipIntros } from "./seen.ts";
  * is allowed where it sits, dialogs that have a title. A new screen or dialog in e2e/scenes.ts
  * is checked here too.
  */
-const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
-type Violation = { id: string; help: string; nodes: { target: string[]; failureSummary?: string }[] };
 
 for (const scene of SCENES) {
   test(`アクセシビリティの違反が無い ${scene.name}`, async ({ page }) => {
@@ -34,13 +31,4 @@ for (const scene of SCENES) {
     report.push(...(await axeReport(page)).map((line) => `844×390: ${line}`));
     expect(report, report.join("\n")).toEqual([]);
   });
-}
-
-async function axeReport(page: import("@playwright/test").Page): Promise<string[]> {
-  const violations = await page.evaluate(async () => {
-    const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: Violation[] }> } }).axe;
-    const result = await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] });
-    return result.violations.map((item) => ({ id: item.id, help: item.help, nodes: item.nodes.slice(0, 3).map((node) => ({ target: node.target, failureSummary: node.failureSummary })) }));
-  });
-  return violations.map((item) => `${item.id}: ${item.help}\n${item.nodes.map((node) => `  ${node.target.join(" ")} — ${node.failureSummary ?? ""}`).join("\n")}`);
 }
