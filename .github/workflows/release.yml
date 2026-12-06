@@ -24,8 +24,13 @@ permissions:
   contents: read
 
 jobs:
-  promote:
+  # Decide whether there is anything to promote: staging's commit differs from production's and
+  # its release notes are complete (promote.ts runs release-gate.ts).
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      promote: ${{ steps.plan.outputs.promote }}
+      sha: ${{ steps.plan.outputs.sha }}
     steps:
       - name: Stop when DEED_PAGE_TOKEN is missing
         id: token
@@ -57,45 +62,76 @@ jobs:
         if: steps.token.outputs.present == 'true'
         run: npx tsx scripts/promote.ts
 
+  # Check the production build of that commit again, in three shards side by side like ci.
+  e2e:
+    needs: plan
+    if: needs.plan.outputs.promote == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3]
+    steps:
       - uses: actions/checkout@v4
-        if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
         with:
-          ref: ${{ steps.plan.outputs.sha }}
-          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
 
-      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
-        run: npm ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
-        uses: actions/cache@v4
+      - run: npm ci
+
+      - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
 
-      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
-        run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium
 
-      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
+      - if: matrix.shard == 1
         run: npm run check
 
-      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
-        run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
         env:
           VITE_NYANDOKU_ENV: production
           # Opt-in anonymous counts (docs/stats.md). Empty until the repository variable is set.
           VITE_STATS_SITE: ${{ vars.STATS_SITE }}
 
-      - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
-        run: npx tsx scripts/deploy-site.ts --site=nyandoku --skip-if-older
-        env:
-          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
-
-      - if: failure() && steps.token.outputs.present == 'true'
+      - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Build the same commit with the same settings the e2e used, and publish it.
+  deploy:
+    needs: [plan, e2e]
+    if: needs.plan.outputs.promote == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+        env:
+          VITE_NYANDOKU_ENV: production
+          VITE_STATS_SITE: ${{ vars.STATS_SITE }}
+
+      - run: npx tsx scripts/deploy-site.ts --site=nyandoku --skip-if-older
+        env:
+          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
