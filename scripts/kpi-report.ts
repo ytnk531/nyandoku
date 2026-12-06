@@ -2,6 +2,8 @@
  * Play-time KPI report: predicted first-clear time per ladder level, where the ladder risks
  * losing players, and a simulated population's survival and minutes per player.
  * `npx tsx scripts/kpi-report.ts` prints it; `--write` refreshes docs/kpi-model.md.
+ * Pass exported play logs (`npx tsx scripts/kpi-report.ts log1.json log2.json`) to set real
+ * clear times beside the predictions and get the scale that fits them.
  * See docs/kpi.md for the KPI tree this feeds.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -75,6 +77,40 @@ say();
 say("| レベル | 章 | 問題 | 大きさ | 探す量 | 予測 | たどり着く人 | 1人あたりの分 |");
 say("| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |");
 rows.forEach((r, i) => say(`| ${i + 1} | ${CHAPTER_LABEL[r.chapter]} | ${r.id} | ${r.size} | ${r.effort.toFixed(1)} | ${fmt(r.seconds)} | ${pct(keep.reach[i]!)} | ${keep.minutesByLevel[i]!.toFixed(1)} |`));
+
+const logs = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+if (logs.length > 0) {
+  type Attempt = { puzzleId: string; outcome?: string; clearMs?: number; events: [number, string, unknown?][] };
+  const times = new Map<string, number[]>();
+  const quits = new Map<string, number>();
+  for (const file of logs) {
+    const data = JSON.parse(readFileSync(file, "utf8")) as { attempts: Attempt[] };
+    for (const a of data.attempts) {
+      if (a.puzzleId.startsWith("daily-")) continue;
+      if (a.outcome === "clear" && a.clearMs) times.set(a.puzzleId, [...(times.get(a.puzzleId) ?? []), a.clearMs / 1000]);
+      if (!a.outcome) quits.set(a.puzzleId, (quits.get(a.puzzleId) ?? 0) + 1);
+    }
+  }
+  say();
+  say("## 遊んだ記録との比べ");
+  say();
+  say("| レベル | 問題 | 予測 | 実際（中央） | 実際÷予測 | クリア | 途中でやめた挑戦 |");
+  say("| ---: | --- | ---: | ---: | ---: | ---: | ---: |");
+  const ratios: number[] = [];
+  rows.forEach((r, i) => {
+    const t = times.get(r.id);
+    const q = quits.get(r.id) ?? 0;
+    if (!t && q === 0) return;
+    const med = t ? [...t].sort((a, b) => a - b)[Math.floor(t.length / 2)]! : null;
+    if (med) ratios.push(med / r.seconds);
+    say(`| ${i + 1} | ${r.id} | ${fmt(r.seconds)} | ${med ? fmt(med) : ""} | ${med ? (med / r.seconds).toFixed(2) : ""} | ${t?.length ?? 0} | ${q} |`);
+  });
+  if (ratios.length > 0) {
+    const sorted = [...ratios].sort((a, b) => a - b);
+    say();
+    say(`実際÷予測の中央: ${sorted[Math.floor(sorted.length / 2)]!.toFixed(2)}（${ratios.length}面）。1から大きく離れていたら src/game/playtime.ts の係数を直す。`);
+  }
+}
 
 const text = out.join("\n") + "\n";
 if (process.argv.includes("--write")) writeFileSync(resolve(root, "docs/kpi-model.md"), text);
