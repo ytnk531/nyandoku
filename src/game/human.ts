@@ -244,6 +244,27 @@ export function scanSpots(puzzle: Puzzle, trace: HumanTrace): ScanSpots[] {
   return out;
 }
 
+/**
+ * For analysis: how many moves each reasoned technique has (single, lock, attack, then counting
+ * 2, 3, 4 and 5 colors) at the board state before every non-memo move of a trace.
+ */
+export function techniqueCounts(puzzle: Puzzle, trace: HumanTrace): number[][] {
+  const board = makeBoard(puzzle);
+  const state = new Uint8Array(puzzle.regions.length);
+  for (const given of puzzle.givens) place(board, state, given);
+  const out: number[][] = [];
+  for (const move of trace.moves) {
+    if (move.technique !== "memo") {
+      const [single, lock, attack, two, more] = REASONED.map((find) => find(board, state));
+      const bySpan = (span: number) => more!.filter((found) => found.span === span).length;
+      out.push([single!.length, lock!.length, attack!.length, two!.length, bySpan(3), bySpan(4), bySpan(5)]);
+    }
+    for (const cell of move.marks) state[cell] = OUT;
+    for (const cat of move.cats) place(board, state, cat);
+  }
+  return out;
+}
+
 function spotsAt(board: Board, state: Uint8Array): ScanSpots {
   const open = (group: Group) => !group.cells.some((cell) => state[cell] === CAT);
   const single = board.groups.filter(open).length;
