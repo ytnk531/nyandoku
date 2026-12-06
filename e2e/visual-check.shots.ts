@@ -10,6 +10,8 @@ const VIEWPORTS = [
   { name: "tablet", width: 768, height: 1024 },
   { name: "desktop", width: 1280, height: 800 },
   { name: "desktop-l", width: 1920, height: 1080 },
+  // A phone on its side: the clear screen moves its buttons to a dock on the right.
+  { name: "phone-land", width: 844, height: 390 },
 ];
 const OUT = ".visual-check";
 mkdirSync(OUT, { recursive: true });

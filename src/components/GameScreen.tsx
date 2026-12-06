@@ -797,7 +797,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const showClear = report.solved && !playing;
   // A phone on its side has too little height for the board, the clear card and the dock
   // stacked: the dock moves to the right and the lives row steps aside.
-  const sideDock = useMatchMedia(SIDE_DOCK_QUERY) && showClear;
+  const shortLandscape = useMatchMedia(SIDE_DOCK_QUERY);
+  const sideDock = shortLandscape && showClear;
+  // While playing on such a screen, the lives and the 戻す・ヒント・リセット buttons stand in a column
+  // on the right, so the board gets the height instead of running below the fold.
+  const sideTools = shortLandscape && !showClear;
 
   // A keyboard or screen-reader player is on a board cell when the game ends. The board is
   // then inert, so move focus to the first thing they can do next.
@@ -842,15 +846,25 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [showClear, puzzle.id]);
+  }, [showClear, puzzle.id, sideTools]);
 
+
+  const livesRow = (
+    <div className={`items-center gap-1.5 rounded-full bg-white shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideTools ? "flex flex-col px-1.5 py-2" : `mx-auto mt-2 px-4 py-1.5 ${sideDock ? "hidden" : "flex"}`} ${hintView !== null && !report.solved && !over ? "opacity-0" : ""}`} data-testid="lives" data-lives={lives}>
+      {Array.from({ length: STARTING_LIVES }, (_, index) => {
+        const filled = index < lives;
+        const dropped = !filled && index === lives && shakeToken > 0;
+        return <Niboshi key={index} filled={filled} className={dropped ? "heart-drop" : ""} />;
+      })}
+    </div>
+  );
 
   return (
     <main
       data-testid="play-screen"
       data-side-dock={sideDock ? "true" : undefined}
-      className={`mx-auto flex w-full flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${sideDock ? "" : "max-w-[560px]"} ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
-      style={sideDock ? { paddingBottom: 8, paddingRight: `calc(${SIDE_DOCK_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
+      className={`mx-auto flex w-full flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${sideDock || sideTools ? "" : "max-w-[560px]"} ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
+      style={sideDock ? { paddingBottom: 8, paddingRight: `calc(${SIDE_DOCK_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : sideTools ? { paddingBottom: 8, paddingRight: `calc(${SIDE_TOOLS_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
     >
       <ScreenHeader
         backLabel={backLabel}
@@ -879,13 +893,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         </h1>
       </ScreenHeader>
 
-      <div className={`mx-auto mt-2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideDock ? "hidden" : "flex"} ${hintView !== null && !report.solved && !over ? "opacity-0" : ""}`} data-testid="lives" data-lives={lives}>
-        {Array.from({ length: STARTING_LIVES }, (_, index) => {
-          const filled = index < lives;
-          const dropped = !filled && index === lives && shakeToken > 0;
-          return <Niboshi key={index} filled={filled} className={dropped ? "heart-drop" : ""} />;
-        })}
-      </div>
+      {sideTools ? null : livesRow}
 
       <RuleStrip />
 
@@ -965,7 +973,12 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
             </div>
           </div>
           {showClear ? null : (
-            <div className="mt-3 flex items-start justify-center gap-8">
+            <div
+              data-testid="play-tools"
+              className={sideTools ? "fixed top-0 right-0 bottom-0 z-30 flex flex-col items-center justify-center gap-3" : "mt-3 flex items-start justify-center gap-8"}
+              style={sideTools ? { width: `calc(${SIDE_TOOLS_REM}rem + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
+            >
+              {sideTools ? livesRow : null}
               <RoundTool label="戻す" testId="undo" onClick={undo}>
                 <Undo2 className="h-6 w-6" />
               </RoundTool>
@@ -1269,6 +1282,8 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
 // with text at 200% gets the side dock, as a landscape phone does.
 const SIDE_DOCK_QUERY = "(orientation: landscape) and (max-height: 32.5rem)";
 const SIDE_DOCK_REM = 21.25;
+/** The column of lives and play buttons on a short landscape screen. */
+const SIDE_TOOLS_REM = 5.5;
 
 function subscribeMedia(query: string) {
   return (listener: () => void) => {
