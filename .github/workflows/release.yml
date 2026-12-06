@@ -139,3 +139,11 @@ jobs:
       - run: npx tsx scripts/deploy-site.ts --site=nyandoku --skip-if-older
         env:
           DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
+
+      # Open production in Chrome as a new player would (scripts/smoke-live.ts).
+      - name: Check production in a browser
+        env:
+          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
+        run: |
+          if [ -z "${DEED_PAGE_TOKEN}" ]; then exit 0; fi
+          npx tsx scripts/smoke-live.ts --url=https://nyandoku.deed.page/ || (sleep 30 && npx tsx scripts/smoke-live.ts --url=https://nyandoku.deed.page/)

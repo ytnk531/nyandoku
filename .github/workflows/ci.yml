@@ -113,6 +113,9 @@ jobs:
           npm ci
           npm run build:dev
           npx tsx scripts/deploy-site.ts --site=nyandoku-dev --latest-only
+          # Open the live site in Chrome as a new player would; once more after 30 s, in case
+          # another commit's deploy was switching files at that moment.
+          npx tsx scripts/smoke-live.ts --url=https://nyandoku-dev.deed.page/ || (sleep 30 && npx tsx scripts/smoke-live.ts --url=https://nyandoku-dev.deed.page/)
 
   deploy-staging:
     name: deploy staging
@@ -143,3 +146,6 @@ jobs:
           npm ci
           npm run build:stg
           npx tsx scripts/deploy-site.ts --site=nyandoku-stg --latest-only
+          # Open the live site in Chrome as a new player would; once more after 30 s, in case
+          # another commit's deploy was switching files at that moment.
+          npx tsx scripts/smoke-live.ts --url=https://nyandoku-stg.deed.page/ || (sleep 30 && npx tsx scripts/smoke-live.ts --url=https://nyandoku-stg.deed.page/)
