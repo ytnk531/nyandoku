@@ -1,0 +1,130 @@
+import type { Page } from "@playwright/test";
+
+/**
+ * A screen-wide check for the layout slips that keep coming back at some widths:
+ * text running into other text or a button, buttons on top of each other, and text or buttons
+ * cut off at the screen's left or right edge.
+ *
+ * It needs no list of parts: it looks at every visible text run (by its glyph boxes) and every
+ * control in the top layer (the open dialog, or the page when none is open). Parts inside a
+ * scroll area are clipped to what the area shows; text cut off at a side of its box counts as a
+ * problem. Give an overlay that is meant to cover the screen under it (the clear banner, a
+ * full-screen room) data-layout-layer, and what it covers is left out. Mark a single part that is
+ * meant to sit on another with data-layout-overlay, and it is left out.
+ */
+export async function layoutProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    type Rect = { left: number; top: number; right: number; bottom: number };
+    type Part = { kind: "text" | "control"; element: Element; node: Node; rect: Rect; label: string };
+    const TOLERANCE = 1;
+    const width = document.documentElement.clientWidth;
+
+    const dialogs = [...document.querySelectorAll("[role='dialog'], [role='alertdialog']")].filter((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+    const root = dialogs.at(-1) ?? document.body;
+
+    const intersect = (a: Rect, b: Rect): Rect => ({
+      left: Math.max(a.left, b.left),
+      top: Math.max(a.top, b.top),
+      right: Math.min(a.right, b.right),
+      bottom: Math.min(a.bottom, b.bottom),
+    });
+    const empty = (rect: Rect) => rect.right - rect.left <= TOLERANCE || rect.bottom - rect.top <= TOLERANCE;
+
+    const hidden = (element: Element): boolean => {
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return true;
+        if (node.hasAttribute("data-layout-overlay")) return true;
+      }
+      return false;
+    };
+    /** What the element's scroll areas and clipping parents let show, and whether one of them scrolls sideways. */
+    const clipOf = (element: Element): { clip: Rect; sideScroll: boolean } => {
+      let clip: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+      let sideScroll = false;
+      for (let node: Element | null = element; node && node !== document.documentElement; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+          clip = intersect(clip, node.getBoundingClientRect());
+          if ((style.overflowX === "auto" || style.overflowX === "scroll") && node.scrollWidth > node.clientWidth) sideScroll = true;
+        }
+      }
+      return { clip, sideScroll };
+    };
+    const name = (element: Element) => {
+      const id = element.closest("[data-testid]")?.getAttribute("data-testid");
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 16);
+      return `${id ? `[${id}] ` : ""}${element.tagName.toLowerCase()}「${text}」`;
+    };
+
+    const parts: Part[] = [];
+    const problems: string[] = [];
+    const add = (kind: Part["kind"], element: Element, node: Node, raw: Rect) => {
+      const { clip, sideScroll } = clipOf(element);
+      const rect = intersect(raw, clip);
+      // Scrolled out of view up or down (a long list) is fine; only look at what is in view vertically.
+      if (rect.bottom - rect.top <= TOLERANCE) return;
+      if (!sideScroll) {
+        // The screen is the last clip: anything past its sides can't be scrolled to.
+        const seen = intersect(rect, { left: 0, top: -Infinity, right: width, bottom: Infinity });
+        const lost = raw.right - raw.left - Math.max(0, seen.right - seen.left);
+        if (lost > TOLERANCE) {
+          const where = raw.left < Math.max(0, clip.left) ? "左" : "右";
+          problems.push(`${name(element)} が${where}で切れている・はみ出している (${Math.round(raw.right - raw.left)}px のうち ${Math.round(lost)}px が見えない)`);
+        }
+      }
+      if (empty(rect)) return;
+      parts.push({ kind, element, node, rect, label: name(element) });
+    };
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || !node.parentElement || hidden(node.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (rect.width > 0 && rect.height > 0) add("text", node.parentElement, node, rect);
+      }
+    }
+    for (const control of root.querySelectorAll("button, a[href], input, select, textarea, [role='button'], [role='tab']")) {
+      if (hidden(control)) continue;
+      add("control", control, control, control.getBoundingClientRect());
+    }
+
+    // A part under an overlay that is meant to cover it (data-layout-layer: the clear banner, the
+    // full-screen cat room) is covered, not misplaced: leave it out.
+    const layers = [...document.querySelectorAll("[data-layout-layer]")].filter((layer) => !hidden(layer));
+    const covered = (part: Part) =>
+      layers.some((layer) => !layer.contains(part.element) && !empty(intersect(part.rect, layer.getBoundingClientRect())));
+    const shown = parts.filter((part) => !covered(part));
+    parts.length = 0;
+    parts.push(...shown);
+
+    const seen = new Set<string>();
+    for (let i = 0; i < parts.length; i += 1) {
+      for (let j = i + 1; j < parts.length; j += 1) {
+        const a = parts[i]!;
+        const b = parts[j]!;
+        if (a.node === b.node) continue;
+        if (a.kind === "text" && b.kind === "text") {
+          // Any two runs of text, even inside one button, must not overlap.
+        } else if (a.kind === "control" && b.kind === "control") {
+          if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+        } else {
+          // Text inside a control is that control's label.
+          const [text, control] = a.kind === "text" ? [a, b] : [b, a];
+          if (control.element.contains(text.element)) continue;
+        }
+        if (empty(intersect(a.rect, b.rect))) continue;
+        const key = `${a.label} × ${b.label}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        problems.push(`${a.label} と ${b.label} が重なっている`);
+      }
+    }
+    return problems;
+  });
+}

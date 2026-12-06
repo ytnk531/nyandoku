@@ -666,7 +666,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                     />
                   </div>
                   {over ? (
-                    <div data-testid="game-over" className="absolute inset-0 z-10 flex items-center justify-center bg-[#3d302c]/20 p-2">
+                    <div data-testid="game-over" data-layout-layer className="absolute inset-0 z-10 flex items-center justify-center bg-[#3d302c]/20 p-2">
                       <div data-testid="game-over-card" className="clear-banner w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
                         <CatFace mood="worry" className="mx-auto h-16 w-16" sizes="64px" />
                         <h2 className="mt-1 text-2xl font-black whitespace-nowrap leading-none">ゲームオーバー</h2>
@@ -686,7 +686,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                     </div>
                   ) : null}
                   {showBanner ? (
-                    <div data-testid="win-screen" className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#3d302c]/20 p-2">
+                    <div data-testid="win-screen" data-layout-layer className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#3d302c]/20 p-2">
                       <div data-testid="clear-banner" className="clear-banner pointer-events-none w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
                         <CatFace mood="smile" className="mx-auto h-14 w-14" sizes="56px" />
                         <h2 className="mt-1 text-3xl font-black whitespace-nowrap leading-none">クリア！</h2>
