@@ -1,0 +1,437 @@
+import type { Puzzle } from "./types.ts";
+
+/**
+ * A solver that follows the order people use: notes, singles, locks, attacks,
+ * counting N colors in N lines, and only then trial placements. Every step is
+ * named, so a puzzle can be described by the techniques a person needs.
+ *
+ * It is separate from `deduce.ts`: the pack's scores and checks still use
+ * that solver. See docs/human-techniques.md.
+ */
+
+const UNKNOWN = 0;
+const CAT = 1;
+const OUT = 2;
+
+export type HumanTechnique =
+  | "memo"
+  | "single"
+  | "lock"
+  | "attack"
+  | "count-2"
+  | "count-n"
+  | "short-trial"
+  | "long-trial"
+  | "nested-trial";
+
+/** Rough order of how hard a technique is for a person to find. */
+export const HUMAN_TIER: Record<HumanTechnique, number> = {
+  memo: 0,
+  single: 1,
+  lock: 2,
+  attack: 3,
+  "count-2": 5,
+  "count-n": 6,
+  "short-trial": 7,
+  "long-trial": 8,
+  "nested-trial": 8,
+};
+
+export const HUMAN_LABEL: Record<HumanTechnique, string> = {
+  memo: "メモ",
+  single: "単独",
+  lock: "ロック",
+  attack: "攻撃",
+  "count-2": "2色の数え上げ",
+  "count-n": "3色以上の数え上げ",
+  "short-trial": "短い仮置き",
+  "long-trial": "長い仮置き",
+  "nested-trial": "仮置きの中の仮置き",
+};
+
+export type HumanMove = {
+  technique: HumanTechnique;
+  /** Cells that become a cat (one at most) or an ×. */
+  cats: number[];
+  marks: number[];
+  /** Moves of the same technique available at that moment, this one included. */
+  options: number;
+  /** For counting moves: how many colors or lines were counted together. */
+  span?: number;
+  /** For trial moves: cats the trial forced before the contradiction. */
+  chain?: number;
+};
+
+export type HumanTrace = {
+  moves: HumanMove[];
+  solved: boolean;
+  /** True when the solver had no move left before the end. */
+  stuck: boolean;
+};
+
+export type HumanSummary = {
+  solved: boolean;
+  hardest: HumanTechnique | null;
+  hardestTier: number;
+  counts: Partial<Record<HumanTechnique, number>>;
+  /** Moves of tier 5 or more that were the only one of their kind available. */
+  bottlenecks: number;
+  /** Moves of tier 5 or more followed by at least two cats before the next such move. */
+  climaxes: number;
+  /** Longest run of moves of tier 1 or less with no harder move between. */
+  longestEasyRun: number;
+  /** Largest number of colors or lines counted together. */
+  widestCount: number;
+};
+
+type Group = { kind: "row" | "col" | "region"; id: number; cells: number[] };
+
+type Board = {
+  size: number;
+  regions: readonly number[];
+  groups: Group[];
+  rows: Group[];
+  cols: Group[];
+  regionGroups: Group[];
+  /** Cells a cat on this cell rules out: same row, column, color, and the 8 around it. */
+  sees: Set<number>[];
+};
+
+/** Short trials force at most this many cats before the contradiction. */
+const SHORT_CHAIN = 2;
+/** Counting is tried up to this many colors or lines at once. */
+const MAX_SPAN = 5;
+
+export function traceHuman(puzzle: Puzzle): HumanTrace {
+  const board = makeBoard(puzzle);
+  const state = new Uint8Array(puzzle.regions.length);
+  const moves: HumanMove[] = [];
+
+  for (const given of puzzle.givens) place(board, state, given);
+
+  for (let guard = 0; guard < state.length * 4; guard += 1) {
+    if (isSolved(board, state)) return { moves, solved: true, stuck: false };
+    if (isBroken(board, state)) return { moves, solved: false, stuck: false };
+    const found = nextMoves(board, state);
+    if (found.length === 0) return { moves, solved: false, stuck: true };
+    const move = { ...found[0]!, options: found.length };
+    const notes: number[] = [];
+    for (const cell of move.marks) state[cell] = OUT;
+    for (const cat of move.cats) notes.push(...place(board, state, cat));
+    moves.push(move);
+    if (notes.length > 0) moves.push({ technique: "memo", cats: [], marks: notes, options: 1 });
+  }
+  return { moves, solved: isSolved(board, state), stuck: false };
+}
+
+export function summarizeHuman(trace: HumanTrace): HumanSummary {
+  const counts: Partial<Record<HumanTechnique, number>> = {};
+  let hardest: HumanTechnique | null = null;
+  let bottlenecks = 0;
+  let climaxes = 0;
+  let longestEasyRun = 0;
+  let easyRun = 0;
+  let widestCount = 0;
+  let catsSinceHard = -1;
+  for (const move of trace.moves) {
+    if (move.technique === "memo") continue;
+    counts[move.technique] = (counts[move.technique] ?? 0) + 1;
+    const tier = HUMAN_TIER[move.technique];
+    if (hardest === null || tier > HUMAN_TIER[hardest]) hardest = move.technique;
+    if (move.span) widestCount = Math.max(widestCount, move.span);
+    if (tier <= 1) {
+      easyRun += 1;
+      longestEasyRun = Math.max(longestEasyRun, easyRun);
+    } else {
+      easyRun = 0;
+    }
+    if (tier >= 5) {
+      if (catsSinceHard >= 2) climaxes += 1;
+      catsSinceHard = 0;
+      if (move.options === 1) bottlenecks += 1;
+    } else if (catsSinceHard >= 0) {
+      catsSinceHard += move.cats.length;
+    }
+  }
+  if (catsSinceHard >= 2) climaxes += 1;
+  return {
+    solved: trace.solved,
+    hardest,
+    hardestTier: hardest === null ? 0 : HUMAN_TIER[hardest],
+    counts,
+    bottlenecks,
+    climaxes,
+    longestEasyRun,
+    widestCount,
+  };
+}
+
+/** All moves of the cheapest technique that has any, in a stable order. */
+function nextMoves(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
+  const finders = [singles, locks, attacks, (b: Board, s: Uint8Array) => counting(b, s, 2, 2), (b: Board, s: Uint8Array) => counting(b, s, 3, MAX_SPAN), trials];
+  for (const find of finders) {
+    const found = find(board, state);
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
+function singles(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
+  const seen = new Set<number>();
+  const out: Omit<HumanMove, "options">[] = [];
+  for (const group of board.groups) {
+    if (group.cells.some((cell) => state[cell] === CAT)) continue;
+    const open = group.cells.filter((cell) => state[cell] === UNKNOWN);
+    if (open.length !== 1 || seen.has(open[0]!)) continue;
+    seen.add(open[0]!);
+    out.push({ technique: "single", cats: [open[0]!], marks: [] });
+  }
+  return out;
+}
+
+function locks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
+  const out: Omit<HumanMove, "options">[] = [];
+  const push = (marks: number[]) => {
+    if (marks.length > 0) out.push({ technique: "lock", cats: [], marks });
+  };
+  for (const region of board.regionGroups) {
+    if (region.cells.some((cell) => state[cell] === CAT)) continue;
+    const open = region.cells.filter((cell) => state[cell] === UNKNOWN);
+    if (open.length === 0) continue;
+    for (const lines of [board.rows, board.cols]) {
+      const ids = new Set(open.map((cell) => lineOf(board, lines, cell)));
+      if (ids.size !== 1) continue;
+      const line = lines[[...ids][0]!]!;
+      push(line.cells.filter((cell) => state[cell] === UNKNOWN && board.regions[cell] !== region.id));
+    }
+  }
+  for (const lines of [board.rows, board.cols]) {
+    for (const line of lines) {
+      if (line.cells.some((cell) => state[cell] === CAT)) continue;
+      const open = line.cells.filter((cell) => state[cell] === UNKNOWN);
+      const colors = new Set(open.map((cell) => board.regions[cell]!));
+      if (open.length === 0 || colors.size !== 1) continue;
+      const region = board.regionGroups[[...colors][0]!]!;
+      const inLine = new Set(line.cells);
+      push(region.cells.filter((cell) => state[cell] === UNKNOWN && !inLine.has(cell)));
+    }
+  }
+  return out;
+}
+
+/** A cell whose cat would leave some row, column or color with no place. */
+function attacks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
+  const out: Omit<HumanMove, "options">[] = [];
+  const openGroups = board.groups
+    .filter((group) => !group.cells.some((cell) => state[cell] === CAT))
+    .map((group) => ({ group, open: group.cells.filter((cell) => state[cell] === UNKNOWN) }));
+  for (let cell = 0; cell < state.length; cell += 1) {
+    if (state[cell] !== UNKNOWN) continue;
+    const sees = board.sees[cell]!;
+    for (const { group, open } of openGroups) {
+      if (open.length === 0 || group.cells.includes(cell)) continue;
+      if (open.every((other) => sees.has(other))) {
+        out.push({ technique: "attack", cats: [], marks: [cell] });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * N colors whose places all lie in N rows (or columns) own those lines, so
+ * other colors leave them. The same holds for N lines inside N colors.
+ */
+function counting(board: Board, state: Uint8Array, minSpan: number, maxSpan: number): Omit<HumanMove, "options">[] {
+  const out: Omit<HumanMove, "options">[] = [];
+  const keys = new Set<string>();
+  const technique: HumanTechnique = maxSpan <= 2 ? "count-2" : "count-n";
+  const openRegions = board.regionGroups.filter((group) => !group.cells.some((cell) => state[cell] === CAT));
+  for (const lines of [board.rows, board.cols]) {
+    const openLines = lines.filter((line) => !line.cells.some((cell) => state[cell] === CAT));
+    const regionSpan = new Map<number, Set<number>>();
+    for (const region of openRegions) {
+      regionSpan.set(region.id, new Set(region.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => lineOf(board, lines, cell))));
+    }
+    const lineSpan = new Map<number, Set<number>>();
+    for (const line of openLines) {
+      lineSpan.set(line.id, new Set(line.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => board.regions[cell]!)));
+    }
+    for (let span = minSpan; span <= Math.min(maxSpan, Math.floor(openRegions.length / 2)); span += 1) {
+      for (const combo of combinations(openRegions.map((region) => region.id), span)) {
+        const covered = union(combo.map((id) => regionSpan.get(id)!));
+        if (covered.size !== span) continue;
+        const inCombo = new Set(combo);
+        const marks: number[] = [];
+        for (let cell = 0; cell < state.length; cell += 1) {
+          if (state[cell] === UNKNOWN && covered.has(lineOf(board, lines, cell)) && !inCombo.has(board.regions[cell]!)) marks.push(cell);
+        }
+        addCount(out, keys, technique, marks, span);
+      }
+      for (const combo of combinations(openLines.map((line) => line.id), span)) {
+        const covered = union(combo.map((id) => lineSpan.get(id)!));
+        if (covered.size !== span) continue;
+        const inCombo = new Set(combo);
+        const marks: number[] = [];
+        for (let cell = 0; cell < state.length; cell += 1) {
+          if (state[cell] === UNKNOWN && covered.has(board.regions[cell]!) && !inCombo.has(lineOf(board, lines, cell))) marks.push(cell);
+        }
+        addCount(out, keys, technique, marks, span);
+      }
+    }
+  }
+  return out;
+}
+
+function addCount(out: Omit<HumanMove, "options">[], keys: Set<string>, technique: HumanTechnique, marks: number[], span: number) {
+  if (marks.length === 0) return;
+  const key = marks.join(",");
+  if (keys.has(key)) return;
+  keys.add(key);
+  out.push({ technique, cats: [], marks, span });
+}
+
+/** Place a cat, follow singles and locks, and see whether something breaks. */
+function trials(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
+  const short: Omit<HumanMove, "options">[] = [];
+  const long: Omit<HumanMove, "options">[] = [];
+  for (let cell = 0; cell < state.length; cell += 1) {
+    if (state[cell] !== UNKNOWN) continue;
+    const chain = trialChain(board, state, cell, false);
+    if (chain === null) continue;
+    const move = { technique: "short-trial" as HumanTechnique, cats: [], marks: [cell], chain };
+    if (chain <= SHORT_CHAIN) short.push(move);
+    else long.push({ ...move, technique: "long-trial" });
+  }
+  if (short.length > 0) return short;
+  if (long.length > 0) return long;
+  const nested: Omit<HumanMove, "options">[] = [];
+  for (let cell = 0; cell < state.length; cell += 1) {
+    if (state[cell] !== UNKNOWN) continue;
+    const chain = trialChain(board, state, cell, true);
+    if (chain !== null) nested.push({ technique: "nested-trial", cats: [], marks: [cell], chain });
+  }
+  return nested;
+}
+
+/** Cats forced before a contradiction, or null when the trial does not break. */
+function trialChain(board: Board, base: Uint8Array, cell: number, nested: boolean): number | null {
+  const state = base.slice();
+  place(board, state, cell);
+  let chain = 0;
+  for (let guard = 0; guard < state.length * 2; guard += 1) {
+    if (isBroken(board, state)) return chain;
+    const single = singles(board, state)[0];
+    if (single) {
+      place(board, state, single.cats[0]!);
+      chain += 1;
+      continue;
+    }
+    const lock = locks(board, state)[0];
+    if (lock) {
+      for (const mark of lock.marks) state[mark] = OUT;
+      continue;
+    }
+    if (nested) {
+      const inner = innerTrial(board, state);
+      if (inner !== null) {
+        state[inner] = OUT;
+        continue;
+      }
+    }
+    break;
+  }
+  return isBroken(board, state) ? chain : null;
+}
+
+function innerTrial(board: Board, state: Uint8Array): number | null {
+  for (let cell = 0; cell < state.length; cell += 1) {
+    if (state[cell] === UNKNOWN && trialChain(board, state, cell, false) !== null) return cell;
+  }
+  return null;
+}
+
+/** Put a cat and return the cells it rules out. */
+function place(board: Board, state: Uint8Array, cell: number): number[] {
+  const ruled: number[] = [];
+  state[cell] = CAT;
+  for (const other of board.sees[cell]!) {
+    if (state[other] === UNKNOWN) {
+      state[other] = OUT;
+      ruled.push(other);
+    }
+  }
+  return ruled;
+}
+
+function isBroken(board: Board, state: Uint8Array): boolean {
+  for (const group of board.groups) {
+    let cats = 0;
+    let open = 0;
+    for (const cell of group.cells) {
+      if (state[cell] === CAT) cats += 1;
+      else if (state[cell] === UNKNOWN) open += 1;
+    }
+    if (cats > 1 || (cats === 0 && open === 0)) return true;
+  }
+  for (let cell = 0; cell < state.length; cell += 1) {
+    if (state[cell] !== CAT) continue;
+    for (const other of board.sees[cell]!) if (state[other] === CAT) return true;
+  }
+  return false;
+}
+
+function isSolved(board: Board, state: Uint8Array): boolean {
+  let cats = 0;
+  for (const value of state) if (value === CAT) cats += 1;
+  return cats === board.size && !isBroken(board, state);
+}
+
+function lineOf(board: Board, lines: Group[], cell: number): number {
+  return lines === board.rows ? Math.floor(cell / board.size) : cell % board.size;
+}
+
+function makeBoard(puzzle: Puzzle): Board {
+  const size = puzzle.size;
+  const rows: Group[] = [];
+  const cols: Group[] = [];
+  const regionGroups: Group[] = [];
+  for (let i = 0; i < size; i += 1) {
+    rows.push({ kind: "row", id: i, cells: Array.from({ length: size }, (_, c) => i * size + c) });
+    cols.push({ kind: "col", id: i, cells: Array.from({ length: size }, (_, r) => r * size + i) });
+    regionGroups.push({ kind: "region", id: i, cells: [] });
+  }
+  puzzle.regions.forEach((region, cell) => regionGroups[region]!.cells.push(cell));
+  const sees = puzzle.regions.map((region, cell) => {
+    const row = Math.floor(cell / size);
+    const col = cell % size;
+    const set = new Set<number>([...rows[row]!.cells, ...cols[col]!.cells, ...regionGroups[region]!.cells]);
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        const r = row + dr;
+        const c = col + dc;
+        if (r >= 0 && c >= 0 && r < size && c < size) set.add(r * size + c);
+      }
+    }
+    set.delete(cell);
+    return set;
+  });
+  return { size, regions: puzzle.regions, groups: [...rows, ...cols, ...regionGroups], rows, cols, regionGroups, sees };
+}
+
+function union(sets: Set<number>[]): Set<number> {
+  const out = new Set<number>();
+  for (const set of sets) for (const value of set) out.add(value);
+  return out;
+}
+
+function* combinations(items: number[], k: number, start = 0, prefix: number[] = []): Generator<number[]> {
+  if (prefix.length === k) {
+    yield prefix;
+    return;
+  }
+  for (let i = start; i <= items.length - (k - prefix.length); i += 1) {
+    yield* combinations(items, k, i + 1, [...prefix, items[i]!]);
+  }
+}
