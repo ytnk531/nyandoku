@@ -8,6 +8,7 @@ import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts";
+import { rightCatCount, stuckAfterMs } from "../game/stuck.ts";
 import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
@@ -86,6 +87,10 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   const shown = elapsedMs + (runningSince ? Math.max(0, now - runningSince) : 0);
   const cats = placedCats(puzzle, user);
   const report = evaluateBoard(puzzle, cats);
+  const rightCats = rightCatCount(puzzle, cats);
+  // Game time of the last new right cat (or a hint, or the start): how long the player has gone without progress.
+  const [progress, setProgress] = useState(() => ({ count: rightCats, at: initial.elapsedMs }));
+  if (rightCats !== progress.count) setProgress({ count: rightCats, at: rightCats > progress.count ? shown : progress.at });
   const conflictSet = new Set(report.conflictCells);
   const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives });
   if (!report.solved) seenUnsolved.current = true;
@@ -537,6 +542,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     const step: 1 | 2 = hintView?.step === 1 || data.kind !== "move" ? 2 : 1;
     if (step === 1 || data.kind !== "move") setHintsUsed((count) => count + 1);
     logPlay(playRef(puzzle), "h", data.targets[0]);
+    setProgress((current) => ({ ...current, at: shown }));
     setHint({ data, step });
     if (step === 2) life.noticeHint(data.targets[0]!);
     setStatus(step === 1 ? "ヒント：光っているところを見てみましょう。" : "ヒント：枠のマスを確かめましょう。");
@@ -569,6 +575,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     setElapsedMs(0);
     setRunningSince(null);
     setHintsUsed(0);
+    setProgress({ count: rightCatCount(puzzle, placedCats(puzzle, blank)), at: 0 });
     setLives(STARTING_LIVES);
     setMistakes(0);
     setShakeIndex(null);
@@ -583,6 +590,12 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
   const gained = report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
+  const stuck = !report.solved && !over && hintView === null && runningSince !== null && shown - progress.at > stuckAfterMs(puzzle.size);
+  useEffect(() => {
+    if (!stuck) return;
+    logPlay(playRef(puzzle), "n");
+    setStatus("行き詰まったら、ヒントで次の一手を照らせます。");
+  }, [stuck, puzzle]);
   const currentRating = ratingFor(save, puzzle.id);
   const showBanner = report.solved && !playing && bannerOpen;
   const showClear = report.solved && !playing;
@@ -697,7 +710,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
               <RoundTool label="戻す" testId="undo" onClick={undo}>
                 <Undo2 className="h-6 w-6" />
               </RoundTool>
-              <RoundTool label="ヒント" testId="hint" pressed={hintView !== null} onClick={hint}>
+              <RoundTool label="ヒント" testId="hint" pressed={hintView !== null} nudge={stuck} onClick={hint}>
                 <Lightbulb className="h-6 w-6" />
               </RoundTool>
               <RoundTool label="リセット" testId="reset" onClick={reset}>
@@ -779,15 +792,16 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   );
 }
 
-function RoundTool({ label, testId, pressed = false, onClick, children }: { label: string; testId: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
+function RoundTool({ label, testId, pressed = false, nudge = false, onClick, children }: { label: string; testId: string; pressed?: boolean; nudge?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
       aria-pressed={pressed}
       data-testid={testId}
+      data-nudge={nudge ? "true" : undefined}
       title={label}
-      className={`relative flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${pressed ? "ring-2 ring-[#4bb5b3]" : ""}`}
+      className={`relative flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${pressed ? "ring-2 ring-[#4bb5b3]" : ""} ${nudge ? "hint-nudge ring-2 ring-[#f2b84b]" : ""}`}
       onClick={onClick}
     >
       {children}

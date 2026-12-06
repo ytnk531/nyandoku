@@ -55,6 +55,10 @@ button {
   }
 }
 
+.hint-nudge {
+  animation: hint-pulse 1.4s ease-out infinite;
+}
+
 @keyframes fall {
   0% {
     transform: translateY(0);
@@ -259,6 +263,7 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hint-nudge,
   .hint-ring,
   .confetti span,
   .cat-slot,

@@ -16,7 +16,7 @@ export const MAX_ATTEMPTS = 400;
  * o open or come back · c cat · x mark · e empty · l lost a life (cell) ·
  * u undo · h hint (cell) · w clear · g game over · r reset · a rating
  */
-export type PlayCode = "o" | "c" | "x" | "e" | "l" | "u" | "h" | "w" | "g" | "k" | "r" | "a";
+export type PlayCode = "o" | "c" | "x" | "e" | "l" | "u" | "h" | "w" | "g" | "k" | "n" | "r" | "a";
 
 /** [ms since the attempt started, code, cell or rating] */
 export type PlayEvent = [number, PlayCode] | [number, PlayCode, number | string];
