@@ -9,9 +9,10 @@ permissions:
 
 # A newer push to the same branch makes the older run pointless. On main every commit gets
 # its own run, side by side, so several pushes in a row don't queue behind each other's e2e.
-# Only the deploy jobs take turns (their own concurrency). deed.page allows 12 publishes per site
-# per hour, so a deploy waits a minute and leaves the publish to the newest commit on main, and
-# retries after a 429 (deploy-site.ts --latest-only).
+# deed.page allows 12 publishes per site per hour, so a deploy waits a minute and leaves the
+# publish to the newest commit on main, and retries after a 429 (deploy-site.ts --latest-only).
+# The deploy jobs have no concurrency group on purpose: a queued job that a newer one replaces
+# ends as "cancelled", which reads like a broken build. A job that yields ends green instead.
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -86,9 +87,6 @@ jobs:
     runs-on: ubuntu-latest
     # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes.
     timeout-minutes: 30
-    concurrency:
-      group: deploy-nyandoku-dev
-      cancel-in-progress: false
     permissions:
       contents: read
       actions: read
@@ -119,9 +117,6 @@ jobs:
     runs-on: ubuntu-latest
     # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes.
     timeout-minutes: 30
-    concurrency:
-      group: deploy-nyandoku-stg
-      cancel-in-progress: false
     permissions:
       contents: read
       actions: read
