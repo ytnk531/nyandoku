@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { STORAGE_KEY } from "../env.ts";
+import { appVersion } from "../feedback/send.ts";
 import { readItem } from "../local-store.ts";
 
 type Props = { children: ReactNode };
@@ -28,7 +29,7 @@ export class CrashScreen extends Component<Props, State> {
     const saved = readItem(STORAGE_KEY);
     return (
       <main role="alert" data-testid="crash-screen" className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-lg font-black text-[#3d302c]">うまく表示できませんでした</p>
+        <h1 className="text-lg font-black text-[#3d302c]">うまく表示できませんでした</h1>
         <p className="text-sm leading-6 font-bold text-[#7a635c]">クリアの記録は端末に残っています。読み込み直すと続きから遊べます。</p>
         <button type="button" className="h-11 rounded-full bg-[#3d302c] px-6 text-sm font-black text-white" onClick={() => window.location.reload()}>
           読み込み直す
@@ -41,6 +42,7 @@ export class CrashScreen extends Component<Props, State> {
             セーブデータをファイルに保存
           </button>
         ) : null}
+        <p data-testid="crash-version" className="text-[11px] font-bold text-[#7a635c]">版 {appVersion()}</p>
       </main>
     );
   }

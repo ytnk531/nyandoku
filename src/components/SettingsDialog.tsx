@@ -6,6 +6,7 @@ import { SaveTools } from "./SaveTools.tsx";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 import { useState } from "react";
 import { readConsent, STATS_SITE, writeConsent } from "../stats.ts";
+import { appVersion } from "../feedback/send.ts";
 
 type SettingsDialogProps = {
   save: SaveFile;
@@ -42,6 +43,9 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
         <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={onClose}>
           とじる
         </button>
+        <p data-testid="app-version" className="mt-2 text-center text-[11px] font-bold text-[#7a635c]">
+          版 {appVersion()}
+        </p>
     </Sheet>
   );
 }

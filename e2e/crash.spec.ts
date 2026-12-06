@@ -22,6 +22,8 @@ test("ある画面が表示できなくても、ホームから開き直せて�
   }, save);
   await page.goto(`/#/play/${LADDER[0]}`);
   await expect(page.getByTestId("crash-screen")).toBeVisible();
+  // Which build broke, for a report: the commit this build was made from.
+  await expect(page.getByTestId("crash-version")).toHaveText(/^版 [0-9a-f]{7}$/);
 
   const download = page.waitForEvent("download");
   await page.getByTestId("crash-save").click();

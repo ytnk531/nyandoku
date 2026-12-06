@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -9,6 +10,10 @@ const envLabel = appEnv === "development" ? "DEV" : appEnv === "staging" ? "STG"
 const unlockAll = process.env.VITE_UNLOCK_ALL === "1";
 const levelSample = fileURLToPath(new URL(unlockAll ? "./src/level-sample/enabled.tsx" : "./src/level-sample/disabled.tsx", import.meta.url));
 const accessorySheet = fileURLToPath(new URL(appEnv === "production" ? "./src/debug/sheet-disabled.tsx" : "./src/debug/sheet-enabled.tsx", import.meta.url));
+
+// Which build this is, shown at the foot of the settings and on the crash screen so a player can
+// say which version they run (a service worker can keep an old one for a while).
+const commit = (process.env.VITE_COMMIT ?? spawnSync("git", ["rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).stdout ?? "").trim() || "local";
 
 const SITE_URL = "https://nyandoku.deed.page/";
 const DESCRIPTION = "行・列・色エリアにねこを1匹ずつ。斜めにもふれない、スマホ向けのロジックパズル。";
@@ -94,6 +99,7 @@ export default defineConfig({
   // Bundle size is held by `npm run size` (gzip budgets, scripts/size-budget.ts); vite's own
   // 500 kB (unzipped) warning printed on every build and e2e run without saying anything new.
   build: { chunkSizeWarningLimit: 1000 },
+  define: { "import.meta.env.VITE_COMMIT": JSON.stringify(commit) },
   resolve: { alias: { "@nyandoku/level-sample": levelSample, "@nyandoku/accessory-sheet": accessorySheet } },
   plugins: [
     headTags(),

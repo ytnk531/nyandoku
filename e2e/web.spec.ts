@@ -54,6 +54,13 @@ test.describe("Safari では", () => {
   });
 });
 
+test("設定の下に、どの版か（ビルドしたコミット）が出る", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/");
+  await page.getByTestId("settings").click();
+  await expect(page.getByTestId("app-version")).toHaveText(/^版 [0-9a-f]{7}$/);
+});
+
 test("Android の Chrome では Safari 向けの注意を出さない", async ({ page }) => {
   await skipIntros(page);
   await page.goto("/");
