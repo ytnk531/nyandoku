@@ -5,7 +5,7 @@
 ## 確認
 
 - `npm run verify` が CI と同じ一式（lint → typecheck → test → check → e2e → size）。個別に回すなら下の表。
-- push の前は `npm run prepush`（1〜3分）。lint・警告の上限・typecheck・test・check・まだ push していないコミットのリリースノートに加え、変えた e2e と、アプリを変えたなら全画面の検査（layout・a11y）とプレイの通し（play.spec）を回す（`scripts/prepush.ts`）。CI で落ちるものの大半はこれで先に分かる。
+- push の前は `npm run prepush`（1〜3分）。lint・警告の上限・typecheck・test・check・まだ push していないコミットのリリースノートに加え、変えた e2e と、アプリを変えたなら全画面の検査（layout・a11y）とプレイの通し（play.spec）、バンドルの大きさ（size）を回す（`scripts/prepush.ts`）。CI で落ちるものの大半はこれで先に分かる。
 - e2e を変えたファイルに関わるものだけ回すなら `npx playwright test --only-changed=origin/main`。
 - 画面の見た目に関わる変更をしたら、コミット前に `visual-check` スキル（`.claude/skills/visual-check/SKILL.md`）の手順で、複数サイズの重なりチェックとスクリーンショット確認を必ずやる。PC 幅での位置ずれが繰り返し起きている。
 

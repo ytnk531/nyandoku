@@ -45,6 +45,8 @@ if (specs.size === 0) {
   console.log("\ne2e に関わる変更はありません。");
 } else {
   run("npx", ["playwright", "test", ...specs]);
+  // Playwright has just built dist/ for production: hold it to the size budget, as CI does.
+  if (appChanged) run("npm", ["run", "size"]);
   console.log("\nCI ではすべての e2e が走ります。");
 }
 
