@@ -43,3 +43,14 @@ test("クリアの札に、その回のひらめきの数が出る", async ({ pa
   await finishCelebration(page);
   await expect(page.getByTestId("clear-aha")).toHaveText(/ひらめき \d+回/);
 });
+
+test("ヒントを見たあとのネコには、ひらめき！は出ない", async ({ page }) => {
+  const puzzle = byId("normal-6");
+  await openPuzzle(page, puzzle);
+  await page.getByTestId("hint").click();
+  const { row, col } = firstFree(puzzle);
+  await touchTap(page, `cell-${row}-${col}`, 2);
+  await expect(page.getByTestId(`cell-${row}-${col}`)).toHaveAttribute("data-state", "cat");
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("aha")).toHaveCount(0);
+});

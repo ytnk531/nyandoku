@@ -87,6 +87,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const ahaTimer = useRef<number | null>(null);
   /** ひらめき in this attempt, for the clear banner. Not saved: a reload starts the count again. */
   const [ahaCount, setAhaCount] = useState(0);
+  /** A hint since the last right cat: the next cat was not found alone, so it is no ひらめき. */
+  const hintedSinceCat = useRef(false);
   useEffect(
     () => () => {
       if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
@@ -436,6 +438,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
 
   /** After the tap is drawn, see whether this cat broke through a hard spot (game/aha.ts). */
   function noticeAha(prior: readonly CellUser[], index: number) {
+    if (puzzle.solution[Math.floor(index / puzzle.size)] !== index % puzzle.size) return;
+    const hinted = hintedSinceCat.current;
+    hintedSinceCat.current = false;
+    if (hinted) return;
     window.setTimeout(() => {
       if (userRef.current[index] !== "cat") return;
       const found = ahaFor(puzzle, prior, index);
@@ -617,6 +623,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       return;
     }
     const data = hintView?.step === 1 ? hintView.data : buildHint(puzzle, userRef.current);
+    hintedSinceCat.current = true;
     if (!data) {
       setStatus("正解のネコはすべて配置されています。");
       return;
