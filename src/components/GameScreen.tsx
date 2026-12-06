@@ -584,7 +584,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
       <RuleStrip />
 
-      <section className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
+      <section className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`} style={levelsOpen || showClear ? undefined : { marginTop: regionCatsClearance(puzzle.size) }}>
         {levelsOpen ? (
           <>
           <DifficultySwitch
@@ -1009,6 +1009,19 @@ function DifficultySwitch({ current, onPick }: { current: Difficulty; onPick: (d
   );
 }
 
+// RegionCats sit on the board's top edge, sticking out above it by REGION_CAT_RISE of their own
+// height. Their size scales with the board's width, so the space above the board has to scale
+// too: a fixed margin lets them run into the rule strip on wide screens.
+const REGION_CAT_WIDTH = 60; // % of the board card's width, shared by all cats
+const REGION_CAT_ASPECT = 110 / 100;
+const REGION_CAT_RISE = 0.62;
+
+/** Top margin for the board section: the cats' overhang (as % of width) plus a small gap. */
+function regionCatsClearance(size: number): string {
+  const overhang = (REGION_CAT_WIDTH / size) * REGION_CAT_ASPECT * REGION_CAT_RISE;
+  return `calc(${overhang.toFixed(3)}% + 6px)`;
+}
+
 function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly CellUser[]; catCount: number }) {
   const paints = paintFor(puzzle);
   const given = new Set(puzzle.givens);
@@ -1018,7 +1031,8 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
     if (state === "cat" || state === "given") placed[puzzle.regions[index]!] = true;
   }
   return (
-    <div data-testid="progress" className="pointer-events-none absolute inset-x-0 top-0 z-10 flex -translate-y-[62%] items-end justify-center">
+    <div data-testid="progress" className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-end justify-center"
+      style={{ transform: `translateY(-${REGION_CAT_RISE * 100}%)` }}>
       <span className="sr-only">
         {catCount}/{puzzle.size}
       </span>
@@ -1030,8 +1044,8 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
           aria-hidden="true"
           className="block shrink-0"
           style={{
-            width: `${60 / puzzle.size}%`,
-            aspectRatio: "100 / 110",
+            width: `${REGION_CAT_WIDTH / puzzle.size}%`,
+            aspectRatio: "100 / 110", // = REGION_CAT_ASPECT
             backgroundColor: paint.color,
             opacity: placed[region] ? 1 : 0.38,
             maskImage: "url(/cats/head-silhouette.png)",
@@ -1051,7 +1065,7 @@ function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly
 
 function RuleStrip() {
   return (
-    <div className="rule-strip mt-2 rounded-[18px] bg-white px-2 py-2 shadow-[0_4px_14px_rgba(120,80,60,0.08)]">
+    <div data-testid="rule-strip" className="rule-strip mt-2 rounded-[18px] bg-white px-2 py-2 shadow-[0_4px_14px_rgba(120,80,60,0.08)]">
       <div className="grid grid-cols-3 gap-1.5">
         <RuleCard title="1色に1匹">
           <MiniCells cells={["#ae704b", "#ae704b", "#6dbce7", "#ae704b", "cat", "#6dbce7", "#b0d995", "#b0d995", "#6dbce7"]} />

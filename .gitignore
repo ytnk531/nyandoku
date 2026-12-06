@@ -26,3 +26,6 @@ blob-report
 *.njsproj
 *.sln
 *.sw?
+
+# Claude visual checks (scripts/visual-check.ts)
+.visual-check
