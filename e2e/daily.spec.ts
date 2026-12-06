@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { dailyPoints, dailyPuzzle, pickSource } from "../src/game/daily.ts";
 import { expect, test } from "./fixture.ts";
-import { finishCelebration, LADDER, placeSolution, storedPoints } from "./helpers.ts";
+import { finishCelebration, LADDER, placeSolution, saveWith, storedPoints } from "./helpers.ts";
 import { skipIntros } from "./seen.ts";
 import { artifactShot } from "./shots.ts";
 
@@ -89,4 +89,16 @@ test.describe("iPhone の Safari", () => {
     await expect(page.getByTestId("ios-install-hint")).toContainText("ホーム画面に追加");
     await page.screenshot({ path: artifactShot("daily-ios-hint.png") });
   });
+});
+
+test("開いたまま日付が変わると、戻ってきたときにホームが新しい日の1問を出す", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 6, 23, 58, 0) });
+  await skipIntros(page);
+  await page.addInitScript((payload) => localStorage.setItem("nyandoku-save-v3", payload), saveWith(LADDER.slice(0, 5), { daily: { "2026-12-06": { source: LADDER[0], clearedAt: "2026-12-06T14:00:00.000Z" } } }));
+  await page.goto("/#/");
+  await expect(page.getByTestId("daily")).toHaveAttribute("data-done", "true");
+  await page.clock.fastForward("03:00");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByTestId("daily")).toHaveAttribute("data-done", "false");
+  await expect(page.getByTestId("daily-note")).toContainText("今日の分がまだです");
 });

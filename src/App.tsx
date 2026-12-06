@@ -54,6 +54,24 @@ export default function App() {
   const [techniquesSeen, setTechniquesSeen] = useState(() => parseSeen(readItem(TECHNIQUES_KEY)));
   const [hash, setHash] = useState(() => window.location.hash);
 
+  // A home-screen app comes back from the background without reloading. When the date has
+  // changed meanwhile, render again so home shows the new day's 1問 and streak.
+  const [, setToday] = useState(() => dayKey(new Date()));
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === "hidden") return;
+      setToday(dayKey(new Date()));
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    const timer = window.setInterval(check, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+      window.clearInterval(timer);
+    };
+  }, []);
+
   useEffect(() => {
     const onHash = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onHash);
