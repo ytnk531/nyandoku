@@ -14,7 +14,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { canonicalKey } from "../../src/game/canonical.ts";
-import { scorePuzzle } from "../../src/game/evaluate.ts";
+import { scorePuzzle, shapeScore } from "../../src/game/evaluate.ts";
 import { traceHuman } from "../../src/game/human.ts";
 import { scoreHuman, specFor, specGap } from "../../src/game/human-score.ts";
 import { minRegionFor } from "../../src/game/opening.ts";
@@ -33,6 +33,15 @@ const SEEDS = Number(process.env.SEEDS ?? 4);
 const PACKS = ["normal", "hard", "ultra"] as const;
 /** Fresh boards to craft and climb per slot, besides climbing the current one (SCRATCH=3). */
 const SCRATCH = Number(process.env.SCRATCH ?? 0);
+/**
+ * Region shapes matter to how a board looks at first sight, which ねこ心拍 does not see. The
+ * climb values one point of shapeScore (0–1) as SHAPE_W × 100 fun, and a new board must keep
+ * shapeScore at least MIN_SHAPE_GAIN above the old one (negative = may lose that much).
+ * Shape repair: SHAPE_W=2 MIN_GAIN=-2 MIN_SHAPE_GAIN=0.02 ONLY=hard-12,hard-29 … make
+ */
+const SHAPE_W = Number(process.env.SHAPE_W ?? 0.3);
+const MIN_SHAPE_GAIN = Number(process.env.MIN_SHAPE_GAIN ?? -0.02);
+const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 /** Only try puzzles whose fun is below this (a second pass on the weakest). */
 const BELOW = Number(process.env.BELOW ?? 101);
 
@@ -66,7 +75,7 @@ function make() {
   const done = new Set<string>(existsSync(donePath) ? (JSON.parse(readFileSync(donePath, "utf8")) as string[]) : []);
   mkdirSync(work, { recursive: true });
   slots.forEach((slot, index) => {
-    if (index % parts !== part || done.has(slot.id)) return;
+    if (index % parts !== part || done.has(slot.id) || (ONLY && !ONLY.has(slot.id))) return;
     const spec = specFor(slot.difficulty, slot.level)!;
     const tier = scorePuzzle(slot).tier;
     const minRegion = minRegionFor(slot.difficulty, slot.level);
@@ -75,24 +84,28 @@ function make() {
       done.add(slot.id);
       return;
     }
-    let best: { puzzle: Puzzle; fun: number } | null = null;
+    const startShape = shapeScore(slot);
+    const valueOf = (fun: number, shape: number) => fun + SHAPE_W * 100 * (shape - startShape);
+    const keeps = (puzzle: Puzzle, fun: number, shape: number) =>
+      fun >= start + MIN_GAIN && shape >= startShape + MIN_SHAPE_GAIN && scorePuzzle(puzzle).tier === tier && !taken.has(canonicalKey(puzzle));
+    let best: { puzzle: Puzzle; fun: number; value: number } | null = null;
     for (let seed = 0; seed < SEEDS; seed += 1) {
       const rng = mulberry32(9_100_000 + index * 101 + seed);
       let current = slot;
-      let fun = start;
+      let value = valueOf(start, startShape);
       for (let step = 0; step < STEPS; step += 1) {
         const next = flipBorder(current, rng.int(current.regions.length), minRegion);
         if (!next || !legalLater(next, minRegion)) continue;
         // A board that needs a trial is rejected anyway, so do not search trials (slow on 11×11).
         const scores = scoreHuman(next, traceHuman(next, { trials: false }));
         if (!scores.solved || specGap(scores, spec) !== 0) continue;
+        const shape = shapeScore(next);
+        const nextValue = valueOf(scores.fun, shape);
         // Mostly uphill, with a small chance to cross a shallow dip.
-        if (scores.fun >= fun || (scores.fun > fun - 5 && rng.next() < 0.08)) {
+        if (nextValue >= value || (nextValue > value - 5 && rng.next() < 0.08)) {
           current = next;
-          fun = scores.fun;
-          if ((!best || fun > best.fun) && fun >= start + MIN_GAIN && scorePuzzle(next).tier === tier && !taken.has(canonicalKey(next))) {
-            best = { puzzle: next, fun };
-          }
+          value = nextValue;
+          if ((!best || value > best.value) && keeps(next, scores.fun, shape)) best = { puzzle: next, fun: scores.fun, value };
         }
       }
     }
@@ -108,8 +121,11 @@ function make() {
       if (!crafted) break;
       const climbed = climbHuman(crafted, spec, minRegion, seed, STEPS);
       seed += 1;
-      const ok = climbed.meets && climbed.scores.trials === 0 && scorePuzzle(climbed.puzzle).tier === tier && !taken.has(canonicalKey(climbed.puzzle));
-      if (ok && climbed.scores.fun >= start + MIN_GAIN && (!best || climbed.scores.fun > best.fun)) best = { puzzle: climbed.puzzle, fun: climbed.scores.fun };
+      const shape = shapeScore(climbed.puzzle);
+      const value = valueOf(climbed.scores.fun, shape);
+      if (climbed.meets && climbed.scores.trials === 0 && keeps(climbed.puzzle, climbed.scores.fun, shape) && (!best || value > best.value)) {
+        best = { puzzle: climbed.puzzle, fun: climbed.scores.fun, value };
+      }
     }
     console.error(`${slot.id} fun ${start} -> ${best ? best.fun : "kept"}`);
     if (best) made.push({ id: slot.id, from: start, to: best.fun, puzzle: { ...best.puzzle, id: slot.id, difficulty: slot.difficulty, level: slot.level } });
