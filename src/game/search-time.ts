@@ -26,18 +26,22 @@ export function searchTime(puzzle: Puzzle, trace: HumanTrace, params: SearchPara
  * `trace` is this orientation's path, reused; the others are traced again with trials only if
  * this one needed them.
  */
-export function stableSearchTime(puzzle: Puzzle, trace: HumanTrace, params: SearchParams = DEFAULT_PARAMS): number {
+export function stableSearchTime(puzzle: Puzzle, trace: HumanTrace, params: SearchParams = DEFAULT_PARAMS, views: readonly OrientedView[] = orientedViews(puzzle, trace)): number {
+  return views.reduce((sum, view) => sum + searchTime(view.puzzle, view.trace, params), 0) / views.length;
+}
+
+export type OrientedView = { puzzle: Puzzle; trace: HumanTrace };
+
+/** The puzzle in each of its 8 orientations with the solver's path there; `trace` is reused for the first. Unsolved paths are left out. */
+export function orientedViews(puzzle: Puzzle, trace: HumanTrace): OrientedView[] {
   const trials = trace.moves.some((move) => move.technique.endsWith("trial"));
-  let sum = searchTime(puzzle, trace, params);
-  let count = 1;
+  const views: OrientedView[] = [{ puzzle, trace }];
   for (let kind = 1; kind < ORIENTATION_COUNT; kind += 1) {
     const turned = orientPuzzle(puzzle, kind);
     const path = traceHuman(turned, { trials });
-    if (!path.solved) continue;
-    sum += searchTime(turned, path, params);
-    count += 1;
+    if (path.solved) views.push({ puzzle: turned, trace: path });
   }
-  return sum / count;
+  return views;
 }
 
 /**

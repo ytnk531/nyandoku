@@ -115,7 +115,7 @@ function make() {
         const scores = scoreHuman(puzzle, trace);
         if (!scores.solved) return null;
         const shape = shapeScore(puzzle);
-        const search = stableSearchTime(puzzle, trace);
+        const search = scores.search;
         const gap = specGap(scores, spec);
         return { fun: scores.fun, shape, search, gap, value: gap * 100 + valueOf(scores.fun, shape, search) };
       };

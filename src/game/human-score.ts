@@ -1,5 +1,5 @@
 import { humanEffort } from "./effort.ts";
-import { searchTime, stableSearchTime } from "./search-time.ts";
+import { orientedViews, searchTime, stableSearchTime } from "./search-time.ts";
 import { experienceOf } from "./experience.ts";
 import { HUMAN_TIER, traceHuman, type HumanTechnique, type HumanTrace } from "./human.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
@@ -124,11 +124,14 @@ export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle
   const lastKeyAt = moves.length <= 1 ? 0 : lastKeyIndex / (moves.length - 1);
 
   // The technique sets the floor; how much searching it takes places the puzzle inside its band.
-  const search = key === null ? 0 : stableSearchTime(puzzle, trace);
+  // Both are averaged over the board's 8 orientations: the solver's path depends on which way the
+  // board faces (it takes the first move it meets), a person's experience does not.
+  const views = key === null ? [{ puzzle, trace }] : orientedViews(puzzle, trace);
+  const search = key === null ? 0 : stableSearchTime(puzzle, trace, undefined, views);
   const difficulty = key === null ? 0 : Math.round(FLOOR[key] + BAND[key] * clamp(search / SEARCH_CAP[key]));
 
   // Fun is the simulated player's remembered fun (experience.ts, "ねこ心拍").
-  const fun = experienceOf(puzzle, trace).fun;
+  const fun = Math.round(views.reduce((sum, view) => sum + experienceOf(view.puzzle, view.trace).fun, 0) / views.length);
 
   return { solved: trace.solved, key, difficulty, search, fun, keyMoves, climaxes, bottlenecks, longestEasyRun, widestCount, trials, lastKeyAt };
 }
