@@ -102,7 +102,7 @@ jobs:
       - run: npm run build
         env:
           VITE_NYANDOKU_ENV: production
-          VITE_STATS_SITE: ${{ vars.STATS_SITE }}
+          VITE_STATS_SITE: ${{ vars.STATS_SITE || 'https://nyandoku.goatcounter.com' }}
 
       # After publishing it opens production in Chrome (scripts/smoke-live.ts).
       - run: npx tsx scripts/deploy-site.ts --site=nyandoku --skip-if-older

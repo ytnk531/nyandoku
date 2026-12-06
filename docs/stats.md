@@ -30,8 +30,8 @@
 
 ## 有効にする手順
 
-1. https://www.goatcounter.com/signup でサイトを作る（コード例 `nyandoku`）。
-2. GitHub のリポジトリの Settings → Secrets and variables → Actions → Variables に `STATS_SITE` = `https://<コード>.goatcounter.com` を足す。
+1. サイトは https://nyandoku.goatcounter.com （2026-12-07 作成）。本番のビルド（release.yml）はこれを既定で使う。
+2. 別のサイトに替えるときは、GitHub のリポジトリの Settings → Secrets and variables → Actions → Variables に `STATS_SITE` = `https://<コード>.goatcounter.com` を足す（既定より優先）。
 3. 次の `release prod` から本番に入る（release.yml が e2e のビルドに渡し、そのビルドを出す）。CSP の connect-src にもその origin が入る。
 
 開発版・ステージングには渡さない（本番の数だけを見る）。
