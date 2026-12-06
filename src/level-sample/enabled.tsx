@@ -81,7 +81,7 @@ export function LevelSampler({ title, levels, currentId, clearedIds, ratingOf, o
           }}
           className="mt-3 w-full accent-[#3d302c]"
         />
-        <p className="mt-1 text-center text-[11px] font-bold text-[#8b746d]" data-testid="level-band">
+        <p className="mt-1 text-center text-[11px] font-bold text-[#6f5a53]" data-testid="level-band">
           {bandLabel(jump)}
         </p>
       </div>
@@ -157,7 +157,7 @@ function LevelRow({
           {rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}
         </button>
       ) : null}
-      {summary ? <span className="shrink-0 text-[10px] font-black text-[#8b746d]">{summary}</span> : null}
+      {summary ? <span className="shrink-0 text-[10px] font-black text-[#6f5a53]">{summary}</span> : null}
     </div>
   );
 }

@@ -801,7 +801,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                         <CatFace mood="smile" className="mx-auto h-14 w-14" sizes="56px" />
                         <h2 className="mt-1 text-3xl font-black whitespace-nowrap leading-none">クリア！</h2>
                         {gained > 0 ? (
-                          <p className="mt-1 text-lg font-black text-[#e07a5f]" data-testid="awarded-points">
+                          <p className="mt-1 text-lg font-black text-[#b84f33]" data-testid="awarded-points">
                             +{gained}
                           </p>
                         ) : null}
@@ -969,7 +969,7 @@ function RuleCard({ title, children }: { title: string; children: ReactNode }) {
 
 function MiniCells({ cells }: { cells: string[] }) {
   return (
-    <div className="grid shrink-0 grid-cols-3 gap-0.5">
+    <div aria-hidden="true" className="grid shrink-0 grid-cols-3 gap-0.5">
       {cells.map((cell, index) => (
         <span key={index} className="flex h-3.5 w-3.5 items-center justify-center rounded-[3px]" style={{ background: cell === "x" || cell === "cat" ? "#c4a090" : cell }}>
           {cell === "x" ? <span className="text-[9px] leading-none font-black text-[#f2ffff]">×</span> : null}

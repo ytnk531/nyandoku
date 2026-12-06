@@ -18,8 +18,13 @@ for (const scene of SCENES) {
     await skipIntros(page, { notes: !scene.keepNotes });
     await scene.open(page);
     await page.evaluate(() => document.fonts.ready);
-    // Entrance animations fade in: wait until they finish so colors are final.
-    await page.waitForTimeout(600);
+    // Entrance animations fade in: jump finite ones to their end so colors are final.
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        const end = animation.effect?.getComputedTiming().endTime;
+        if (typeof end === "number" && Number.isFinite(end)) animation.finish();
+      }
+    });
     // page.evaluate is not subject to the page's CSP, unlike a <script> tag.
     await page.evaluate(AXE_SOURCE);
     const violations = await page.evaluate(async () => {
