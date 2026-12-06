@@ -12,8 +12,9 @@ import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
 import { CATALOG, loadPack, metasFor } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
+import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
-import { loadSave, recordClear, replaceSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { ensureLegacyPacks, loadSave, recordClear, replaceSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 type Demo = "clear" | "faces" | "conflict" | null;
 
@@ -27,7 +28,7 @@ export default function App() {
   const [save, setSave] = useState<SaveFile>(() => loadSave());
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [resumed, setResumed] = useState(() => Boolean(loadSave().lastPuzzleId));
-  const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && localStorage.getItem(RULES_KEY) !== "1");
+  const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && readItem(RULES_KEY) !== "1");
   const [demo, setDemo] = useState<Demo>(demoFromLocation);
   const [notesOpen, setNotesOpen] = useState(false);
   const [hash, setHash] = useState(() => window.location.hash);
@@ -53,16 +54,18 @@ export default function App() {
 
   useEffect(() => {
     if (demo || rulesOpen) return;
-    if (unseenNotes(localStorage.getItem(NOTES_KEY)).length > 0) setNotesOpen(true);
+    if (unseenNotes(readItem(NOTES_KEY)).length > 0) setNotesOpen(true);
   }, [demo, rulesOpen]);
 
   useEffect(() => {
     askPersist();
     let cancel = false;
-    void readMirror().then((json) => {
+    void readMirror().then(async (json) => {
       if (cancel || !json) return;
-      if (localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY)) return;
-      localStorage.setItem(STORAGE_KEY, json);
+      if (readItem(STORAGE_KEY) || readItem(LEGACY_SAVE_KEY)) return;
+      await ensureLegacyPacks(json);
+      if (cancel) return;
+      writeItem(STORAGE_KEY, json);
       setSave(loadSave());
     });
     void flushOutbox();
@@ -89,7 +92,7 @@ export default function App() {
     setDemo(null);
   }
 
-  const notes = unseenNotes(localStorage.getItem(NOTES_KEY));
+  const notes = unseenNotes(readItem(NOTES_KEY));
 
   if (ACCESSORY_SHEET && hash === "#/debug/accessories") return <AccessoryDebug />;
 
@@ -121,7 +124,8 @@ export default function App() {
             });
             setSave(loadSave());
           }}
-          onImport={(raw) => {
+          onImport={async (raw) => {
+            await ensureLegacyPacks(raw);
             const result = replaceSave(raw);
             setSave(result.save);
             return result.error;
@@ -135,7 +139,7 @@ export default function App() {
         <RuleGuide
           open={rulesOpen}
           onClose={() => {
-            localStorage.setItem(RULES_KEY, "1");
+            writeItem(RULES_KEY, "1");
             setRulesOpen(false);
           }}
         />

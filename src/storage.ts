@@ -1,7 +1,4 @@
 import aliasesData from "./data/puzzle-aliases.json";
-import catalogV3 from "./data/catalog-v3.json";
-import catalogV4 from "./data/catalog-v4.json";
-import catalogV5 from "./data/catalog-v5.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
@@ -9,6 +6,7 @@ import { awardFor } from "./game/points.ts";
 import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
 import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
+import { readItem, writeItem } from "./local-store.ts";
 import { mirrorSave } from "./persist.ts";
 
 export { STORAGE_KEY };
@@ -299,6 +297,24 @@ export function planLoad(
   now = new Date().toISOString(),
   metas: readonly PuzzleMeta[] = CATALOG,
 ): LoadPlan {
+  try {
+    return planLoadWithPacks(input, keys, now, metas);
+  } catch (error) {
+    if (!(error instanceof LegacyPacksMissing)) throw error;
+    // main.tsx loads the old catalogs before the first render, so this is a
+    // safety net: show an empty board, never overwrite the stored save, and
+    // fetch the catalogs so the next load can migrate it.
+    void import("./legacy-packs.ts");
+    return { save: emptySave(now), readOnly: true, writes: [] };
+  }
+}
+
+function planLoadWithPacks(
+  input: { current: string | null; legacy: string | null },
+  keys: { current: string; legacy: string },
+  now: string,
+  metas: readonly PuzzleMeta[],
+): LoadPlan {
   if (input.current) {
     const parsed = parseJson(input.current);
     if (!parsed.ok) {
@@ -350,12 +366,11 @@ export function planImport(raw: string, now = new Date().toISOString()): LoadPla
 }
 
 export function loadSave(): SaveFile {
-  if (typeof localStorage === "undefined") return emptySave();
-  const plan = planLoad({ current: localStorage.getItem(STORAGE_KEY), legacy: localStorage.getItem(LEGACY_SAVE_KEY) });
+  const plan = planLoad({ current: readItem(STORAGE_KEY), legacy: readItem(LEGACY_SAVE_KEY) });
   readOnlySave = plan.readOnly;
   if (!plan.readOnly) {
     for (const write of plan.writes) safeSetItem(write.key, write.value);
-    const current = localStorage.getItem(STORAGE_KEY);
+    const current = readItem(STORAGE_KEY);
     if (current) mirrorSave(current);
   }
   return plan.save;
@@ -367,16 +382,11 @@ export function loadSave(): SaveFile {
  * so it is reported as false and the IndexedDB mirror still gets a copy.
  */
 export function safeSetItem(key: string, value: string): boolean {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
+  return writeItem(key, value);
 }
 
 export function writeSave(save: SaveFile): void {
-  if (readOnlySave || typeof localStorage === "undefined") return;
+  if (readOnlySave) return;
   save.updatedAt = new Date().toISOString();
   const json = JSON.stringify(save);
   safeSetItem(STORAGE_KEY, json);
@@ -394,10 +404,8 @@ export function replaceSave(raw: string): { save: SaveFile; error: string | null
   const plan = planImport(raw);
   if ("error" in plan) return { save: loadSave(), error: plan.error };
   readOnlySave = plan.readOnly;
-  if (typeof localStorage !== "undefined") {
-    for (const write of plan.writes) localStorage.setItem(write.key, write.value);
-    if (!plan.readOnly && plan.writes.length === 0) localStorage.setItem(STORAGE_KEY, JSON.stringify(plan.save));
-  }
+  for (const write of plan.writes) writeItem(write.key, write.value);
+  if (!plan.readOnly && plan.writes.length === 0) writeItem(STORAGE_KEY, JSON.stringify(plan.save));
   return { save: plan.save, error: null };
 }
 
@@ -559,11 +567,44 @@ function hydrateNewer(raw: Record<string, unknown>, now: string): SaveFile {
   return keepUnknown(save, raw);
 }
 
-const OLD_CATALOG = catalogV3 as { hash: string; difficulty: Difficulty }[];
 type PackMeta = { id: string; hash: string; difficulty: Difficulty };
-const FIFTY_PACK = catalogV4 as PackMeta[];
-/** The thoughtful pack (packVersion 2), before the human-technique rebuild. */
-const THOUGHTFUL_PACK = catalogV5 as PackMeta[];
+export type LegacyPacks = {
+  /** The 1000-level catalog before the 50-pack. */
+  oldCatalog: readonly { hash: string; difficulty: Difficulty }[];
+  /** The first 50-pack (packVersion 1). */
+  fiftyPack: readonly PackMeta[];
+  /** The thoughtful pack (packVersion 2), before the human-technique rebuild. */
+  thoughtfulPack: readonly PackMeta[];
+};
+
+let legacyPacks: LegacyPacks | null = null;
+
+/** Called by src/legacy-packs.ts when it loads. */
+export function provideLegacyPacks(packs: LegacyPacks): void {
+  legacyPacks = packs;
+}
+
+/**
+ * True when this stored save still has to be carried onto the current pack,
+ * which needs the old catalogs from src/legacy-packs.ts.
+ */
+export function saveNeedsLegacyPacks(raw: string | null): boolean {
+  if (!raw) return false;
+  const parsed = parseJson(raw);
+  if (!parsed.ok) return false;
+  const value = parsed.value;
+  const version = typeof value.schemaVersion === "number" ? value.schemaVersion : typeof value.version === "number" ? value.version : 0;
+  const progress = asRecord(value.progress);
+  const packVersion = typeof progress?.packVersion === "number" ? progress.packVersion : 0;
+  if (packVersion < 3) return true;
+  return version < SCHEMA_VERSION && progress?.packConverted !== true;
+}
+
+/** Load the old catalogs if any of these stored saves needs them. */
+export async function ensureLegacyPacks(...raws: (string | null)[]): Promise<void> {
+  if (legacyPacks || !raws.some(saveNeedsLegacyPacks)) return;
+  await import("./legacy-packs.ts");
+}
 
 /** How many levels the previous 1000-pack rule had opened. */
 function legacyOpen(total: number, completed: number): number {
@@ -574,9 +615,10 @@ function legacyOpen(total: number, completed: number): number {
 /** Carry clear counts onto the 50-pack once. Points are left as they were. */
 function convertPack(save: SaveFile, now: string): void {
   if (save.progress.packConverted) return;
+  if (!legacyPacks) throw new LegacyPacksMissing();
   const totals: Record<Difficulty, number> = { normal: 0, hard: 0, ultra: 0 };
   const counts: Record<Difficulty, number> = { normal: 0, hard: 0, ultra: 0 };
-  for (const meta of OLD_CATALOG) {
+  for (const meta of legacyPacks.oldCatalog) {
     totals[meta.difficulty] += 1;
     if (save.progress.cleared[meta.hash]) counts[meta.difficulty] += 1;
   }
@@ -601,6 +643,7 @@ function convertPack(save: SaveFile, now: string): void {
  */
 function carryPack(save: SaveFile, from: readonly PackMeta[], to: readonly PackMeta[], version: number, now: string): void {
   if ((save.progress.packVersion ?? 0) >= version) return;
+  if (!legacyPacks) throw new LegacyPacksMissing();
   const counts: Record<Difficulty, number> = { normal: 0, hard: 0, ultra: 0 };
   for (const meta of from) {
     if (save.progress.cleared[meta.hash]) counts[meta.difficulty] += 1;
@@ -622,8 +665,16 @@ function carryPack(save: SaveFile, from: readonly PackMeta[], to: readonly PackM
 
 /** 50-pack → thoughtful pack (2) → human-technique pack (3). */
 function convertThoughtful(save: SaveFile, now: string): void {
-  carryPack(save, FIFTY_PACK, THOUGHTFUL_PACK, 2, now);
-  carryPack(save, THOUGHTFUL_PACK, CATALOG, 3, now);
+  if ((save.progress.packVersion ?? 0) >= 3) return;
+  if (!legacyPacks) throw new LegacyPacksMissing();
+  carryPack(save, legacyPacks.fiftyPack, legacyPacks.thoughtfulPack, 2, now);
+  carryPack(save, legacyPacks.thoughtfulPack, CATALOG, 3, now);
+}
+
+class LegacyPacksMissing extends Error {
+  constructor() {
+    super("legacy packs are not loaded");
+  }
 }
 
 function readLastPlayed(value: unknown): Partial<Record<Difficulty, string>> {

@@ -33,7 +33,7 @@ type GameScreenProps = {
   resumed: boolean;
   onPlay: (puzzle: Puzzle) => void;
   onClear: (elapsedMs: number, hintsUsed: number, mistakes: number) => void;
-  onImport: (raw: string) => string | null;
+  onImport: (raw: string) => Promise<string | null>;
   onRated: () => void;
   onRules: () => void;
   onSettings: (patch: Partial<Settings>) => void;

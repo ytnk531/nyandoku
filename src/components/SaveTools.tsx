@@ -2,7 +2,7 @@ import { useState } from "react";
 
 type SaveToolsProps = {
   json: string;
-  onImport: (raw: string) => string | null;
+  onImport: (raw: string) => Promise<string | null>;
 };
 
 export function SaveTools({ json, onImport }: SaveToolsProps) {
@@ -29,8 +29,8 @@ export function SaveTools({ json, onImport }: SaveToolsProps) {
     URL.revokeObjectURL(url);
   }
 
-  function load(raw: string) {
-    const error = onImport(raw);
+  async function load(raw: string) {
+    const error = await onImport(raw);
     setMessage(error ?? "読み込みました。");
     if (!error) setMode("idle");
   }
@@ -77,7 +77,7 @@ export function SaveTools({ json, onImport }: SaveToolsProps) {
               void file.text().then((raw) => setText(raw));
             }}
           />
-          <button type="button" data-testid="save-import" className="mt-2 h-10 w-full rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => load(text)}>
+          <button type="button" data-testid="save-import" className="mt-2 h-10 w-full rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => void load(text)}>
             このデータに置き換える
           </button>
         </div>

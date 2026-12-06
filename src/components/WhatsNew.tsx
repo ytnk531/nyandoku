@@ -1,4 +1,5 @@
 import { NOTES_KEY } from "../env.ts";
+import { writeItem } from "../local-store.ts";
 import { RELEASE_NOTES, type ReleaseNote } from "../release/notes.ts";
 
 export function unseenNotes(seenId: string | null, notes: readonly ReleaseNote[] = RELEASE_NOTES): ReleaseNote[] {
@@ -34,7 +35,7 @@ export function WhatsNew({ notes, onClose }: { notes: readonly ReleaseNote[]; on
           className="mt-4 h-11 w-full rounded-full bg-[#3d302c] text-sm font-black text-white"
           onClick={() => {
             const latest = notes[notes.length - 1];
-            if (latest) localStorage.setItem(NOTES_KEY, latest.id);
+            if (latest) writeItem(NOTES_KEY, latest.id);
             onClose();
           }}
         >

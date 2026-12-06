@@ -42,3 +42,9 @@ Service Worker はキャッシュの入れ替えだけで、localStorage には�
 ## 遊んだ記録
 
 1問ごとの遊び方は、セーブとは別のキー `<接頭辞>-playlog-v1` に残します。形は `docs/playlog.md` です。
+
+## 古いカタログの読み込み
+
+移行に使う古いカタログ（`catalog-v3` から `catalog-v5`、約350KB）は `src/legacy-packs.ts` に分け、初回表示の JS には入れません。`src/main.tsx` が起動時に保存を見て、いまの問題集より前のセーブ（`packVersion` が 3 未満など）のときだけ先に読み込んでから画面を出します。セーブの読み込み（設定から）と IndexedDB の控えから戻すときも同じです。次に問題集を作り直したら、いまの `catalog-index` をここへ足します。
+
+localStorage は `src/local-store.ts` を通して読み書きします。ブラウザがサイトのデータを拒否していても、容量がいっぱいでも例外を投げず、その回は記憶の中に持って遊び続けられます。

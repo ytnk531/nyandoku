@@ -1,4 +1,5 @@
 import { STORAGE_PREFIX } from "./env.ts";
+import { hasStorage, readItem, writeItem } from "./local-store.ts";
 import type { Puzzle } from "./game/types.ts";
 
 /**
@@ -118,7 +119,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 function current(): PlayLog {
   if (cache) return cache;
-  cache = typeof localStorage === "undefined" ? emptyLog() : parseLog(localStorage.getItem(PLAYLOG_KEY));
+  cache = parseLog(readItem(PLAYLOG_KEY));
   if (typeof window !== "undefined") {
     window.addEventListener("pagehide", flushPlayLog);
     document.addEventListener("visibilitychange", () => {
@@ -133,18 +134,12 @@ export function flushPlayLog(): void {
     clearTimeout(timer);
     timer = null;
   }
-  if (!cache || typeof localStorage === "undefined") return;
-  try {
-    localStorage.setItem(PLAYLOG_KEY, JSON.stringify(cache));
-  } catch {
-    // Storage is full: drop the older half and try once more.
-    cache.attempts.splice(0, Math.ceil(cache.attempts.length / 2));
-    try {
-      localStorage.setItem(PLAYLOG_KEY, JSON.stringify(cache));
-    } catch {
-      // Give up quietly. The game itself must keep working.
-    }
-  }
+  if (!cache) return;
+  if (writeItem(PLAYLOG_KEY, JSON.stringify(cache)) || !hasStorage()) return;
+  // Storage is full: drop the older half and try once more. If that fails
+  // too, the log stays in memory and the game keeps working.
+  cache.attempts.splice(0, Math.ceil(cache.attempts.length / 2));
+  writeItem(PLAYLOG_KEY, JSON.stringify(cache));
 }
 
 export function logPlay(puzzle: PuzzleRef, code: PlayCode, detail?: number | string, clearMs?: number): void {
