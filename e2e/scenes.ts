@@ -147,6 +147,14 @@ export const SCENES: Scene[] = [
   { name: "遊び方", covers: ["RuleGuide"], open: (page) => fromHome(page, "rules") },
   { name: "ねこ部屋", covers: ["CatRoom"], open: (page) => fromHome(page, "cat-room-open") },
   {
+    name: "ねこ部屋 買う確認",
+    open: async (page) => {
+      await fromHome(page, "cat-room-open");
+      await page.locator("[data-testid^='avatar-']").nth(1).click();
+      await expect(page.getByTestId("avatar-confirm")).toBeVisible();
+    },
+  },
+  {
     name: "ねこ部屋 小物",
     open: async (page) => {
       await fromHome(page, "cat-room-open");

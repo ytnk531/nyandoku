@@ -123,7 +123,7 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
         </div>
       )}
       {pending ? (
-        <div data-testid="avatar-confirm" className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-3xl bg-white p-3 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
+        <div data-testid="avatar-confirm" className="absolute inset-x-[max(0.75rem,calc((100%-560px)/2))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-3xl bg-white p-3 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
           {points >= pending.price ? (
             <p className="text-sm font-black">{pending.name}を {pending.price} にくきゅうで解放します。</p>
           ) : (
