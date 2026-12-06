@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { promotedSha } from "./deploy-plan.ts";
 
 type ReleaseFile = { sha?: string; env?: string };
 
@@ -23,9 +24,46 @@ const gate = spawnSync("npx", ["tsx", "scripts/release-gate.ts", `--since=${prod
 });
 if (gate.status !== 0) process.exit(gate.status ?? 1);
 
+const earlier = await earlierRunPromoting(staging.sha);
+if (earlier) {
+  writeOutput("promote", "false");
+  console.log(`::notice title=本番への昇格::同じコミット ${staging.sha.slice(0, 12)} を先に始めた実行 ${earlier} が出すので、こちらは飛ばしました。`);
+  process.exit(0);
+}
+
 writeOutput("promote", "true");
 writeOutput("sha", staging.sha);
 console.log(`promote ${staging.sha.slice(0, 12)}`);
+
+/**
+ * Several sessions dispatch this workflow at once. When an earlier run, still going, already
+ * planned to promote the same commit, a second e2e and deploy only repeat it. Returns that
+ * run's URL. Any doubt (no token, API trouble, its plan still running after 3 min) means no.
+ */
+async function earlierRunPromoting(sha: string): Promise<string | null> {
+  const token = process.env.GITHUB_TOKEN;
+  const repo = process.env.GITHUB_REPOSITORY;
+  const self = Number(process.env.GITHUB_RUN_ID);
+  if (!token || !repo || !self) return null;
+  const api = async (path: string) => {
+    const response = await fetch(`https://api.github.com/repos/${repo}/${path}`, { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" } });
+    return response.ok ? response : null;
+  };
+  const runs = ((await (await api("actions/workflows/release.yml/runs?per_page=20"))?.json()) as { workflow_runs?: { id: number; status: string; html_url: string }[] } | undefined)?.workflow_runs ?? [];
+  for (const run of runs.filter((item) => item.id < self && item.status !== "completed")) {
+    for (let tries = 0; tries < 12; tries += 1) {
+      const jobs = ((await (await api(`actions/runs/${run.id}/jobs`))?.json()) as { jobs?: { id: number; name: string; status: string }[] } | undefined)?.jobs ?? [];
+      const plan = jobs.find((job) => job.name === "plan");
+      if (plan?.status === "completed") {
+        const log = (await (await api(`actions/jobs/${plan.id}/logs`))?.text()) ?? "";
+        if (promotedSha(log) === sha.slice(0, 12)) return run.html_url;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 15_000));
+    }
+  }
+  return null;
+}
 
 async function readRelease(url: string): Promise<ReleaseFile | null> {
   try {

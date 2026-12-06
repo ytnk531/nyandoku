@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { retryAfterMs, testsVerdict, type Job } from "../scripts/deploy-plan.ts";
+import { promotedSha, retryAfterMs, testsVerdict, type Job } from "../scripts/deploy-plan.ts";
 
 const job = (name: string, status: string, conclusion: string | null = null): Job => ({ name, status, conclusion });
 
@@ -29,5 +29,17 @@ describe("retryAfterMs", () => {
   it("waits 5 minutes when neither says", () => {
     expect(retryAfterMs(null, "Too Many Requests")).toBe(300_000);
     expect(retryAfterMs("soon", "{}")).toBe(300_000);
+  });
+});
+
+describe("promotedSha", () => {
+  it("reads the commit from a plan job's log", () => {
+    const log = "2026-12-06T14:08:30.1Z ok gate\n2026-12-06T14:08:31.2Z promote c79ef8b0a1b2\n";
+    expect(promotedSha(log)).toBe("c79ef8b0a1b2");
+  });
+
+  it("finds none when the plan promoted nothing", () => {
+    expect(promotedSha("2026-12-06T14:08:31.2Z no change c79ef8b0a1b2\n")).toBeNull();
+    expect(promotedSha("")).toBeNull();
   });
 });

@@ -23,3 +23,8 @@ export function retryAfterMs(retryAfterHeader: string | null, body: string): num
   }
   return 5 * 60_000;
 }
+
+/** The commit a release plan job said it promotes ("promote <12 hex>" in scripts/promote.ts), from its log. */
+export function promotedSha(log: string): string | null {
+  return /(?:^|\s)promote ([0-9a-f]{12})\b/m.exec(log)?.[1] ?? null;
+}
