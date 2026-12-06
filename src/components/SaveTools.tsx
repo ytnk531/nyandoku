@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SaveRisk } from "./SaveRisk.tsx";
 
 type SaveToolsProps = {
   json: string;
@@ -40,6 +41,7 @@ export function SaveTools({ json, onImport }: SaveToolsProps) {
       <p data-testid="privacy-note" className="text-[11px] leading-5 font-bold text-[#7a635c]">
         問題の評価は任意で、匿名です。送るのは問題のID、選んだ理由、自由記述、クリア時間、ミスの回数、ランダムな端末IDだけです。名前やアカウントは使いません。
       </p>
+      <SaveRisk />
       {mode === "idle" ? (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" data-testid="save-export" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => setMode("export")}>

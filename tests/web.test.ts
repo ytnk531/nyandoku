@@ -105,3 +105,24 @@ describe("save when storage is full", () => {
     expect(saveKept()).toBe(false);
   });
 });
+
+describe("mayEvictUnusedData", () => {
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const IPAD_DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+  const MAC_CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+  it("warns in Safari and on iPhone or iPad, but not once added to the home screen", async () => {
+    const { mayEvictUnusedData } = await import("../src/storage-risk.ts");
+    expect(mayEvictUnusedData({ userAgent: IPHONE, maxTouchPoints: 5, standalone: false })).toBe(true);
+    expect(mayEvictUnusedData({ userAgent: IPAD_DESKTOP, maxTouchPoints: 5, standalone: false })).toBe(true);
+    expect(mayEvictUnusedData({ userAgent: IPAD_DESKTOP, maxTouchPoints: 0, standalone: false })).toBe(true);
+    expect(mayEvictUnusedData({ userAgent: IPHONE, maxTouchPoints: 5, standalone: true })).toBe(false);
+  });
+
+  it("stays quiet in Chrome on a Mac and on Android", async () => {
+    const { mayEvictUnusedData } = await import("../src/storage-risk.ts");
+    expect(mayEvictUnusedData({ userAgent: MAC_CHROME, maxTouchPoints: 0, standalone: false })).toBe(false);
+    expect(mayEvictUnusedData({ userAgent: ANDROID, maxTouchPoints: 5, standalone: false })).toBe(false);
+  });
+});

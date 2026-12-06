@@ -36,3 +36,22 @@ test("本番のビルドに共有用のタグと CSP が入る", async ({ page }
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://nyandoku.deed.page/");
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 });
+
+test.describe("Safari では", () => {
+  test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+
+  test("7日ほど開かないとデータが消えうることを、設定の書き出しの横で伝える", async ({ page }) => {
+    await skipIntros(page);
+    await page.goto("/");
+    await page.getByTestId("settings").click();
+    await expect(page.getByTestId("save-risk")).toContainText("ホーム画面に追加");
+  });
+});
+
+test("Android の Chrome では Safari 向けの注意を出さない", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/");
+  await page.getByTestId("settings").click();
+  await expect(page.getByTestId("save-export")).toBeVisible();
+  await expect(page.getByTestId("save-risk")).toHaveCount(0);
+});

@@ -45,6 +45,16 @@ export const SCENES: Scene[] = [
   { name: "プレイ 最初の問題", open: (page) => visit(page, `/#/play/${first.id}`) },
   { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visit(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
   { name: "設定", open: (page) => fromHome(page, "settings") },
+  {
+    name: "設定 Safari",
+    open: async (page) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+      });
+      await fromHome(page, "settings");
+      await expect(page.getByTestId("save-risk")).toBeVisible();
+    },
+  },
   { name: "遊び方", open: (page) => fromHome(page, "rules") },
   { name: "ねこ部屋", open: (page) => fromHome(page, "cat-room-open") },
   {
