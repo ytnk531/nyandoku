@@ -47,7 +47,8 @@ describe("search time (simulated scanning)", () => {
       { ...DEFAULT_PARAMS, absent: 1 },
       { ...DEFAULT_PARAMS, local: 0 },
       { ...DEFAULT_PARAMS, local: 0.5 },
-      { ...DEFAULT_PARAMS, look: { single: 0.5, lock: 0.5, attack: 0.5, count: () => 1.5 } },
+      { ...DEFAULT_PARAMS, look: { ...DEFAULT_PARAMS.look, count: (k) => 0.6 * (k - 1) } },
+      { ...DEFAULT_PARAMS, look: { ...DEFAULT_PARAMS.look, count: (k) => 2.4 * (k - 1) } },
       { ...DEFAULT_PARAMS, look: { ...DEFAULT_PARAMS.look, attack: 1.2 } },
     ];
     for (const chapter of ["attack", "pair", "group"]) {
