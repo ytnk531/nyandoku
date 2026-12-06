@@ -14,8 +14,8 @@ export function WhatsNew({ notes, onClose }: { notes: readonly ReleaseNote[]; on
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#3d302c]/35 p-3 sm:items-center">
       <div role="dialog" aria-modal="true" aria-labelledby="whats-new-title" className="w-full max-w-md rounded-[28px] bg-[#fff7f4] p-4 shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
-        <p className="text-xs font-black tracking-[0.14em] text-[#2f8f6e]">新しくなったこと</p>
-        <div className="mt-2 max-h-[60vh] space-y-4 overflow-y-auto">
+        <p className="text-xs font-black tracking-[0.14em] text-[#23735a]">新しくなったこと</p>
+        <div tabIndex={0} aria-label="新しくなったことの本文" className="mt-2 max-h-[60vh] space-y-4 overflow-y-auto rounded-xl focus-visible:outline-2 focus-visible:outline-[#23735a]">
           {notes.map((note) => (
             <section key={note.id}>
               <h2 id={note.id === notes[0]?.id ? "whats-new-title" : undefined} className="text-lg font-black">

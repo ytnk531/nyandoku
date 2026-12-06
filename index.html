@@ -2,6 +2,7 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
+    <!-- nyandoku:head (vite.config.ts fills this in on build) -->
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preload" as="image" type="image/webp" href="/cats/cat-normal-128.webp" />
     <link rel="preload" as="image" type="image/webp" href="/cats/cat-smile-128.webp" />
@@ -15,10 +16,12 @@
     <meta name="description" content="行・列・色エリアにねこを1匹ずつ。斜めにもふれない、スマホ向けのロジックパズル。" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="にゃんどく" />
     <title>にゃんどく</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript><p style="padding: 24px; text-align: center">にゃんどくを遊ぶには JavaScript を有効にしてください。</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

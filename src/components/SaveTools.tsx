@@ -82,7 +82,7 @@ export function SaveTools({ json, onImport }: SaveToolsProps) {
           </button>
         </div>
       ) : null}
-      {message ? <p className="text-xs font-bold text-[#2f8f6e]">{message}</p> : null}
+      {message ? <p className="text-xs font-bold text-[#23735a]">{message}</p> : null}
     </div>
   );
 }

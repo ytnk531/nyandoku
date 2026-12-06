@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 const appEnv = process.env.VITE_NYANDOKU_ENV === "development" || process.env.VITE_NYANDOKU_ENV === "staging" ? process.env.VITE_NYANDOKU_ENV : "production";
 const envLabel = appEnv === "development" ? "DEV" : appEnv === "staging" ? "STG" : "";
@@ -10,9 +10,80 @@ const unlockAll = process.env.VITE_UNLOCK_ALL === "1";
 const levelSample = fileURLToPath(new URL(unlockAll ? "./src/level-sample/enabled.tsx" : "./src/level-sample/disabled.tsx", import.meta.url));
 const accessorySheet = fileURLToPath(new URL(appEnv === "production" ? "./src/debug/sheet-disabled.tsx" : "./src/debug/sheet-enabled.tsx", import.meta.url));
 
+const SITE_URL = "https://nyandoku.deed.page/";
+const DESCRIPTION = "行・列・色エリアにねこを1匹ずつ。斜めにもふれない、スマホ向けのロジックパズル。";
+
+/** Origins the page may talk to besides itself: only the optional feedback endpoint. */
+function connectSources(): string {
+  const endpoint = process.env.VITE_FEEDBACK_ENDPOINT?.trim();
+  if (!endpoint) return "'self'";
+  try {
+    return `'self' ${new URL(endpoint).origin}`;
+  } catch {
+    return "'self'";
+  }
+}
+
+/**
+ * The host (deed.page) serves fixed headers, so the policy and the share
+ * tags live in index.html. Dev and staging ask search engines to stay away,
+ * so only production is indexed.
+ */
+function headTags(): Plugin {
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self'",
+    // Radix's scroll lock injects a <style> element.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src ${connectSources()}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "media-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+  const meta = (attrs: Record<string, string>) =>
+    `<meta ${Object.entries(attrs)
+      .map(([key, value]) => `${key}="${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`)
+      .join(" ")} />`;
+  const tags = [
+    // A meta policy only covers what comes after it, so it sits right after the charset.
+    meta({ "http-equiv": "Content-Security-Policy", content: csp }),
+    meta({ name: "referrer", content: "strict-origin-when-cross-origin" }),
+    meta({ property: "og:type", content: "website" }),
+    meta({ property: "og:site_name", content: "にゃんどく" }),
+    meta({ property: "og:title", content: "にゃんどく" }),
+    meta({ property: "og:description", content: DESCRIPTION }),
+    meta({ property: "og:locale", content: "ja_JP" }),
+    meta({ property: "og:image", content: `${SITE_URL}pwa-512.png` }),
+    meta({ property: "og:image:width", content: "512" }),
+    meta({ property: "og:image:height", content: "512" }),
+    meta({ property: "og:image:alt", content: "にゃんどくのアイコンのハチワレねこ" }),
+    meta({ name: "twitter:card", content: "summary" }),
+    ...(appEnv === "production"
+      ? [meta({ property: "og:url", content: SITE_URL }), `<link rel="canonical" href="${SITE_URL}" />`]
+      : [meta({ name: "robots", content: "noindex, nofollow" })]),
+  ];
+  return {
+    name: "nyandoku-head-tags",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, context) {
+        // The dev server injects inline scripts for hot reload, so no policy there.
+        const fill = context.server ? "" : tags.join("\n    ");
+        return html.replace(/<!-- nyandoku:head[^>]*-->/, fill);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   resolve: { alias: { "@nyandoku/level-sample": levelSample, "@nyandoku/accessory-sheet": accessorySheet } },
   plugins: [
+    headTags(),
     react(),
     tailwindcss(),
     VitePWA({

@@ -1,10 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ACCESSORY_SHEET, AccessoryDebug } from "@nyandoku/accessory-sheet";
 import { AvatarProvider } from "./components/AvatarContext.tsx";
-import { ClearDemo } from "./components/ClearDemo.tsx";
-import { ConflictDemo } from "./components/ConflictDemo.tsx";
 import { EnvBadge } from "./components/EnvBadge.tsx";
-import { FaceDemo } from "./components/FaceDemo.tsx";
 import { GameScreen } from "./components/GameScreen.tsx";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { unseenNotes, WhatsNew } from "./components/WhatsNew.tsx";
@@ -15,6 +12,12 @@ import type { Puzzle } from "./game/types.ts";
 import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
 import { ensureLegacyPacks, loadSave, recordClear, replaceSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
+
+// The ?demo= pages are for checking effects on staging; players never open
+// them, so they stay out of the first download.
+const ClearDemo = lazy(() => import("./components/ClearDemo.tsx").then((module) => ({ default: module.ClearDemo })));
+const FaceDemo = lazy(() => import("./components/FaceDemo.tsx").then((module) => ({ default: module.FaceDemo })));
+const ConflictDemo = lazy(() => import("./components/ConflictDemo.tsx").then((module) => ({ default: module.ConflictDemo })));
 
 type Demo = "clear" | "faces" | "conflict" | null;
 
@@ -99,12 +102,16 @@ export default function App() {
   return (
     <AvatarProvider look={{ avatar: save.avatars.selected, equipped: save.accessories.equipped }}>
       <EnvBadge />
-      {demo === "clear" ? (
-        <ClearDemo settings={save.settings} onSettings={patchSettings} onExit={leaveDemo} />
-      ) : demo === "faces" ? (
-        <FaceDemo onExit={leaveDemo} />
-      ) : demo === "conflict" ? (
-        <ConflictDemo onExit={leaveDemo} />
+      {demo ? (
+        <Suspense fallback={null}>
+          {demo === "clear" ? (
+            <ClearDemo settings={save.settings} onSettings={patchSettings} onExit={leaveDemo} />
+          ) : demo === "faces" ? (
+            <FaceDemo onExit={leaveDemo} />
+          ) : (
+            <ConflictDemo onExit={leaveDemo} />
+          )}
+        </Suspense>
       ) : !puzzle ? (
         <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>
       ) : (

@@ -39,7 +39,7 @@ export function LevelSampler({ difficulty, levels, currentId, clearedIds, rating
     <div data-testid="sample-list">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-black">{DIFFICULTY_LABEL[difficulty]}レベル</h2>
-        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#2f8f6e]" data-testid="unlocked-count">
+        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#23735a]" data-testid="unlocked-count">
           {levels.length}/{levels.length} 解放済み
         </p>
       </div>

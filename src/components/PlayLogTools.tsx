@@ -30,7 +30,7 @@ export function PlayLogTools() {
       <button type="button" data-testid="playlog-download" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={download}>
         遊んだ記録を書き出す
       </button>
-      {message ? <p data-testid="playlog-message" className="text-xs font-bold text-[#2f8f6e]">{message}</p> : null}
+      {message ? <p data-testid="playlog-message" className="text-xs font-bold text-[#23735a]">{message}</p> : null}
     </div>
   );
 }

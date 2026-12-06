@@ -752,7 +752,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]">
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {!playing && newly > 0 ? (
-              <p data-testid="unlocked-note" className="text-center text-[11px] font-bold leading-4 text-[#2f8f6e]">
+              <p data-testid="unlocked-note" className="text-center text-[11px] font-bold leading-4 text-[#23735a]">
                 新たに{newly}個のレベルが解放されました。
               </p>
             ) : null}
@@ -903,7 +903,7 @@ function SettingRow({ label, detail, pressed, onClick }: { label: string; detail
         <span className="block text-sm font-black">{label}</span>
         <span className="block text-xs font-bold text-[#7a635c]">{detail}</span>
       </span>
-      <span className={`rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#2f8f6e]" : "bg-[#f3eeeb] text-[#8b746d]"}`}>{pressed ? "オン" : "オフ"}</span>
+      <span className={`rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#23735a]" : "bg-[#f3eeeb] text-[#8b746d]"}`}>{pressed ? "オン" : "オフ"}</span>
     </button>
   );
 }
@@ -935,7 +935,7 @@ function LevelGrid({
     <div>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-black">{DIFFICULTY_LABEL[difficulty]}レベル</h2>
-        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#2f8f6e]" data-testid="unlocked-count">
+        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#23735a]" data-testid="unlocked-count">
           {unlocked}/{levels.length} 解放済み
         </p>
       </div>
