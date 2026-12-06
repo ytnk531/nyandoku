@@ -2,17 +2,12 @@ name: release prod
 
 on:
   schedule:
-    # 日本時間 8:00, 9:40, 11:20, 13:00, 14:40, 16:20, 18:00, 19:40, 21:20, 23:00
+    # 日本時間 8:00, 12:00, 17:00, 21:00. Each run that promotes spends ~8 Actions minutes on
+    # the full e2e, and the free plan has ~2,000 a month, so four a day (was ten).
     - cron: "0 23 * * *"
-    - cron: "40 0 * * *"
-    - cron: "20 2 * * *"
-    - cron: "0 4 * * *"
-    - cron: "40 5 * * *"
-    - cron: "20 7 * * *"
-    - cron: "0 9 * * *"
-    - cron: "40 10 * * *"
-    - cron: "20 12 * * *"
-    - cron: "0 14 * * *"
+    - cron: "0 3 * * *"
+    - cron: "0 8 * * *"
+    - cron: "0 12 * * *"
   workflow_dispatch:
 
 # No concurrency group: several sessions dispatch this at once, and a queued run that a newer
@@ -66,12 +61,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: npx tsx scripts/promote.ts
 
-  # Build the staging commit for production and publish it. Its ci run already passed checks and
-  # e2e on the same build settings (promote.ts makes sure), so they don't run again here.
+  # Test the staging commit with the full e2e, then build it for production and publish it. Its
+  # ci run already passed the quick checks (promote.ts makes sure); a push runs no e2e, to save
+  # Actions minutes, so this is where all of it runs. One job: one runner setup.
   deploy:
     needs: plan
     if: needs.plan.outputs.promote == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -84,6 +81,23 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+            .artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - run: npm run build
         env:

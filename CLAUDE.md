@@ -5,7 +5,7 @@
 ## 確認
 
 - `npm run verify` が CI と同じ一式（lint → typecheck → test → check → e2e → size）。個別に回すなら下の表。
-- push の前は `npm run prepush`（1〜3分）。lint・警告の上限・typecheck・test・check・まだ push していないコミットのリリースノートに加え、変えた e2e と、アプリを変えたなら全画面の検査（layout・a11y）とプレイの通し（play.spec）、変えたファイルの data-testid を使う e2e、画面の行き来に関わるファイル（App.tsx・nav.ts など）なら keyboard・back、バンドルの大きさ（size）を回す（`scripts/prepush.ts`。どれが走るかは `npm run prepush -- --list`）。CI で落ちるものの大半はこれで先に分かる。
+- push の前は `npm run prepush`（1〜3分）。lint・警告の上限・typecheck・test・check・まだ push していないコミットのリリースノートに加え、変えた e2e と、アプリを変えたなら全画面の検査（layout・a11y）とプレイの通し（play.spec）、変えたファイルの data-testid を使う e2e、画面の行き来に関わるファイル（App.tsx・nav.ts など）なら keyboard・back、バンドルの大きさ（size）を回す（`scripts/prepush.ts`。どれが走るかは `npm run prepush -- --list`）。CI と本番前の e2e で落ちるものの大半はこれで先に分かる。
 - e2e を変えたファイルに関わるものだけ回すなら `npx playwright test --only-changed=origin/main`。
 - 画面の見た目に関わる変更をしたら、コミット前に `visual-check` スキル（`.claude/skills/visual-check/SKILL.md`）の手順で、複数サイズの重なりチェックとスクリーンショット確認を必ずやる。PC 幅での位置ずれが繰り返し起きている。
 
@@ -17,7 +17,7 @@
 | `npm test` | vitest | 12秒 |
 | `npm run check` | 問題パックの難しさ・楽しさの並び（8つの向きで解くので重め） | 8秒 |
 | `npx playwright test e2e/layout.spec.ts e2e/layout-sweep.spec.ts` | 全画面・ダイアログを 360〜1920 幅で、文字やボタンの重なり・はみ出しと、PC 幅で部品が中央の列からずれないかを機械で見る | 1分 |
-| `npm run size` | ビルド済みの dist の大きさ（gzip）を上限と比べる。入口のチャンクは 175 kB まで。CI の e2e（1つ目）でも走り、表は実行のサマリーに出る。入口に何が入っているかは `npm run size:why`（ファイル・パッケージごとの内訳） | 1秒 |
+| `npm run size` | ビルド済みの dist の大きさ（gzip）を上限と比べる。入口のチャンクは 175 kB まで。CI の checks でも走り、表は実行のサマリーに出る。入口に何が入っているかは `npm run size:why`（ファイル・パッケージごとの内訳） | 1秒 |
 | `npm run test:e2e` | ビルドして Playwright。1ファイルだけなら `npx playwright test e2e/layout.spec.ts` | 1分強 |
 
 ## クラウドのセッションで
@@ -32,7 +32,7 @@
 - oxlint の `rules-of-hooks` は、`use` で始まる名前（引数の `use` も）を React の hook とみなす。hook でない関数や引数に `use...` という名前を付けない。
 - tsconfig はすべて `noUncheckedIndexedAccess`。配列やレコードを添字で読むと `T | undefined` になるので、`?.` や存在チェックで受ける（範囲内と分かっているときだけ `!`）。
 - `npm run build` も `tsc -b` を通すので、tests や e2e の型エラーでもビルドが落ちる。
-- CI の e2e は落ちたテストを1回だけやり直す。やり直しで通ったテストは実行のサマリーに flaky と出るので、見かけたら直す（ダイアログが出る前にキーを押す、消えかけの要素を押す、などが多い）。手元で再現するなら `taskset -c 0,1 npx playwright test --workers=2 --repeat-each=2 --retries=0`。
+- 本番昇格（release prod）の e2e は落ちたテストを1回だけやり直す。やり直しで通ったテストは実行のサマリーに flaky と出るので、見かけたら直す（ダイアログが出る前にキーを押す、消えかけの要素を押す、などが多い）。手元で再現するなら `taskset -c 0,1 npx playwright test --workers=2 --repeat-each=2 --retries=0`。
 - 画面やダイアログ（`ui/sheet` を使う部品）を足したら、`e2e/scenes.ts` に開き方を1つ足し、`covers` にルート名（`route:home`）か部品名を書く。全画面の重なり検査と axe がそれを開く。書き忘れると `tests/scenes.test.ts` が落ちる。e2e のビルドには届かない集計先（`https://stats.invalid`）が入るので、設定の集計の行と集計のおたずねも検査に出る。
 - e2e で遊び方・新しくなったこと・手筋の紹介を出さずに始めたいときは `e2e/seen.ts` の `skipIntros(page)`。保存キーやノートの id を直書きしない。
 - `src/release/notes.ts` の JSON は `with { type: "json" }` 付きで読む。付けないと Playwright（Node）から読めない。
@@ -40,6 +40,6 @@
 
 ## コミットと公開
 
-- `main` へ直接 push してよい。push すると CI（e2e を3つ並列、3つ目が lint・型・test・check も）→ 通れば開発とステージングへ自動で出る。
+- `main` へ直接 push してよい。push すると CI（lint・型・test・check・size の1 job。Actions の時間節約のため e2e は回さない）→ 通れば開発とステージングへ自動で出る。e2e が全部走るのは本番への昇格の前だけなので、push 前の `npm run prepush` を飛ばさない。
 - 体験が大きく変わるコミットには `Experience-Change: yes` と `Release-Note: <id>` の2行が要る（docs/release.md）。無いと本番への昇格が止まる。
-- 本番は1日10回ステージングから自動で昇格する。テーマがひと区切りついて品質を確かめたら、手動でも出せる（docs/release.md の「本番に出す」）。
+- 本番は1日4回、ステージングを e2e で確かめてから自動で昇格する（e2e が落ちたら出ない）。テーマがひと区切りついて品質を確かめたら、手動でも出せる（docs/release.md の「本番に出す」）。

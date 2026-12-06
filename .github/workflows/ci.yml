@@ -7,7 +7,7 @@ on:
     paths-ignore: ["**/*.md", "docs/screenshots/**", "docs/*.png", ".claude/**"]
   pull_request:
     paths-ignore: ["**/*.md", "docs/screenshots/**", "docs/*.png", ".claude/**"]
-  # "Run workflow" in the Actions tab: test and deploy main's newest commit again, e.g. after
+  # "Run workflow" in the Actions tab: check and deploy main's newest commit again, e.g. after
   # Actions was paused and no push has come since.
   workflow_dispatch:
 
@@ -15,28 +15,25 @@ permissions:
   contents: read
 
 # A newer push to the same branch makes the older run pointless. On main every commit gets
-# its own run, side by side, so several pushes in a row don't queue behind each other's e2e.
+# its own run, side by side, so several pushes in a row don't queue behind each other.
 # deed.page allows 12 publishes per site per hour, so a deploy waits a minute and leaves the
 # publish to the newest commit on main, and retries after a 429 (deploy-site.ts --latest-only).
-# The deploy jobs have no concurrency group on purpose: a queued job that a newer one replaces
-# ends as "cancelled", which reads like a broken build. A job that yields ends green instead.
+# Runs on main have no shared concurrency group on purpose: a queued run that a newer one
+# replaces ends as "cancelled", which reads like a broken build. A run that yields ends green.
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Split in three shards that run side by side (CI's 2-core runner gets nothing from a second
-  # worker). Shards take consecutive tests, and the heavy sweeps (a11y, layout) sit together, so
-  # two shards came out 2.5 and 1.5 minutes; three keep the longest one near 1.5.
-  # The third, shortest shard first runs the quick checks (lint, types, unit tests, puzzle
-  # pack, release notes): a job of their own cost a runner setup and a billed minute per push,
-  # and Actions minutes ran out. `npm run prepush` runs the same checks before a push.
-  e2e:
+  # Actions minutes are scarce (the free plan's ~2,000 a month ran out on 2026-12-06), so a push
+  # gets the quick checks and the dev and staging publish in one job: one runner setup per push.
+  # The full e2e runs before production instead (release.yml), and `npm run prepush` runs the
+  # e2e a change touches before it is pushed. promote.ts looks for this job by its name, checks.
+  checks:
+    name: checks
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes a site.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -50,70 +47,34 @@ jobs:
       # Errors fail the job; warnings show up as annotations on the commit. The warning count may
       # only go down: `npm run lint:ratchet` fails above the number in package.json. When you fix
       # warnings, lower that number in the same commit.
-      - if: matrix.shard == 3
-        run: npx oxlint --format=github
-      - if: matrix.shard == 3
-        run: npm run lint:ratchet
-      - if: matrix.shard == 3
-        run: npm run typecheck
-      - if: matrix.shard == 3
-        run: npm test
-      - if: matrix.shard == 3
-        run: npm run check
+      - run: npx oxlint --format=github
+      - run: npm run lint:ratchet
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check
       # A commit marked Experience-Change needs its Release-Note. release prod checks this too,
       # but finding it there blocks production for everyone; here it fails the push that lacks it.
       - name: Release notes for the pushed commits
-        if: matrix.shard == 3
         env:
           BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then since="$BEFORE"; else since="HEAD~1"; fi
           npx tsx scripts/release-gate.ts --since="$since" --until=HEAD
-      - uses: actions/cache@v5
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
-      # e2e has just built dist/ for production; check its size once.
-      - if: matrix.shard == 1
-        run: npm run size
-      - if: failure()
-        uses: actions/upload-artifact@v5
-        with:
-          name: playwright-report-${{ matrix.shard }}
-          path: |
-            playwright-report/
-            test-results/
-            .artifacts/
-          if-no-files-found: ignore
-          retention-days: 7
+      - run: npm run build
+      - run: npm run size
 
-  # Development, then staging, from one runner: one setup and one wait instead of two.
-  deploy:
-    name: deploy dev and staging
-    needs: e2e
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes a site.
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
+      # Development, then staging. deploy-site.ts leaves the publish to a newer commit on main (it
+      # has its own run), skips what is already live, and after publishing opens the site in
+      # Chrome (smoke-live.ts).
       - name: Publish nyandoku-dev and nyandoku-stg, or skip when the token is missing
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
-        # deploy-site.ts leaves the publish to a newer commit on main (it has its own run), skips
-        # what is already live, and after publishing opens the site in Chrome (smoke-live.ts).
         run: |
           if [ -z "${DEED_PAGE_TOKEN}" ]; then
             echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、開発環境とステージングへの公開を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加すると、次の main への push から自動で出ます。"
             exit 0
           fi
-          npm ci
           npm run build:dev
           npx tsx scripts/deploy-site.ts --site=nyandoku-dev --latest-only
           npm run build:stg

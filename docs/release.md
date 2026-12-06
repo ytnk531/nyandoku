@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 開発 | https://nyandoku-dev.deed.page/ | `main` で検査が通ったあと。画面右上に DEV |
 | ステージング | https://nyandoku-stg.deed.page/ | `main` で検査が通ったあと。画面右上に STG |
-| 本番 | https://nyandoku.deed.page/ | 1日10回、その時点のステージングを昇格。印は出さない |
+| 本番 | https://nyandoku.deed.page/ | 1日4回、その時点のステージングを e2e で確かめてから昇格。印は出さない |
 
 開発のクリア演出は <https://nyandoku-stg.deed.page/?demo=clear> で、通常と超難問を切り替えて「もう一度」で再生できます。表情の見本は <https://nyandoku-stg.deed.page/?demo=faces> です。
 
@@ -18,15 +18,9 @@
 
 ## 自動で本番へ出す時刻（日本時間）
 
-8:00 から 23:00 まで、100分おきに10回です。GitHub Actions の cron は UTC なので、次の3本です。
+8:00、12:00、17:00、21:00 の4回です（UTC では 23:00、3:00、8:00、12:00）。昇格する回は e2e を全部回すので1回8分ほど Actions を使います。無料プランの非公開リポジトリは月に約2,000分しかなく、2026-12-06 に使い切ったため、10回から減らしました。
 
-| 日本時間 | UTC |
-| --- | --- |
-| 8:00、13:00、18:00、23:00 | 23:00、4:00、9:00、14:00 |
-| 9:40、14:40、19:40 | 0:40、5:40、10:40 |
-| 11:20、16:20、21:20 | 2:20、7:20、12:20 |
-
-ステージングの `release.json` と本番の `release.json` の git の sha が同じなら、何もしません。違うときは、そのステージングの sha の `ci`（checks と e2e）が通っていることを確かめ、その sha を本番の設定でビルドし直して出します（plan → deploy の2段）。e2e はもう一度は回しません。`ci` の e2e と同じビルドの設定で（違うのは集計先だけ）、Actions の時間を倍使うだけだったためです。出したあとの Chrome での確認（下）が本番そのものを見ます。ステージングのビルドをそのままコピーはしません。DEV や STG の印と、保存キーの違いが本番に入らないようにするためです。昇格は同時に何本走ってもかまいません。本番がもうそのコミットなら出し直さず、本番より古いコミットなら出しません（`deploy-site.ts --skip-if-older`）。順番待ちを取り消して cancelled（×印）にしないためです。先に始まってまだ走っている昇格が同じコミットを出すと決めていたら、あとの方は plan で止まり、deploy を繰り返しません（`scripts/promote.ts`、注記に先の実行の URL が出ます）。
+ステージングの `release.json` と本番の `release.json` の git の sha が同じなら、何もしません。違うときは、そのステージングの sha の `ci`（checks）が通っていることを確かめ、その sha で e2e を全部回し、通ったら本番の設定でビルドし直して出します（plan → deploy の2段。e2e は deploy の job の中）。push ごとの `ci` は e2e を回さないので、e2e が全部走るのはここだけです。e2e が落ちたら本番には出さず、`release prod` が赤くなります。出したあとの Chrome での確認（下）が本番そのものを見ます。ステージングのビルドをそのままコピーはしません。DEV や STG の印と、保存キーの違いが本番に入らないようにするためです。昇格は同時に何本走ってもかまいません。本番がもうそのコミットなら出し直さず、本番より古いコミットなら出しません（`deploy-site.ts --skip-if-older`）。順番待ちを取り消して cancelled（×印）にしないためです。先に始まってまだ走っている昇格が同じコミットを出すと決めていたら、あとの方は plan で止まり、deploy を繰り返しません（`scripts/promote.ts`、注記に先の実行の URL が出ます）。
 
 ## 大きく変わる変更
 
@@ -51,23 +45,22 @@ Release-Note: 2026-12-03-cats-and-clear
 
 ノートを足すときは、JSON を置いて `src/release/notes.ts` の import の末尾と一覧の末尾（1行に1つ）に足すだけです。このファイルは `.gitattributes` で union マージにしてあるので、別のセッションが同時にノートを足しても rebase でぶつかりません。e2e と `visual-check` は `e2e/seen.ts` の `skipIntros()` で最新のノートを既読にするので、テストの書き換えは要りません。
 
-どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。同じ検査は push のたびに `ci`（e2e の3つ目）でも、その push で入ったコミットに対して走るので、付け忘れはその場で赤くなります。`Experience-Change` の無いコミットは止めません。
+どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。同じ検査は push のたびに `ci`（checks）でも、その push で入ったコミットに対して走るので、付け忘れはその場で赤くなります。`Experience-Change` の無いコミットは止めません。
 
 ## GitHub Actions
 
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
-| `ci` の e2e | push と pull request、Actions の「Run workflow」 | 3つ目は先に `npm run lint`・警告の上限・`npm run typecheck`・`npm test`・`npm run check`・リリースノートの検査を回します（別の job にすると runner の準備と課金の1分が余計にかかるため）。Playwright の Chromium で `npm run test:e2e` を3つに分けて同時に走らせます（`--shard`）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
-| `ci` の deploy dev and staging | `main` で e2e（と検査）が通ったあと | https://nyandoku-dev.deed.page/ 、続けて https://nyandoku-stg.deed.page/ （1つの job で） |
-| `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違い、その `ci` が通っているときだけ、https://nyandoku.deed.page/ へ出す |
+| `ci` の checks | push と pull request、Actions の「Run workflow」 | `npm run lint`・警告の上限・`npm run typecheck`・`npm test`・`npm run check`・リリースノートの検査・本番ビルドの大きさ（`npm run size`、表は実行のサマリー）を回し、`main` なら続けて https://nyandoku-dev.deed.page/ と https://nyandoku-stg.deed.page/ へ出します。Actions の時間を節約するため、1つの job で、e2e は回しません（push の前の `npm run prepush` が、変えたところに関わる e2e を回します） |
+| `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違い、その `ci` が通っているときだけ、e2e を全部回して（失敗したら Playwright のレポートと `.artifacts/` の画像を残す）https://nyandoku.deed.page/ へ出す |
 
 Actions が止まっていた（利用上限など）あとは、止まっている間の push の `ci` は動かないまま失敗（×）で残ります。再開したあとに新しい push が無ければ、Actions の `ci` →「Run workflow」で `main` を選ぶと、先頭のコミットを検査して開発とステージングへ出します。本番はそのあと `release prod` を「Run workflow」で（または次の時刻に自動で）。
 
-同じブランチに新しい push が来たら、`main` 以外では古い `ci` を取り消します。`main` はコミットごとに `ci` が並んで走り、前の push の e2e が終わるのを待ちません。
+同じブランチに新しい push が来たら、`main` 以外では古い `ci` を取り消します。`main` はコミットごとに `ci` が並んで走り、前の push の実行が終わるのを待ちません。
 
 `*.md`・`docs/screenshots/`・`docs/*.png`・`.claude/` だけを変えた push では `ci` は走りません（サイトに入らないため）。
 
-公開（deploy dev and staging）は、`main` の先頭のコミットの実行だけが出します。古いコミットの実行は、先頭に任せる旨の注記を残して緑で終わります（cancelled にはしません。取り消しの×印は壊れたように見えるため）。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts` が `release.json` の sha と見比べて飛ばします）。
+公開（checks の最後の段）は、`main` の先頭のコミットの実行だけが出します。古いコミットの実行は、先頭に任せる旨の注記を残して緑で終わります（cancelled にはしません。取り消しの×印は壊れたように見えるため）。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts` が `release.json` の sha と見比べて飛ばします）。
 
 出したあとは毎回（開発・ステージング・本番とも、`deploy-site.ts` の中で）、公開先を Chrome で初めての人と同じように開きます（`scripts/smoke-live.ts`）。ホームが出る、問題が開く（遅れて読む問題パックが届く）、Service Worker が動く、スクリプトのエラー・失敗した通信・4xx/5xx が無い、を確かめ、だめならその公開の job が赤くなり、注記に中身が出ます。e2e の vite preview と deed.page では配り方（ヘッダーやパス）が違うので、そこでしか出ない壊れ方をここで拾います。別のコミットの公開と重なった場合に備え、落ちたら30秒おいて1回だけやり直します。集計は自動操作のブラウザを数えないので、この確認は数に入りません。
 
