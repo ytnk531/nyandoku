@@ -149,6 +149,31 @@ test("オフラインでも盤面が開く", async ({ page }) => {
   await expect(page.getByTestId(id)).toHaveAttribute("data-state", "mark");
 });
 
+test("Service Worker が付いたあとでも、再読み込みで新しく出した版が開く", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    return Boolean(registration?.active);
+  });
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await expect(page.getByTestId("board")).toBeVisible();
+
+  // Stand in for a new deploy: the server now answers the page with a newer HTML.
+  // context.route also sees the requests the service worker sends to the network.
+  await context.route(
+    (url) => url.pathname === "/" || url.pathname === "/index.html",
+    async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text()).replace("<head>", '<head><meta name="nyandoku-deploy" content="next">');
+      await route.fulfill({ response, body: html });
+    },
+  );
+  await page.reload();
+  await expect(page.locator('meta[name="nyandoku-deploy"]')).toHaveAttribute("content", "next");
+  await expect(page.getByTestId("board")).toBeVisible();
+});
+
 test("locks levels beyond the first ten", async ({ page }) => {
   await page.getByTestId("back").click();
   await expect(page.getByTestId("unlocked-count")).toHaveText("10/50 解放済み");

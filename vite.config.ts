@@ -117,7 +117,21 @@ export default defineConfig({
       workbox: {
         cacheId: `nyandoku-${appEnv}`,
         globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,webmanifest}"],
-        navigateFallback: "/index.html",
+        // Page loads go to the network first, so a reload always picks up the latest
+        // deploy. The precached index.html only answers when the network fails
+        // (offline play). Precache-first HTML kept users on an old version
+        // until the new service worker had installed in the background.
+        navigateFallback: null,
+        directoryIndex: null,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkOnly",
+            options: {
+              precacheFallback: { fallbackURL: "/index.html" },
+            },
+          },
+        ],
         skipWaiting: true,
         clientsClaim: true,
       },
