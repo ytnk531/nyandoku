@@ -55,3 +55,23 @@ test("Android の Chrome では Safari 向けの注意を出さない", async ({
   await expect(page.getByTestId("save-export")).toBeVisible();
   await expect(page.getByTestId("save-risk")).toHaveCount(0);
 });
+
+test("ブラウザがインストールを勧められるときは、設定から「ホーム画面に追加」できる", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/");
+  await page.getByTestId("settings").click();
+  await expect(page.getByTestId("save-export")).toBeVisible();
+  await expect(page.getByTestId("install-app")).toHaveCount(0);
+  await page.evaluate(() => {
+    const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      prompt: async () => {
+        (window as unknown as { prompted: boolean }).prompted = true;
+      },
+    });
+    window.dispatchEvent(event);
+  });
+  await page.getByTestId("install-app").click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);
+  // Each offer can prompt once.
+  await expect(page.getByTestId("install-app")).toHaveCount(0);
+});

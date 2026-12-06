@@ -1,4 +1,5 @@
 import type { SaveFile, Settings } from "../storage.ts";
+import { InstallButton } from "./InstallButton.tsx";
 import { PlayLogTools } from "./PlayLogTools.tsx";
 import { SaveTrouble } from "./SaveTrouble.tsx";
 import { SaveTools } from "./SaveTools.tsx";
@@ -22,6 +23,7 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
         <button type="button" data-testid="settings-rules" className="mt-3 h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={onRules}>
           遊び方
         </button>
+        <InstallButton />
         <div className="mt-3 grid gap-2">
           <SettingRow label="自動で×" detail="ねこを置くと、置けないマスに×" pressed={save.settings.autoMark} onClick={() => onSettings({ autoMark: !save.settings.autoMark })} />
           <SettingRow
