@@ -11,7 +11,7 @@ import { ahaChime, primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts";
-import { rightCatCount, stuckAfterMs } from "../game/stuck.ts";
+import { nudgeAfterMs, rightCatCount } from "../game/stuck.ts";
 import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
@@ -716,7 +716,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     report.solved && !daily && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
   const gained = daily ? (report.solved ? daily.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
-  const stuck = !report.solved && !over && hintView === null && runningSince !== null && shown - progress.at > stuckAfterMs(puzzle.size);
+  // How long a stall means stuck depends on how hard the next cat is to find from the right cats.
+  const rightKey = cats.filter((cell) => puzzle.solution[Math.floor(cell / puzzle.size)] === cell % puzzle.size).sort((a, b) => a - b).join(",");
+  const nudgeAfter = useMemo(() => nudgeAfterMs(puzzle, rightKey === "" ? [] : rightKey.split(",").map(Number)), [puzzle, rightKey]);
+  const stuck = !report.solved && !over && hintView === null && runningSince !== null && shown - progress.at > nudgeAfter;
   useEffect(() => {
     if (!stuck) return;
     logPlay(playRef(puzzle), "n");

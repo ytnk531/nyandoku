@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
-import { stuckAfterMs } from "../src/game/stuck.ts";
+import { nudgeAfterMs, stuckAfterMs } from "../src/game/stuck.ts";
 import { expect, test } from "./fixture.ts";
 import { touchTap } from "./helpers.ts";
 import { skipIntros } from "./seen.ts";
@@ -22,7 +22,12 @@ test("しばらく正しいねこが置かれないとヒントが光り、ヒ�
   await touchTap(page, cellId(wrongMark), 1);
   await expect(page.getByTestId("hint")).not.toHaveAttribute("data-nudge", "true");
 
-  await page.clock.fastForward(stuckAfterMs(puzzle.size) + 2000);
+  // normal-1's next cat is a glance, so the hint offers itself well before the size cap.
+  const wait = nudgeAfterMs(puzzle, []);
+  expect(wait).toBeLessThan(stuckAfterMs(puzzle.size));
+  await page.clock.fastForward(wait - 10000);
+  await expect(page.getByTestId("hint")).not.toHaveAttribute("data-nudge", "true");
+  await page.clock.fastForward(12000);
   await expect(page.getByTestId("hint")).toHaveAttribute("data-nudge", "true");
   await expect(page.getByTestId("status")).toContainText("ヒントで次の一手");
   await page.screenshot({ path: artifactShot("hint-nudge.png") });
@@ -33,7 +38,8 @@ test("しばらく正しいねこが置かれないとヒントが光り、ヒ�
 
   // A right cat restarts the wait.
   const row = puzzle.givens.length > 0 ? [...Array(puzzle.size).keys()].find((r) => !puzzle.givens.some((g) => Math.floor(g / puzzle.size) === r))! : 0;
-  await touchTap(page, cellId(row * puzzle.size + puzzle.solution[row]!), 2);
-  await page.clock.fastForward(stuckAfterMs(puzzle.size) - 20000);
+  const cat = row * puzzle.size + puzzle.solution[row]!;
+  await touchTap(page, cellId(cat), 2);
+  await page.clock.fastForward(nudgeAfterMs(puzzle, [cat]) - 10000);
   await expect(page.getByTestId("hint")).not.toHaveAttribute("data-nudge", "true");
 });
