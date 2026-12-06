@@ -2,22 +2,8 @@ import { useState, type ReactNode } from "react";
 import { CatFace, MarkX, Niboshi } from "./CatFace.tsx";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 
+/** The goal first (what a solved board looks like), then how to tap, then lives: a player who skips early still knows what to aim for. */
 const SLIDES = [
-  {
-    title: "1回タップは×",
-    body: "空のマスは×が付きます。×のマスは空に戻ります。ねこのいるマスは×になります。",
-    demo: "x" as const,
-  },
-  {
-    title: "2回タップはねこ",
-    body: "同じマスをすばやく2回タップすると、空や×にはねこが乗ります。ねこのマスは空に戻ります。",
-    demo: "cat" as const,
-  },
-  {
-    title: "煮干しは3つ",
-    body: "違う場所にねこを置くと煮干しが1つ減り、そのマスは×になります。煮干しが0になるとゲームオーバー。盤面はそのまま、ここから続けることもできます。",
-    demo: "lives" as const,
-  },
   {
     title: "同じ行・列にネコは1匹だけ",
     body: "1つの行または列に置けるネコは1匹だけです。",
@@ -37,6 +23,21 @@ const SLIDES = [
     title: "クリア条件",
     body: "すべての行・列・エリアにネコを1匹ずつ置き、隣接を避ければクリアです。",
     demo: "win" as const,
+  },
+  {
+    title: "1回タップは×",
+    body: "空のマスは×が付きます。×のマスは空に戻ります。ねこのいるマスは×になります。",
+    demo: "x" as const,
+  },
+  {
+    title: "2回タップはねこ",
+    body: "同じマスをすばやく2回タップすると、空や×にはねこが乗ります。ねこのマスは空に戻ります。",
+    demo: "cat" as const,
+  },
+  {
+    title: "煮干しは3つ",
+    body: "違う場所にねこを置くと煮干しが1つ減り、そのマスは×になります。煮干しが0になるとゲームオーバー。盤面はそのまま、ここから続けることもできます。",
+    demo: "lives" as const,
   },
 ];
 
