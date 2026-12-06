@@ -52,7 +52,9 @@ const BELOW = Number(process.env.BELOW ?? 101);
  *   EASE=0.5 EASE_MAX=0.8 MIN_GAIN=0 ONLY=normal-11,normal-13 … make
  */
 const EASE = Number(process.env.EASE ?? 0);
-const EASE_MAX = Number(process.env.EASE_MAX ?? (EASE > 0 ? 0.8 : Infinity));
+// Without EASE, a new board may take at most 20% more search time, so a fun climb does not undo
+// a gentle board or move a level far up its chapter.
+const EASE_MAX = Number(process.env.EASE_MAX ?? (EASE > 0 ? 0.8 : 1.2));
 
 /** Old normal 1–10 were played by a person and found hard but fun: keep them as they are. */
 const PLAYTESTED = new Set(Array.from({ length: 10 }, (_, i) => `normal-${i + 1}`));
