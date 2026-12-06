@@ -34,6 +34,8 @@ type GameScreenProps = {
   /** Up to this chapter's level list, from the clear and game-over cards. */
   onLevels: () => void;
   onNext: (id: string) => void;
+  /** 今日の1問: points its first clear gives today, and the streak that clear makes. */
+  daily?: { points: number; streak: number };
   onClear: (elapsedMs: number, hintsUsed: number, mistakes: number) => void;
   onRated: () => void;
   onOpenSettings: () => void;
@@ -51,8 +53,10 @@ type Drag = {
   mode: StrokeMode;
 };
 
-export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, onClear, onRated, onOpenSettings }: GameScreenProps) {
+export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, onLevels, onNext, onClear, onRated, onOpenSettings }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
+  // Fixed when the board opens: the clear itself changes what the parent would pass.
+  const [daily] = useState(dailyProp);
   const markGivens = save.settings.autoMarkGivens;
   // An untouched board (no moves yet) follows the setting; a board in play keeps what is on it.
   const untouched = initial.history.length === 0 && isStartingBoard(puzzle, initial.user);
@@ -280,9 +284,11 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     const frozen = fold(live.current).elapsedMs;
     setRunningSince(null);
     setElapsedMs(frozen);
-    const opened = opensOnClear(save, puzzle.id);
+    const opened = daily ? 0 : opensOnClear(save, puzzle.id);
     setStatus(
-      !wasCleared && opened > 0
+      daily
+        ? "今日の1問をクリアしました。また明日も新しい1問が待っています。"
+        : !wasCleared && opened > 0
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
         : "クリアしました。準備ができたら次のレベルへ進みましょう。",
     );
@@ -585,10 +591,10 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
 
-  const newly = report.solved && !wasCleared ? opensOnClear(save, puzzle.id) : 0;
-  const upcoming = nextMeta(puzzle.id);
+  const newly = report.solved && !wasCleared && !daily ? opensOnClear(save, puzzle.id) : 0;
+  const upcoming = daily ? undefined : nextMeta(puzzle.id);
   const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
-  const gained = report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
+  const gained = daily ? (report.solved ? daily.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
   const stuck = !report.solved && !over && hintView === null && runningSince !== null && shown - progress.at > stuckAfterMs(puzzle.size);
   useEffect(() => {
@@ -618,12 +624,12 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
         }
       >
         <h1 className="leading-none">
-          <span className="sr-only">{levelTitle(puzzle)}</span>
+          <span className="sr-only">{daily ? "今日の1問" : levelTitle(puzzle)}</span>
           <span aria-hidden="true" className="block text-xs font-black" data-testid="difficulty-label">
-            {chapterLabel(puzzle)}
+            {daily ? `連続${daily.streak}日目` : chapterLabel(puzzle)}
           </span>
           <span aria-hidden="true" className="mt-0.5 block text-2xl font-black whitespace-nowrap">
-            レベル {stepOf(puzzle)}
+            {daily ? "今日の1問" : `レベル ${stepOf(puzzle)}`}
           </span>
         </h1>
       </ScreenHeader>
@@ -736,12 +742,12 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                 新たに{newly}個のレベルが解放されました。
               </p>
             ) : null}
-            {!playing && !upcomingOpen ? (
+            {!playing && !upcomingOpen && !daily ? (
               <p className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
                 {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
               </p>
             ) : null}
-            {playing ? null : (
+            {playing || daily ? null : (
               <RatingBar
                 value={currentRating?.rating ?? null}
                 reasons={currentRating?.reasons ?? []}
@@ -751,7 +757,17 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                 onText={(text) => saveRating(puzzle.id, { text }, shown, mistakes, onRated)}
               />
             )}
+            {daily && !playing ? (
+              <p data-testid="daily-streak" className="text-center text-sm font-black text-[#e07a5f]">
+                {`連続${daily.streak}日`}・また明日
+              </p>
+            ) : null}
             <div className="flex gap-2">
+              {daily ? (
+                <button type="button" data-testid="clear-to-home" className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white" onClick={onLevels}>
+                  ホームへ
+                </button>
+              ) : (
               <button
                 type="button"
                 data-testid="clear-to-levels"
@@ -762,6 +778,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                 <List className="h-5 w-5" aria-hidden="true" />
                 {upcomingOpen ? "一覧" : "レベル一覧へ"}
               </button>
+              )}
               {upcomingOpen && upcoming ? (
                 <button
                   type="button"
@@ -781,7 +798,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
           elapsed={cheer.elapsed}
           burstAt={marks.burstAt}
           titleAt={marks.titleAt}
-          fancy={chapterOf(puzzle.id) === "group"}
+          fancy={!daily && chapterOf(puzzle.id) === "group"}
           reduced={reduced}
           seed={puzzle.level + cats.length}
           points={gained}

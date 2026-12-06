@@ -19,8 +19,9 @@ import { TechniqueIntro } from "./components/TechniqueIntro.tsx";
 import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
 import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
-import { canOpen, metaById, shop } from "./progress.ts";
-import { buyAccessory, buyAvatar, ensureLegacyPacks, loadSave, recordClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { canOpen, dailySourceId, metaById, shop } from "./progress.ts";
+import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
+import { buyAccessory, buyAvatar, ensureLegacyPacks, loadSave, openDaily, recordClear, recordDailyClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 // The ?demo= pages are for checking effects on staging; players never open
 // them, so they stay out of the first download.
@@ -61,6 +62,32 @@ export default function App() {
   useEffect(() => {
     setSave(loadSave());
     window.scrollTo(0, 0);
+    if (route.name === "daily") {
+      const day = dayKey(new Date());
+      const sourceId = dailySourceId(loadSave(), day);
+      const meta = sourceId ? metaById(sourceId) : undefined;
+      if (!meta) {
+        navigate(HOME, { replace: true, back: null });
+        return;
+      }
+      updateSave((file) => {
+        openDaily(file, day, meta.id);
+      });
+      let cancel = false;
+      setLoadFailed(false);
+      loadPack(meta.difficulty).then(
+        (pack) => {
+          const source = pack.find((item) => item.id === meta.id);
+          if (!cancel) setPuzzle(source ? dailyPuzzle(day, source) : null);
+        },
+        () => {
+          if (!cancel) setLoadFailed(true);
+        },
+      );
+      return () => {
+        cancel = true;
+      };
+    }
     if (route.name !== "play") return;
     const meta = metaById(route.id);
     if (!meta) {
@@ -137,7 +164,7 @@ export default function App() {
     setDemo(null);
   }
 
-  const playing = route.name === "play" && puzzle?.id === route.id ? puzzle : null;
+  const playing = (route.name === "play" && puzzle?.id === route.id) || (route.name === "daily" && puzzle && isDailyId(puzzle.id)) ? puzzle : null;
   const notes = unseenNotes(readItem(NOTES_KEY));
   const lessons = useMemo(() => (playing ? newTechniques(playing, techniquesSeen) : []), [playing, techniquesSeen]);
   const showLessons = !demo && !rulesOpen && !(notesOpen && notes.length > 0) && lessons.length > 0;
@@ -161,6 +188,7 @@ export default function App() {
         <HomeScreen
           save={save}
           onContinue={(id) => navigate({ name: "play", id })}
+          onDaily={() => navigate({ name: "daily" })}
           onChapter={(chapter) => navigate({ name: "levels", chapter })}
           onRoom={() => setRoomOpen(true)}
           onRules={() => setRulesOpen(true)}
@@ -192,6 +220,8 @@ export default function App() {
         </main>
       ) : !playing ? (
         <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>
+      ) : isDailyId(playing.id) ? (
+        <DailyRoute puzzle={playing} save={save} setSave={setSave} onOpenSettings={() => setSettingsOpen(true)} />
       ) : (
         <PlayRoute puzzle={playing} back={back} save={save} setSave={setSave} onOpenSettings={() => setSettingsOpen(true)} />
       )}
@@ -267,6 +297,33 @@ function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Pu
       onClear={(elapsedMs, hintsUsed, mistakes) => {
         updateSave((file) => {
           recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);
+        });
+        setSave(loadSave());
+      }}
+      onRated={() => setSave(loadSave())}
+      onOpenSettings={onOpenSettings}
+    />
+  );
+}
+
+/** 今日の1問: no next level, no ladder clear; the clear counts for the day and its streak. */
+function DailyRoute({ puzzle, save, setSave, onOpenSettings }: { puzzle: Puzzle; save: SaveFile; setSave: (save: SaveFile) => void; onOpenSettings: () => void }) {
+  const day = puzzle.id.slice("daily-".length);
+  const done = Boolean(save.daily[day]?.clearedAt);
+  const days = streak(save.daily, day);
+  return (
+    <GameScreen
+      key={puzzle.id}
+      puzzle={puzzle}
+      save={save}
+      daily={{ points: done ? 0 : dailyPoints(days + 1), streak: done ? days : days + 1 }}
+      backLabel="ホーム"
+      onBack={() => goBackTo(HOME)}
+      onLevels={() => goBackTo(HOME)}
+      onNext={() => goBackTo(HOME)}
+      onClear={(elapsedMs) => {
+        updateSave((file) => {
+          recordDailyClear(file, day, elapsedMs);
         });
         setSave(loadSave());
       }}

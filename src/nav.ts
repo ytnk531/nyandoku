@@ -5,13 +5,14 @@ import { isChapter, type Chapter } from "./game/chapters.ts";
  * The app has three screens, one under the other:
  *
  *   home ── levels/<chapter> ── play/<puzzle id>
- *     └──── techniques (手筋集)
+ *     ├──── techniques (手筋集)
+ *     └──── daily (今日の1問)
  *
  * Each one has its own address in the URL hash, so the browser's and the phone's back
  * gesture move between them like the on-screen back button does, and a reload stays put.
  * Settings, the cat room and the rule guide are dialogs over whichever screen is open.
  */
-export type Route = { name: "home" } | { name: "techniques" } | { name: "levels"; chapter: Chapter } | { name: "play"; id: string };
+export type Route = { name: "home" } | { name: "techniques" } | { name: "daily" } | { name: "levels"; chapter: Chapter } | { name: "play"; id: string };
 
 /**
  * What each history entry remembers: the screen the back button returns to, and whether that
@@ -31,6 +32,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "levels" && isChapter(parts[1])) return { name: "levels", chapter: parts[1] };
   if (parts[0] === "levels" && parts[1] && OLD_LISTS[parts[1]]) return { name: "levels", chapter: OLD_LISTS[parts[1]]! };
   if (parts[0] === "techniques") return { name: "techniques" };
+  if (parts[0] === "daily") return { name: "daily" };
   if (parts[0] === "play" && parts[1]) return { name: "play", id: decodeURIComponent(parts[1]) };
   return HOME;
 }
@@ -38,6 +40,7 @@ export function parseRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   if (route.name === "levels") return `#/levels/${route.chapter}`;
   if (route.name === "techniques") return "#/techniques";
+  if (route.name === "daily") return "#/daily";
   if (route.name === "play") return `#/play/${encodeURIComponent(route.id)}`;
   return "#/";
 }
@@ -49,7 +52,7 @@ export function sameRoute(a: Route | null, b: Route | null): boolean {
 
 /** The screen one level up. Home has none. */
 export function parentOf(route: Route, chapterOf: (id: string) => Chapter | null): Route | null {
-  if (route.name === "levels" || route.name === "techniques") return HOME;
+  if (route.name === "levels" || route.name === "techniques" || route.name === "daily") return HOME;
   if (route.name === "play") {
     const chapter = chapterOf(route.id);
     return chapter ? { name: "levels", chapter } : HOME;

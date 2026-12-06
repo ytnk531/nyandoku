@@ -2,6 +2,7 @@ import { UNLOCK_ALL } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
 import { CATALOG, CHAPTERS, LADDER_METAS, metasForChapter, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
 import type { Chapter } from "./game/chapters.ts";
+import { dailyPool, pickSource } from "./game/daily.ts";
 import { switchChoice, type SwitchChoice } from "./game/switch-target.ts";
 import type { Puzzle } from "./game/types.ts";
 import { logPlay, type PuzzleRef } from "./playlog.ts";
@@ -112,4 +113,14 @@ export function shop(run: (file: SaveFile) => boolean, onSaved: () => void): boo
   });
   onSaved();
   return ok;
+}
+
+/** The ladder level today's puzzle is made from: fixed once opened, else picked for the day. */
+export function dailySourceId(save: SaveFile, day: string): string | null {
+  const fixed = save.daily[day]?.source;
+  if (fixed && metaById(fixed)) return fixed;
+  const cleared = clearedPuzzleIds(save);
+  const clearedSteps = LADDER_METAS.filter((meta) => cleared.has(meta.id)).map((meta) => ({ id: meta.id, step: meta.step }));
+  const first = LADDER_METAS.slice(0, 5).map((meta) => meta.id);
+  return pickSource(day, dailyPool(clearedSteps, first));
 }

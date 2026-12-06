@@ -15,11 +15,14 @@
   "feedback": { "installId": "", "outbox": [] },
   "settings": {},
   "lastPuzzleId": null,
-  "games": {}
+  "games": {},
+  "daily": { "2026-12-07": { "source": "hard-3", "clearedAt": "", "ms": 0 } }
 }
 ```
 
 `games` は途中の盤で、いまの問題IDのままです。残り煮干しは `lives`（最初は3）として同じ盤に残し、読み直しても戻りません。クリア記録とポイントと評価は安定IDのままです。
+
+`daily` は今日の1問の記録で、端末の暦の日付（YYYY-MM-DD）ごとに、もとにしたレベルの問題ID（`source`）とクリアを持ちます。今日の1問はクリア済みのレベルを回して色を替えた盤なので、はしごのクリアや開放には数えません。ポイントは `wallet.earnedLog` に `daily-<日付>` として残ります。途中の盤は `games["daily-<日付>"]` で、別の日を開くと前の日の盤は捨てます。
 
 ## 移行
 

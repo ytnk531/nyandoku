@@ -2,6 +2,7 @@ import aliasesData from "./data/puzzle-aliases.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
+import { dailyId, dailyPoints, isDailyId, streak, type DailyDay } from "./game/daily.ts";
 import { awardFor } from "./game/points.ts";
 import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
@@ -27,6 +28,7 @@ const KNOWN_TOP = new Set([
   "settings",
   "lastPuzzleId",
   "games",
+  "daily",
 ]);
 
 export type Settings = {
@@ -121,6 +123,8 @@ export type SaveFile = {
   settings: Settings;
   lastPuzzleId: string | null;
   games: Record<string, GameRecord>;
+  /** 今日の1問, by local day (YYYY-MM-DD): which ladder level it was made from, and the clear. */
+  daily: Record<string, DailyDay>;
 };
 
 export type LoadPlan = {
@@ -159,6 +163,7 @@ export function emptySave(now = new Date().toISOString()): SaveFile {
     settings: { ...DEFAULT_SETTINGS },
     lastPuzzleId: null,
     games: {},
+    daily: {},
   };
 }
 
@@ -186,6 +191,27 @@ export function clearedPuzzleIds(save: SaveFile, metas: readonly PuzzleMeta[] = 
 export function ratingFor(save: SaveFile, puzzleId: string, metas: readonly PuzzleMeta[] = CATALOG): RatingRecord | null {
   const stable = stablePuzzleId(puzzleId, metas);
   return save.ratings?.[stable] ?? save.ratings?.[puzzleId] ?? null;
+}
+
+/** Fixes today's source the first time it is opened, and drops boards of earlier days. */
+export function openDaily(save: SaveFile, day: string, source: string): DailyDay {
+  const today = dailyId(day);
+  for (const id of Object.keys(save.games)) if (isDailyId(id) && id !== today) delete save.games[id];
+  save.daily[day] ??= { source };
+  return save.daily[day];
+}
+
+/** Today's first clear: points by streak. Returns the points given (0 for a replay). */
+export function recordDailyClear(save: SaveFile, day: string, elapsedMs: number, now = new Date().toISOString()): number {
+  const entry = save.daily[day];
+  if (!entry || entry.clearedAt) return 0;
+  entry.clearedAt = now;
+  entry.ms = elapsedMs;
+  const points = dailyPoints(streak(save.daily, day));
+  save.wallet.points += points;
+  save.wallet.earnedLog.push({ puzzleId: dailyId(day), points, at: now });
+  save.updatedAt = now;
+  return points;
 }
 
 export function recordClear(
@@ -536,6 +562,7 @@ function normalizeCurrent(raw: Record<string, unknown>, now: string, ladder = tr
   save.settings = readSettings(raw.settings);
   save.lastPuzzleId = readId(raw.lastPuzzleId);
   save.games = readGames(raw.games);
+  save.daily = readDaily(raw.daily);
   const progress = asRecord(raw.progress);
   const cleared = asRecord(progress?.cleared) ?? asRecord(raw.cleared) ?? {};
   for (const [id, value] of Object.entries(cleared)) {
@@ -815,6 +842,23 @@ function filterSettings(raw: Record<string, unknown>): Partial<Settings> {
   if (typeof raw.autoMark === "boolean") settings.autoMark = raw.autoMark;
   if (typeof raw.autoMarkGivens === "boolean") settings.autoMarkGivens = raw.autoMarkGivens;
   return settings;
+}
+
+function readDaily(value: unknown): Record<string, DailyDay> {
+  const raw = asRecord(value);
+  if (!raw) return {};
+  const days: Record<string, DailyDay> = {};
+  for (const [day, value] of Object.entries(raw)) {
+    const item = asRecord(value);
+    if (!item || typeof item.source !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    days[day] = {
+      ...item,
+      source: item.source,
+      ...(typeof item.clearedAt === "string" ? { clearedAt: item.clearedAt } : {}),
+      ...(typeof item.ms === "number" ? { ms: item.ms } : {}),
+    } as DailyDay;
+  }
+  return days;
 }
 
 function readGames(value: unknown): Record<string, GameRecord> {
