@@ -123,3 +123,19 @@ test("ブラウザがインストールを勧められるときは、設定か�
   // Each offer can prompt once.
   await expect(page.getByTestId("install-app")).toHaveCount(0);
 });
+
+test("アプリのコードが届くまで、真っ白ではなくねこと名前を出し、届いたら差しかえる", async ({ page }) => {
+  await skipIntros(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/#/", { waitUntil: "commit" });
+  await expect(page.getByTestId("boot-splash")).toBeVisible();
+  await expect(page.getByTestId("boot-splash")).toContainText("にゃんどく");
+  release();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect(page.getByTestId("boot-splash")).toHaveCount(0);
+});
