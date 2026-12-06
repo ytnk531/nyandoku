@@ -1,3 +1,4 @@
+import { InstallButton } from "./InstallButton.tsx";
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ahaFor } from "../game/aha.ts";
@@ -905,6 +906,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
               <p data-testid="daily-streak" className="text-center text-sm font-black text-[#e07a5f]">
                 {`連続${daily.streak}日`}・また明日
               </p>
+            ) : null}
+            {daily && !playing ? (
+              // A return hook at the moment the player has just finished today's puzzle.
+              <InstallButton
+                label="ホーム画面に置いて、明日もすぐ開く"
+                testId="daily-install"
+                className="h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]"
+              />
             ) : null}
             <div className="flex gap-2">
               {daily ? (

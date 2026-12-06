@@ -42,3 +42,31 @@ test("今日の1問をホームから遊び、クリアすると連続日数と�
   // A ladder clear is not counted: level 1 is still the one to start.
   await expect(page.getByTestId("continue-level")).toContainText("レベル 1");
 });
+
+test("ブラウザがインストールを勧められるとき、今日の1問のクリア後にホーム画面に置くボタンが出る", async ({ page }) => {
+  await skipIntros(page);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/#/daily");
+  await expect(page.getByRole("heading", { name: "今日の1問" })).toBeVisible();
+  const day = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  const daily = dailyPuzzle(day, all.find((p) => p.id === pickSource(day, LADDER.slice(0, 5)))!);
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt") as Event & { prompt: () => Promise<void> };
+    event.prompt = async () => {
+      (window as unknown as { prompted: boolean }).prompted = true;
+    };
+    window.dispatchEvent(event);
+  });
+  await expect(page.getByTestId("daily-install")).toHaveCount(0);
+  await placeSolution(page, daily);
+  await finishCelebration(page);
+  const install = page.getByTestId("daily-install");
+  await expect(install).toHaveText("ホーム画面に置いて、明日もすぐ開く");
+  await page.screenshot({ path: artifactShot("daily-install.png") });
+  await install.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);
+  await expect(install).toHaveCount(0);
+});
