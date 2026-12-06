@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { CHAPTERS } from "../src/game/chapters.ts";
 import { newTechniques } from "../src/game/technique-intro.ts";
+import { dailyPuzzle, pickSource } from "../src/game/daily.ts";
 import { finishCelebration, hashOf, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
 import type { Skip } from "./seen.ts";
 
@@ -88,6 +89,21 @@ export const SCENES: Scene[] = [
   },
   { name: "手筋集", covers: ["route:techniques"], open: (page) => visit(page, "/#/techniques") },
   { name: "今日の1問", covers: ["route:daily"], open: (page) => visitPlay(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
+  {
+    name: "今日の1問 クリア",
+    open: async (page) => {
+      // A fresh player: today's source is then picked from the first levels, as daily.spec.ts does.
+      await visitPlay(page, "/#/daily");
+      const day = await page.evaluate(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      });
+      const daily = dailyPuzzle(day, byId(pickSource(day, LADDER.slice(0, 5))!));
+      await placeSolution(page, daily);
+      await finishCelebration(page);
+      await expect(page.getByTestId("daily-streak")).toBeVisible();
+    },
+  },
   { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visitPlay(page, `/#/play/${first.id}`) },
   { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visitPlay(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
   { name: "プレイ 色に文字", open: (page) => visitPlay(page, `/#/play/${largest.id}`, saveWith(LADDER, { settings: { regionLetters: true } })) },
@@ -151,6 +167,17 @@ export const SCENES: Scene[] = [
       await visit(page, `/#/play/${first.id}`);
       await placeSolution(page, first);
       await finishCelebration(page);
+    },
+  },
+  {
+    // 11 clears, then the 13th level: no goal close by, so the clear screen points to today's puzzle.
+    name: "クリア 今日の1問へのおすすめ",
+    open: async (page) => {
+      const target = byId(LADDER[12]!);
+      await visitPlay(page, `/#/play/${target.id}`, saveWith(LADDER.slice(0, 11)));
+      await placeSolution(page, target);
+      await finishCelebration(page);
+      await expect(page.getByTestId("daily-nudge")).toBeVisible();
     },
   },
   {

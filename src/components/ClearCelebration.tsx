@@ -66,7 +66,7 @@ export function ClearCelebration({ elapsed, burstAt, titleAt, fancy, reduced, se
           >
             クリア！
             {points > 0 ? (
-              <span data-testid="clear-points" className="mt-1 block text-center text-lg text-[#e07a5f]">
+              <span data-testid="clear-points" className="mt-1 block text-center text-lg text-[#b84f33]">
                 +{points}
               </span>
             ) : null}

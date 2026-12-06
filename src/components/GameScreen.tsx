@@ -945,7 +945,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                           クリアタイム {formatTime(shown)}
                         </p>
                         {ahaCount > 0 ? (
-                          <p className="mt-0.5 text-xs font-black text-[#b7791f]" data-testid="clear-aha">
+                          <p className="mt-0.5 text-xs font-black text-[#96610f]" data-testid="clear-aha">
                             ひらめき {ahaCount}回
                           </p>
                         ) : null}
@@ -1003,7 +1003,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
               </p>
             ) : null}
             {dailyPending && !playing && !daily && onDaily ? (
-              <button type="button" data-testid="daily-nudge" className="mx-auto min-h-6 text-center text-[11px] font-black leading-4 text-[#c4553a] underline underline-offset-2" onClick={onDaily}>
+              <button type="button" data-testid="daily-nudge" className="mx-auto min-h-6 text-center text-[11px] font-black leading-4 text-[#b04a30] underline underline-offset-2" onClick={onDaily}>
                 今日の1問がまだです。ひと息つきに行く
               </button>
             ) : null}
@@ -1028,7 +1028,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
               />
             )}
             {daily && !playing ? (
-              <p data-testid="daily-streak" className="text-center text-sm font-black text-[#e07a5f]">
+              <p data-testid="daily-streak" className="text-center text-sm font-black text-[#b04a30]">
                 {`連続${daily.streak}日`}・また明日
               </p>
             ) : null}
