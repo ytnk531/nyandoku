@@ -12,6 +12,7 @@ import { skipIntros } from "./seen.ts";
  * of parts, so a new screen or dialog only needs a line in SCENES (e2e/scenes.ts).
  */
 const VIEWPORTS = [
+  { width: 280, height: 500 },
   { width: 320, height: 568 },
   { width: 360, height: 640 },
   { width: 412, height: 915 },
