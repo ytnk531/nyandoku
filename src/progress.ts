@@ -124,3 +124,19 @@ export function dailySourceId(save: SaveFile, day: string): string | null {
   const first = LADDER_METAS.slice(0, 5).map((meta) => meta.id);
   return pickSource(day, dailyPool(clearedSteps, first));
 }
+
+/**
+ * Clears still needed before the ladder opens more levels, or null when nothing is left to
+ * open. A visible goal close at hand keeps people going (the goal-gradient effect), and the
+ * long chapters otherwise give no sense of distance.
+ */
+export function clearsToNextUnlock(save: SaveFile): number | null {
+  const total = LADDER_METAS.length;
+  const done = clearedPuzzleIds(save).size;
+  const open = openSteps(save);
+  if (open >= total) return null;
+  for (let more = 1; more <= 10; more += 1) {
+    if (openLevelCount(total, done + more, UNLOCK_ALL, save.progress.ladderFloor ?? 0) > open) return more;
+  }
+  return null;
+}

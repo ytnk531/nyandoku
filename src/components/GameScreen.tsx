@@ -14,7 +14,7 @@ import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/r
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
 import { isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
-import { metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
+import { clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
@@ -593,6 +593,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
 
   const newly = report.solved && !wasCleared && !daily ? opensOnClear(save, puzzle.id) : 0;
   const upcoming = daily ? undefined : nextMeta(puzzle.id);
+  const toUnlock = report.solved && !daily ? clearsToNextUnlock(save) : null;
   const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
   const gained = daily ? (report.solved ? daily.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
@@ -740,6 +741,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
             {!playing && newly > 0 ? (
               <p data-testid="unlocked-note" className="text-center text-[11px] font-bold leading-4 text-[#23735a]">
                 新たに{newly}個のレベルが解放されました。
+              </p>
+            ) : null}
+            {!playing && !daily && newly === 0 && toUnlock !== null ? (
+              <p data-testid="next-unlock" className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
+                あと{toUnlock}面クリアで、次の10レベルが開きます。
               </p>
             ) : null}
             {!playing && !upcomingOpen && !daily ? (

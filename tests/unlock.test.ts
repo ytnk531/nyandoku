@@ -29,3 +29,17 @@ describe("unlock all", () => {
     expect(scripts.scripts["build:stg"]).toContain("VITE_NYANDOKU_ENV=staging");
   });
 });
+
+describe("clears to the next unlock", () => {
+  it("counts down to the next 10 and stops when all are open", async () => {
+    const { clearsToNextUnlock } = await import("../src/progress.ts");
+    const { emptySave } = await import("../src/storage.ts");
+    const { LADDER_METAS } = await import("../src/game/catalog.ts");
+    const save = emptySave();
+    expect(clearsToNextUnlock(save)).toBe(10);
+    for (const meta of LADDER_METAS.slice(0, 7)) save.progress.cleared[meta.hash] = { firstClearedAt: "2026-12-06T00:00:00.000Z" };
+    expect(clearsToNextUnlock(save)).toBe(3);
+    save.progress.ladderFloor = LADDER_METAS.length;
+    expect(clearsToNextUnlock(save)).toBeNull();
+  });
+});
