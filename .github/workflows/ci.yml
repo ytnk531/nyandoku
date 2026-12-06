@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release-note check below reads the pushed commits' messages.
+          fetch-depth: 50
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,6 +35,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run check
+      # A commit marked Experience-Change needs its Release-Note. release prod checks this too,
+      # but finding it there blocks production for everyone; here it fails the push that lacks it.
+      - name: Release notes for the pushed commits
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then since="$BEFORE"; else since="HEAD~1"; fi
+          npx tsx scripts/release-gate.ts --since="$since" --until=HEAD
 
   # Split in two shards that run side by side (CI's 2-core runner gets nothing from a second
   # worker). Spread the files with `npx playwright test --list` if one shard grows much longer.
