@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { releaseNoteIds } from "../src/release/notes.ts";
+import { retryAfterMs, testsVerdict, type Job } from "./deploy-plan.ts";
 
 const SITES = ["nyandoku", "nyandoku-dev", "nyandoku-stg"] as const;
 type Site = (typeof SITES)[number];
@@ -67,7 +68,7 @@ for (let attempt = 1; ; attempt += 1) {
     await verifyLive(site as Site);
     break;
   }
-  const waitMs = response.status === 429 ? retryAfterMs(response, body) : null;
+  const waitMs = response.status === 429 ? retryAfterMs(response.headers.get("retry-after"), body) : null;
   if (waitMs === null || Date.now() - started + waitMs > MAX_WAIT_MS) {
     console.error(`deploy failed: HTTP ${response.status}`);
     console.error(safe.slice(0, 400));
@@ -135,12 +136,9 @@ async function testsOf(commit: string): Promise<"passed" | "failed" | "running" 
   const runs = (await api(`actions/runs?head_sha=${commit}&event=push&per_page=5`))?.workflow_runs as { id: number; name: string }[] | undefined;
   const run = runs?.find((item) => item.name === "ci");
   if (!run) return runs ? "running" : "unknown";
-  const jobs = (await api(`actions/runs/${run.id}/jobs?per_page=50`))?.jobs as { name: string; status: string; conclusion: string | null }[] | undefined;
+  const jobs = (await api(`actions/runs/${run.id}/jobs?per_page=50`))?.jobs as Job[] | undefined;
   if (!jobs) return "unknown";
-  const tests = jobs.filter((job) => job.name === "checks" || job.name.startsWith("e2e"));
-  if (tests.length === 0) return "running";
-  if (tests.some((job) => job.status === "completed" && job.conclusion !== "success" && job.conclusion !== "skipped")) return "failed";
-  return tests.every((job) => job.status === "completed") ? "passed" : "running";
+  return testsVerdict(jobs);
 }
 
 /**
@@ -176,19 +174,6 @@ async function verifyLive(name: Site) {
     process.exit(1);
   }
   console.log(`verified ${origin}: release.json ${sha.slice(0, 12)}, page and ${assets.length} assets 200`);
-}
-
-/** The wait a 429 asks for: the Retry-After header, else the JSON body's retry_after, in ms. */
-function retryAfterMs(response: Response, body: string): number {
-  const header = Number(response.headers.get("retry-after"));
-  if (Number.isFinite(header) && header > 0) return header * 1000 + 5_000;
-  try {
-    const seconds = Number((JSON.parse(body) as { retry_after?: number }).retry_after);
-    if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000 + 5_000;
-  } catch {
-    // not JSON
-  }
-  return 5 * 60_000;
 }
 
 function sleep(ms: number) {
