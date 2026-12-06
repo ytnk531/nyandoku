@@ -106,3 +106,12 @@ export async function expectClearedAndNext(page: Page, puzzle: Puzzle, total: nu
   await expect(page.getByRole("heading", { name: levelTitle({ difficulty: puzzle.difficulty, level: puzzle.level + 1 }), exact: true })).toBeVisible();
   await expect(page.getByTestId("board")).toBeVisible();
 }
+
+/** Turn off "自動で×" so a test sees only the cells it taps. */
+export async function autoMarkOff(page: Page) {
+  await page.getByRole("button", { name: "設定" }).click();
+  const row = page.getByRole("button", { name: /自動で×/ });
+  if ((await row.getAttribute("aria-pressed")) === "true") await row.click();
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "とじる" }).click();
+}

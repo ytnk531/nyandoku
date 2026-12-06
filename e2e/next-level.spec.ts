@@ -22,7 +22,7 @@ for (const viewport of viewports) {
     });
     const page = await context.newPage();
     await page.addInitScript(() => {
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-auto-mark");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
       localStorage.setItem("nyandoku-rules-seen", "1");
     });

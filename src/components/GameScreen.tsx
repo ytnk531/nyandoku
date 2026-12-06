@@ -251,21 +251,22 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     pendingTap.current = null;
   }
 
-  function remember(change: Change, taps: 1 | 2, message: string) {
+  function remember(changes: Change[], taps: 1 | 2, message: string) {
     ensureTimer();
     setHint(null);
     setStatus(message);
+    const change = changes[0]!;
     if (taps === 1) {
-      setHistory((current) => [...current, [change]].slice(-200));
+      setHistory((current) => [...current, changes].slice(-200));
       return;
     }
     setHistory((current) => {
       const last = current[current.length - 1];
       const entry = last?.[0];
       if (last?.length === 1 && entry && entry.index === change.index && entry.prev === change.prev) {
-        return [...current.slice(0, -1), [change]];
+        return [...current.slice(0, -1), changes];
       }
-      return [...current, [change]].slice(-200);
+      return [...current, changes].slice(-200);
     });
   }
 
@@ -274,12 +275,13 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     const wrong = placed === "cat" && puzzle.solution[Math.floor(index / puzzle.size)] !== index % puzzle.size;
     const applied = settleTap(before, taps, livesRef.current, wrong);
     const change = { index, prev: before, next: applied.cell };
-    writeCells([change]);
+    const extras = applied.cell === "cat" && save.settings.autoMark ? autoMarks(puzzle, userRef.current, index) : [];
+    writeCells([change, ...extras]);
     const ref = playRef(puzzle);
     if (applied.lostLife) logPlay(ref, "l", index);
     logPlay(ref, applied.cell === "cat" ? "c" : applied.cell === "mark" ? "x" : "e", index);
     if (applied.lostLife && applied.lives <= 0) logPlay(ref, "g");
-    remember(change, taps, applied.lostLife ? lostMessage(puzzle, index, applied.lives) : actionMessage(puzzle, index, applied.cell));
+    remember([change, ...extras], taps, applied.lostLife ? lostMessage(puzzle, index, applied.lives) : actionMessage(puzzle, index, applied.cell));
     if (applied.lostLife) {
       livesRef.current = applied.lives;
       setLives(applied.lives);
@@ -290,6 +292,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     if (applied.cell === "cat") {
       primeCheerAudio();
       life.noticeCat(index, placedCats(puzzle, userRef.current));
+      if (extras.length > 0) life.noticeMarks(extras.map((item) => item.index));
     } else if (applied.cell === "mark") {
       life.noticeMarks([index]);
     } else {
@@ -828,6 +831,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               遊び方
             </button>
             <div className="mt-3 grid gap-2">
+              <SettingRow label="自動で×" detail="ねこを置くと、置けないマスに×" pressed={save.settings.autoMark} onClick={() => onSettings({ autoMark: !save.settings.autoMark })} />
               <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
               <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
             </div>
@@ -898,12 +902,12 @@ function LevelRating({ puzzleId, save, onRated }: { puzzleId: string; save: Save
 
 function SettingRow({ label, detail, pressed, onClick }: { label: string; detail: string; pressed: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-pressed={pressed} className="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[#f0e4dc]" onClick={onClick}>
+    <button type="button" aria-pressed={pressed} className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[#f0e4dc]" onClick={onClick}>
       <span>
         <span className="block text-sm font-black">{label}</span>
         <span className="block text-xs font-bold text-[#7a635c]">{detail}</span>
       </span>
-      <span className={`rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#23735a]" : "bg-[#f3eeeb] text-[#8b746d]"}`}>{pressed ? "オン" : "オフ"}</span>
+      <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#23735a]" : "bg-[#f3eeeb] text-[#8b746d]"}`}>{pressed ? "オン" : "オフ"}</span>
     </button>
   );
 }
@@ -1215,4 +1219,23 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
       </button>
     </div>
   );
+}
+
+/** Empty cells that a cat on `index` rules out: its row, column, color, and the 8 around it. */
+function autoMarks(puzzle: Puzzle, user: readonly CellUser[], index: number): Change[] {
+  const size = puzzle.size;
+  const row = Math.floor(index / size);
+  const col = index % size;
+  const region = puzzle.regions[index];
+  const given = new Set(puzzle.givens);
+  const out: Change[] = [];
+  user.forEach((cell, other) => {
+    if (other === index || cell !== "empty" || given.has(other)) return;
+    const r = Math.floor(other / size);
+    const c = other % size;
+    if (r === row || c === col || puzzle.regions[other] === region || (Math.abs(r - row) <= 1 && Math.abs(c - col) <= 1)) {
+      out.push({ index: other, prev: "empty", next: "mark" });
+    }
+  });
+  return out;
 }

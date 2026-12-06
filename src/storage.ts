@@ -34,6 +34,8 @@ export type Settings = {
   conflicts: boolean;
   vibrate: boolean;
   sound: boolean;
+  /** Put × on every empty cell a new cat rules out. */
+  autoMark: boolean;
 };
 
 export type Change = {
@@ -130,6 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   conflicts: true,
   vibrate: true,
   sound: true,
+  autoMark: true,
 };
 
 export function emptySave(now = new Date().toISOString()): SaveFile {
@@ -750,7 +753,7 @@ function readEquipped(value: unknown): Equipped {
 
 function readSettings(value: unknown): Settings {
   const raw = asRecord(value) ?? {};
-  return keepUnknown({ ...DEFAULT_SETTINGS, ...filterSettings(raw) } as Settings, raw, new Set(["shade", "conflicts", "vibrate", "sound"]));
+  return keepUnknown({ ...DEFAULT_SETTINGS, ...filterSettings(raw) } as Settings, raw, new Set(["shade", "conflicts", "vibrate", "sound", "autoMark"]));
 }
 
 function filterSettings(raw: Record<string, unknown>): Partial<Settings> {
@@ -759,6 +762,7 @@ function filterSettings(raw: Record<string, unknown>): Partial<Settings> {
   if (typeof raw.conflicts === "boolean") settings.conflicts = raw.conflicts;
   if (typeof raw.vibrate === "boolean") settings.vibrate = raw.vibrate;
   if (typeof raw.sound === "boolean") settings.sound = raw.sound;
+  if (typeof raw.autoMark === "boolean") settings.autoMark = raw.autoMark;
   return settings;
 }
 

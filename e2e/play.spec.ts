@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { touchTap } from "./helpers.ts";
+import { autoMarkOff, touchTap } from "./helpers.ts";
 import { docShot } from "./shots.ts";
 
 const PUZZLES = [
@@ -109,6 +109,7 @@ test("locks levels beyond the first ten", async ({ page }) => {
 });
 
 test("touch drag marks the cell where the finger starts", async ({ page }) => {
+  await autoMarkOff(page);
   await page.getByTestId("reset").click();
   const run = await emptyRun(page, 6);
   const cells = run.slice(0, 3).map((id) => page.getByTestId(id));
@@ -192,7 +193,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-auto-mark");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
@@ -363,4 +364,17 @@ test("新しい手筋が初めて出る問題で、図つきの紹介が1度だ�
   const seen = await page.evaluate(() => JSON.parse(localStorage.getItem("nyandoku-techniques-seen") ?? "[]") as string[]);
   expect(seen).toContain(first);
   await page.waitForLoadState("networkidle");
+});
+
+test("自動で×: ねこを置くと、置けなくなった空きマスに×が付き、戻すで一緒に消える", async ({ page }) => {
+  await page.getByTestId("reset").click();
+  const catId = await emptySolution(page, normal);
+  const neighbor = await neighborId(page, catId);
+  await expect(page.getByTestId(neighbor)).toHaveAttribute("data-state", "empty");
+  await touchTap(page, catId, 2);
+  await expect(page.getByTestId(catId)).toHaveAttribute("data-state", "cat");
+  await expect(page.getByTestId(neighbor)).toHaveAttribute("data-state", "mark");
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId(catId)).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId(neighbor)).toHaveAttribute("data-state", "empty");
 });
