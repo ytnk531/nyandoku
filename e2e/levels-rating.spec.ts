@@ -18,4 +18,10 @@ test("レベル一覧で評価を直すとき、どのレベルかが見え、�
   await page.getByTestId("level-rating-close").click();
   await expect(page.getByTestId("level-rating")).toHaveCount(0);
   await expect(mark).toBeFocused();
+  // Escape closes it as well.
+  await mark.click();
+  await expect(page.getByTestId("level-rating")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("level-rating")).toHaveCount(0);
+  await expect(mark).toBeFocused();
 });

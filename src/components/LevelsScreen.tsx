@@ -1,5 +1,5 @@
 import { Check, Lock } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { CHAPTER_LABEL, CHAPTER_NOTE, CHAPTER_SHORT, chapterNumber, type Chapter } from "../game/chapters.ts";
 import { lockReason } from "../game/switch-target.ts";
@@ -29,6 +29,17 @@ export function LevelsScreen({ chapter, save, onBack, onChapter, onPick, onRated
     setEditingId(null);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="rating-mark-${id}"]`)?.focus());
   }
+  // Escape closes the rating panel too (unless a dialog is open: Escape is the dialog's).
+  useEffect(() => {
+    if (!editingId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("[role='dialog']")) return;
+      setEditingId(null);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="rating-mark-${editingId}"]`)?.focus());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editingId]);
   const editingStep = choices.find((choice) => choice.id === editingId)?.level ?? null;
   const editing = editingId ? <LevelRating puzzleId={editingId} step={editingStep} save={save} onRated={onRated} onClose={() => closeEditing(editingId)} /> : null;
 
