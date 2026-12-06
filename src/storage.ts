@@ -521,6 +521,11 @@ export function writeSave(save: SaveFile): void {
     shrinkPlayLog();
     kept = safeSetItem(STORAGE_KEY, json);
   }
+  if (!kept && hasStorage() && readBackups().length > 1) {
+    // Still full: the import undo steps go next, except the oldest (the save from before any import).
+    writeBackups(readBackups().slice(0, 1));
+    kept = safeSetItem(STORAGE_KEY, json);
+  }
   setSaveKept(kept);
   mirror(json);
 }
