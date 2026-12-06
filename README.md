@@ -48,6 +48,7 @@ npm run dev
 ```bash
 npm test          # ルール・唯一解・ヒント経路
 npm run check     # 難しさ・楽しさ・解きごたえが並びの条件を満たすか
+npx tsx scripts/human-report.ts  # 人の手筋の順で150問を解き直し、docs/human-techniques.md に書く
 npm run test:e2e  # 公開前の確認。ビルドしてから Pixel 7 サイズで通し、通信エラーとオフラインも見る
 NYANDOKU_E2E_ALL=1 npm run test:e2e  # 150問すべてに答えを置いてクリアまで進む
 npm run deploy    # test:e2e が通ってから公開する
