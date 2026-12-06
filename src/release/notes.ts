@@ -24,6 +24,7 @@ import dragEraseNote from "../../docs/release-notes/2026-12-06-drag-erase.json";
 import techniquesNote from "../../docs/release-notes/2026-12-06-techniques.json";
 import givenMarksNote from "../../docs/release-notes/2026-12-06-given-marks.json";
 import ladderNote from "../../docs/release-notes/2026-12-06-ladder.json";
+import colorShapesNote from "../../docs/release-notes/2026-12-06-color-shapes.json";
 
 export type ReleaseNote = {
   id: string;
@@ -32,7 +33,7 @@ export type ReleaseNote = {
   body: string[];
 };
 
-export const RELEASE_NOTES: readonly ReleaseNote[] = [clearNote, softerCat, spriteCat, nextTap, conflictNote, avatarsNote, ratingsNote, clearBannerNote, accessoriesNote, fiftyNote, doubleTapNote, livesNote, lookNote, clearerNote, marksNote, switchNote, thoughtfulNote, keyTechniqueNote, teachingHintNote, autoMarkNote, ultraRampNote, screensNote, dragEraseNote, techniquesNote, givenMarksNote, ladderNote];
+export const RELEASE_NOTES: readonly ReleaseNote[] = [clearNote, softerCat, spriteCat, nextTap, conflictNote, avatarsNote, ratingsNote, clearBannerNote, accessoriesNote, fiftyNote, doubleTapNote, livesNote, lookNote, clearerNote, marksNote, switchNote, thoughtfulNote, keyTechniqueNote, teachingHintNote, autoMarkNote, ultraRampNote, screensNote, dragEraseNote, techniquesNote, givenMarksNote, ladderNote, colorShapesNote];
 
 export function releaseNoteIds(): string[] {
   return RELEASE_NOTES.map((note) => note.id);

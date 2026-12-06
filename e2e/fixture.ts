@@ -27,7 +27,7 @@ export const test = base.extend({
       problems.push(`HTTP ${response.status()} ${response.url()}`);
     });
     if (!testInfo.title.includes("新しくなった")) {
-      await page.addInitScript(() => localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder"));
+      await page.addInitScript(() => localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes"));
     }
     if (!testInfo.title.includes("手筋")) {
       await page.addInitScript(() => localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"])));

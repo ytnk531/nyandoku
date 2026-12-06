@@ -98,7 +98,7 @@ test("3パックの頃の保存を開いても、クリア・ポイント・ね�
   await page.addInitScript(
     (payload) => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
       if (!localStorage.getItem("nyandoku-save-v3")) localStorage.setItem("nyandoku-save-v3", payload);
     },

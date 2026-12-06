@@ -288,7 +288,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   });
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     localStorage.setItem("nyandoku-save-v3", payload);
   }, saveWith(LADDER.slice(0, 30)));

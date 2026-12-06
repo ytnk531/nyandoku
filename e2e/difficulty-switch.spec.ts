@@ -11,7 +11,7 @@ test("ホームから2タップで別の章の問題が開き、360×640でも44
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   await page.goto("/");
