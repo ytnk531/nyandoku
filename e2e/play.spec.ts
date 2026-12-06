@@ -160,7 +160,7 @@ test("locks levels beyond the first ten", async ({ page }) => {
   await expect(page.getByTestId("levels-screen")).toBeVisible();
 });
 
-test("touch drag marks the cell where the finger starts", async ({ page }) => {
+test("touch drag marks from an empty cell and erases from a ×", async ({ page }) => {
   await autoMarkOff(page);
   await page.getByTestId("reset").click();
   const run = await emptyRun(page, 6);
@@ -195,10 +195,19 @@ test("touch drag marks the cell where the finger starts", async ({ page }) => {
   const marked = await center(page, markedId);
   await page.touchscreen.tap(marked.x, marked.y);
   await expect(page.getByTestId(markedId)).toHaveAttribute("data-state", "mark");
-  await touchDrag(page, [marked, await center(page, nextId)]);
+  await touchDrag(page, [await center(page, nextId), marked]);
   await expect(page.getByTestId(markedId)).toHaveAttribute("data-state", "mark");
   await expect(page.getByTestId(nextId)).toHaveAttribute("data-state", "mark");
   await expect(page.getByTestId("status")).toContainText("1マスに×印を付けました。");
+
+  // A stroke that starts on a × erases the ×s it crosses.
+  await touchDrag(page, [marked, await center(page, nextId)]);
+  await expect(page.getByTestId(markedId)).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId(nextId)).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId("status")).toContainText("2マスの×印を消しました。");
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId(markedId)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId(nextId)).toHaveAttribute("data-state", "mark");
 
   const neighbor = await neighborId(page, catId);
   await touchDrag(page, [await center(page, catId), await center(page, neighbor)]);
@@ -245,7 +254,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-drag-erase");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));

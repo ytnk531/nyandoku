@@ -11,7 +11,7 @@ test("ホームから2タップで別難易度の問題が開き、360×640で�
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-screens");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-drag-erase");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   await page.goto("/");

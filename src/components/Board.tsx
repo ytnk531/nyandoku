@@ -15,6 +15,8 @@ type BoardProps = {
   /** Step 1 lights `focus` and dims the rest; step 2 also rings `targets`. */
   hint: BoardHint | null;
   preview: ReadonlySet<number>;
+  /** What the preview cells will become: × on empty cells, or empty on × cells. */
+  previewMode?: "mark" | "erase";
   cheer?: { smiled: ReadonlySet<number>; hopping: ReadonlySet<number> } | null;
   moods?: ReadonlyMap<number, CatLook & { replay?: number }> | null;
   shakeIndex?: number | null;
@@ -25,7 +27,7 @@ type BoardProps = {
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
 };
 
-export function Board({ puzzle, user, conflicts, hint, preview, cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
@@ -50,7 +52,9 @@ export function Board({ puzzle, user, conflicts, hint, preview, cheer = null, mo
         const row = Math.floor(index / puzzle.size);
         const col = index % puzzle.size;
         const stored: VisualState = given.has(index) ? "given" : (user[index] ?? "empty");
-        const state: VisualState = preview.has(index) && stored === "empty" ? "mark" : stored;
+        const previewed = preview.has(index);
+        const state: VisualState =
+          previewed && previewMode === "mark" && stored === "empty" ? "mark" : previewed && previewMode === "erase" && stored === "mark" ? "empty" : stored;
         const conflict = (state === "cat" || state === "given") && conflicts.has(index);
         const hinted = targets.has(index);
         const dimmed = focus !== null && !focus.has(index);

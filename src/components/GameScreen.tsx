@@ -36,12 +36,16 @@ type GameScreenProps = {
   onOpenSettings: () => void;
 };
 
+type StrokeMode = "mark" | "erase";
+
 type Drag = {
   pointerId: number;
   origin: number;
   /** Cells the finger has crossed. Empty when the press cannot start a paint. */
   path: number[];
   paintable: boolean;
+  /** "erase" when the press starts on a ×: the stroke clears the ×s it crosses instead of adding them. */
+  mode: StrokeMode;
 };
 
 export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, onClear, onRated, onOpenSettings }: GameScreenProps) {
@@ -58,6 +62,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   const [shakeToken, setShakeToken] = useState(0);
   const [hintView, setHint] = useState<{ data: Hint; step: 1 | 2 } | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
+  const [previewMode, setPreviewMode] = useState<StrokeMode>("mark");
   const [status, setStatus] = useState(() => openingStatus(puzzle, initial.history.length > 0 || initial.user.some((cell) => cell !== "empty")));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
   const [cheerFor, setCheerFor] = useState<string | null>(null);
@@ -300,9 +305,10 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     pendingTap.current = { index, before, at: now, timer };
   }
 
-  function canPaint(index: number): boolean {
+  function canPaint(index: number, mode: StrokeMode): boolean {
     if (report.solved || puzzle.givens.includes(index)) return false;
-    return (userRef.current[index] ?? "empty") !== "cat";
+    const cell = userRef.current[index] ?? "empty";
+    return mode === "erase" ? cell === "mark" : cell !== "cat";
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -320,20 +326,23 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
       /* The pointer may already be gone. The gesture still completes on pointerup. */
     }
     life.touch();
-    const paintable = canPaint(index);
-    drag.current = { pointerId: event.pointerId, origin: index, path: paintable ? [index] : [], paintable };
-    setPreview(paintable ? new Set([index]) : new Set());
+    const mode: StrokeMode = (userRef.current[index] ?? "empty") === "mark" ? "erase" : "mark";
+    const paintable = canPaint(index, mode);
+    drag.current = { pointerId: event.pointerId, origin: index, path: paintable ? [index] : [], paintable, mode };
+    setPreviewMode(mode);
+    // A lone press on a × must still look like a ×: it may be the first half of a double tap.
+    setPreview(paintable && mode === "mark" ? new Set([index]) : new Set());
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId || !current.paintable || !boardRef.current) return;
     const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
-    if (index === null || !canPaint(index)) return;
+    if (index === null || !canPaint(index, current.mode)) return;
     const found = current.path.indexOf(index);
     if (found === current.path.length - 1) return;
     current.path = found >= 0 ? current.path.slice(0, found + 1) : [...current.path, index];
-    setPreview(new Set(current.path));
+    setPreview(current.mode === "erase" && current.path.length <= 1 ? new Set() : new Set(current.path));
   }
 
   function finishDrag(event: ReactPointerEvent<HTMLDivElement>, commitStroke: boolean) {
@@ -350,6 +359,10 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
       return;
     }
     cancelPending();
+    if (current.mode === "erase") {
+      eraseStroke(current.path);
+      return;
+    }
     const changes: Change[] = [];
     for (const index of current.path) {
       if (puzzle.givens.includes(index)) continue;
@@ -365,6 +378,19 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     for (const change of changes) logPlay(playRef(puzzle), "x", change.index);
     life.noticeMarks(changes.map((change) => change.index));
     commit(changes, `${changes.length}マスに×印を付けました。`);
+  }
+
+  function eraseStroke(path: number[]) {
+    const changes: Change[] = [];
+    for (const index of path) {
+      if (puzzle.givens.includes(index) || (userRef.current[index] ?? "empty") !== "mark") continue;
+      changes.push({ index, prev: "mark", next: "empty" });
+    }
+    if (changes.length === 0) return;
+    writeCells(changes);
+    for (const change of changes) logPlay(playRef(puzzle), "e", change.index);
+    life.touch();
+    commit(changes, `${changes.length}マスの×印を消しました。`);
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
@@ -511,6 +537,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                       conflicts={conflictSet}
                       hint={hintView ? { targets: hintView.step === 2 ? hintView.data.targets : [], focus: hintView.step === 2 ? hintView.data.focus : hintView.data.lookFocus, becomes: hintView.data.becomes } : null}
                       preview={preview}
+                      previewMode={previewMode}
                       moods={moods}
                       cheer={playing ? { smiled, hopping } : null}
                       shakeIndex={shakeIndex}
