@@ -160,3 +160,15 @@ test("ホーム画面のアプリの色（バーと起動画面）がページ�
   expect(toRgb(manifest.theme_color)).toBe(background);
   expect(toRgb(manifest.background_color)).toBe(background);
 });
+
+test.describe("タッチの画面", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test("文字を入れる欄は 16px 以上（iOS が入力のたびに画面を拡大しない）", async ({ page }) => {
+    await skipIntros(page);
+    await page.goto("/#/");
+    await page.getByTestId("settings").click();
+    await page.getByTestId("save-import-open").click();
+    const size = await page.getByTestId("save-import-text").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(size).toBeGreaterThanOrEqual(16);
+  });
+});

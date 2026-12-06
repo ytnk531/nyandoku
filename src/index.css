@@ -36,6 +36,15 @@ button {
   user-select: none;
 }
 
+/* iOS Safari zooms the whole page in when a text field under 16px gets focus, and stays zoomed.
+   On touch screens, text fields use 16px. */
+@media (pointer: coarse) {
+  input:not([type="file"]),
+  textarea:not([readonly]) {
+    font-size: 16px;
+  }
+}
+
 img {
   /* No "save image" menu or drag ghost when a finger rests on a cat. */
   -webkit-touch-callout: none;
