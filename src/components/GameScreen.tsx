@@ -13,7 +13,6 @@ import { UNLOCK_ALL } from "../env.ts";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { flushOutbox } from "../feedback/flush.ts";
 import { buyAccessory, buyAvatar, clearedPuzzleIds, freshUser, isCleared, lastPlayedId, ratingFor, recordFor, recordRating, selectAvatar, stablePuzzleId, toggleAccessory, updateSave, type Change, type RatingValue, type SaveFile, type Settings } from "../storage.ts";
-import { paintFor } from "../game/palette.ts";
 import { switchChoice, type SwitchChoice } from "../game/switch-target.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
@@ -664,13 +663,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           <>
           <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
             <div className={showClear ? "board-fit" : "relative mx-auto w-full"}>
-              {showClear ? (
-                <span className="sr-only" data-testid="progress">
-                  {report.catCount}/{puzzle.size}
-                </span>
-              ) : (
-                <RegionCats puzzle={puzzle} user={user} catCount={report.catCount} />
-              )}
+              <span className="sr-only" data-testid="progress">
+                {report.catCount}/{puzzle.size}
+              </span>
               <div className="relative rounded-[22px] bg-white px-1.5 pt-2 pb-1.5 shadow-[0_8px_20px_rgba(120,80,60,0.08)]">
                 <div className="relative">
                   <div className={showBanner || over ? "brightness-[0.72] blur-[1.5px]" : undefined}>
@@ -1032,50 +1027,6 @@ function DifficultySwitch({ current, onPick }: { current: Difficulty; onPick: (d
           </button>
         );
       })}
-    </div>
-  );
-}
-
-// The cat row is an ordinary row above the board card: it takes its own height in the page flow,
-// so it can't run into the rule strip or the cells at any screen size.
-const REGION_CAT_WIDTH = 60; // % of the row's width, shared by all cats
-
-function RegionCats({ puzzle, user, catCount }: { puzzle: Puzzle; user: readonly CellUser[]; catCount: number }) {
-  const paints = paintFor(puzzle);
-  const given = new Set(puzzle.givens);
-  const placed = Array.from({ length: puzzle.size }, () => false);
-  for (let index = 0; index < puzzle.regions.length; index += 1) {
-    const state = given.has(index) ? "given" : (user[index] ?? "empty");
-    if (state === "cat" || state === "given") placed[puzzle.regions[index]!] = true;
-  }
-  return (
-    <div data-testid="progress" className="pointer-events-none mb-1 flex items-end justify-center">
-      <span className="sr-only">
-        {catCount}/{puzzle.size}
-      </span>
-      {paints.map((paint, region) => (
-        <span
-          key={paint.color}
-          data-region={region}
-          data-placed={placed[region] ? "true" : "false"}
-          aria-hidden="true"
-          className="block shrink-0"
-          style={{
-            width: `${REGION_CAT_WIDTH / puzzle.size}%`,
-            aspectRatio: "100 / 110",
-            backgroundColor: paint.color,
-            opacity: placed[region] ? 1 : 0.38,
-            maskImage: "url(/cats/head-silhouette.png)",
-            WebkitMaskImage: "url(/cats/head-silhouette.png)",
-            maskSize: "contain",
-            WebkitMaskSize: "contain",
-            maskRepeat: "no-repeat",
-            WebkitMaskRepeat: "no-repeat",
-            maskPosition: "center bottom",
-            WebkitMaskPosition: "center bottom",
-          }}
-        />
-      ))}
     </div>
   );
 }

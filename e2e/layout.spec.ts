@@ -3,8 +3,8 @@ import type { Difficulty } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 
 /**
- * Layout guard: the play screen's stacked parts (にぼし → ルール → ネコの色 → 盤面のマス) must not
- * overlap each other (the cat row must not cover the first row of cells either) or run off the screen, at phone, tablet and desktop sizes.
+ * Layout guard: the play screen's stacked parts (にぼし → ルール → 盤面のマス) must not
+ * overlap each other or run off the screen, at phone, tablet and desktop sizes.
  * Elements that position themselves (absolute / translate) are easy to break this way,
  * and pixel snapshots at one size don't catch it, so this checks boxes at many sizes.
  */
@@ -34,15 +34,6 @@ async function boxes(page: Page): Promise<Box[]> {
     };
     add("lives", visible(document.querySelector("[data-testid='lives']")));
     add("rule-strip", visible(document.querySelector("[data-testid='rule-strip']")));
-    const cats = [...document.querySelectorAll("[data-testid='progress'] [data-region]")].map(visible).filter((rect) => rect !== null);
-    if (cats.length > 0) {
-      add("region-cats", new DOMRect(
-        Math.min(...cats.map((rect) => rect.left)),
-        Math.min(...cats.map((rect) => rect.top)),
-        Math.max(...cats.map((rect) => rect.right)) - Math.min(...cats.map((rect) => rect.left)),
-        Math.max(...cats.map((rect) => rect.bottom)) - Math.min(...cats.map((rect) => rect.top)),
-      ));
-    }
     add("board", visible(document.querySelector("[data-testid='board']")));
     return parts;
   });
@@ -66,10 +57,9 @@ for (const viewport of VIEWPORTS) {
         await page.getByTestId(`difficulty-option-${difficulty}`).click();
       }
       await expect(page.getByTestId("board")).toBeVisible();
-      await expect(page.locator("[data-testid='progress'] [data-region]").first()).toBeVisible();
 
       const parts = await boxes(page);
-      expect(parts.map((part) => part.name)).toEqual(expect.arrayContaining(["lives", "region-cats", "board"]));
+      expect(parts.map((part) => part.name)).toEqual(expect.arrayContaining(["lives", "board"]));
       // Stacked top to bottom: each part ends at or above where the next one starts.
       for (let index = 1; index < parts.length; index += 1) {
         const above = parts[index - 1]!;
