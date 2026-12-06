@@ -59,7 +59,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-base leading-tight font-black">今日の1問</span>
-          <span className="block truncate text-xs font-bold opacity-75" data-testid="daily-note">
+          <span className="block truncate text-xs font-bold" data-testid="daily-note">
             {dailyDone ? `クリア済み・連続${days}日` : days > 0 ? `連続${days}日・今日の分がまだです` : "毎日かわる、ひと息つける1問"}
           </span>
         </span>

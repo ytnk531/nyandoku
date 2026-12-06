@@ -145,7 +145,7 @@ function Toggle({ label, testId, pressed, onClick }: { label: string; testId: st
       type="button"
       data-testid={testId}
       aria-pressed={pressed}
-      className={`h-10 rounded-full px-4 text-sm font-black ${pressed ? "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#e7dacf]" : "bg-[#f3eeeb] text-[#8b746d]"}`}
+      className={`h-10 rounded-full px-4 text-sm font-black ${pressed ? "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#e7dacf]" : "bg-[#f3eeeb] text-[#6f5a53]"}`}
       onClick={onClick}
     >
       {label} {pressed ? "オン" : "オフ"}

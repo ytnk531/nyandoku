@@ -1,0 +1,33 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { expect, test } from "./fixture.ts";
+import { SCENES } from "./scenes.ts";
+import { skipIntros } from "./seen.ts";
+
+/**
+ * axe-core (WCAG 2.1 A/AA) over every screen and dialog: contrast, names on buttons, ARIA that
+ * is allowed where it sits, dialogs that have a title. A new screen or dialog in e2e/scenes.ts
+ * is checked here too.
+ */
+const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+type Violation = { id: string; help: string; nodes: { target: string[]; failureSummary?: string }[] };
+
+for (const scene of SCENES) {
+  test(`アクセシビリティの違反が無い ${scene.name}`, async ({ page }) => {
+    await skipIntros(page, { notes: !scene.keepNotes });
+    await scene.open(page);
+    await page.evaluate(() => document.fonts.ready);
+    // Entrance animations fade in: wait until they finish so colors are final.
+    await page.waitForTimeout(600);
+    // page.evaluate is not subject to the page's CSP, unlike a <script> tag.
+    await page.evaluate(AXE_SOURCE);
+    const violations = await page.evaluate(async () => {
+      const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: Violation[] }> } }).axe;
+      const result = await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] });
+      return result.violations.map((item) => ({ id: item.id, help: item.help, nodes: item.nodes.slice(0, 3).map((node) => ({ target: node.target, failureSummary: node.failureSummary })) }));
+    });
+    const report = violations.map((item) => `${item.id}: ${item.help}\n${item.nodes.map((node) => `  ${node.target.join(" ")} — ${node.failureSummary ?? ""}`).join("\n")}`);
+    expect(report, report.join("\n")).toEqual([]);
+  });
+}

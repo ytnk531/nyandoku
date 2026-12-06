@@ -46,7 +46,7 @@ function SettingRow({ label, detail, pressed, onClick }: { label: string; detail
         <span className="block text-sm font-black">{label}</span>
         <span className="block text-xs font-bold text-[#7a635c]">{detail}</span>
       </span>
-      <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#23735a]" : "bg-[#f3eeeb] text-[#8b746d]"}`}>{pressed ? "オン" : "オフ"}</span>
+      <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-black ${pressed ? "bg-[#e5f6ea] text-[#23735a]" : "bg-[#f3eeeb] text-[#6f5a53]"}`}>{pressed ? "オン" : "オフ"}</span>
     </button>
   );
 }

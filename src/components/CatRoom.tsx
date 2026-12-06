@@ -114,7 +114,7 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
                   }}
                 >
                   <img src={accessorySrc(item.id)} alt="" className={`h-9 w-9 object-contain ${owned ? "" : "brightness-0 opacity-70"}`} />
-                  <span className="text-[9px] font-bold text-[#8b746d]">{SLOT_LABEL[item.slot]}</span>
+                  <span className="text-[9px] font-bold text-[#6f5a53]">{SLOT_LABEL[item.slot]}</span>
                   <span className="text-[10px] font-black leading-tight">{owned ? (equipped ? "装備" : item.name) : item.price}</span>
                 </button>
               );

@@ -193,7 +193,7 @@ function LevelGrid({
                 >
                   <span className="flex flex-col items-center leading-none">
                     <span className="text-base">{level.level}</span>
-                    <span className={`mt-1 flex items-center gap-0.5 text-[10px] ${locked ? "" : "opacity-80"}`} data-testid={`level-size-${level.id}`}>
+                    <span className="mt-1 flex items-center gap-0.5 text-[10px]" data-testid={`level-size-${level.id}`}>
                       {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : null}
                       <span aria-hidden="true">
                         {level.size}×{level.size}
