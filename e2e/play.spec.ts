@@ -115,6 +115,9 @@ test("ロック中のレベルを直接開こうとすると、レベル一覧�
 });
 
 test("ゲームの途中で再読み込みしても同じ問題が開き、戻るはレベル一覧へ", async ({ page }) => {
+  // Reload only after the first load settles: reloading mid-load cancels its chunk and icon requests.
+  await expect(page.getByTestId("board")).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
   await expect(page.getByTestId("back")).toHaveText("レベル一覧");
