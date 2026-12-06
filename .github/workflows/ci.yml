@@ -54,6 +54,9 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
+      # e2e has just built dist/ for production; check its size once.
+      - if: matrix.shard == 1
+        run: npm run size
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
