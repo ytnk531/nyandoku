@@ -1,7 +1,7 @@
 import { dayKey } from "../game/daily.ts";
 import { InstallButton, IosInstallHint } from "./InstallButton.tsx";
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ahaFor } from "../game/aha.ts";
 import { chapterOf, nextMeta } from "../game/catalog.ts";
 import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
@@ -704,6 +704,9 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const currentRating = ratingFor(save, puzzle.id);
   const showBanner = report.solved && !playing && bannerOpen;
   const showClear = report.solved && !playing;
+  // A phone on its side has too little height for the board, the clear card and the dock
+  // stacked: the dock moves to the right and the lives row steps aside.
+  const sideDock = useMatchMedia(SIDE_DOCK_QUERY) && showClear;
 
   // A keyboard or screen-reader player is on a board cell when the game ends. The board is
   // then inert, so move focus to the first thing they can do next.
@@ -752,7 +755,12 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
 
 
   return (
-    <main data-testid="play-screen" className={`mx-auto flex w-full max-w-[560px] flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`} style={{ paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}>
+    <main
+      data-testid="play-screen"
+      data-side-dock={sideDock ? "true" : undefined}
+      className={`mx-auto flex w-full flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${sideDock ? "" : "max-w-[560px]"} ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
+      style={sideDock ? { paddingBottom: 8, paddingRight: SIDE_DOCK_PX + 8 } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
+    >
       <ScreenHeader
         backLabel={backLabel}
         onBack={onBack}
@@ -779,7 +787,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         </h1>
       </ScreenHeader>
 
-      <div className="mx-auto mt-2 flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)]" data-testid="lives" data-lives={lives}>
+      <div className={`mx-auto mt-2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideDock ? "hidden" : "flex"}`} data-testid="lives" data-lives={lives}>
         {Array.from({ length: STARTING_LIVES }, (_, index) => {
           const filled = index < lives;
           const dropped = !filled && index === lives && shakeToken > 0;
@@ -891,7 +899,12 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={() => setHint(null)} />
       ) : null}
       {report.solved ? (
-        <div ref={dockRef} data-testid="action-dock" className="fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]">
+        <div
+          ref={dockRef}
+          data-testid="action-dock"
+          className={sideDock ? "fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-center overflow-y-auto bg-[#f7f2ef]" : "fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]"}
+          style={sideDock ? { width: SIDE_DOCK_PX } : undefined}
+        >
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {!playing && chapterLine && (newly === 0 || standing?.left === 0) ? (
               <p data-testid="chapter-goal" data-left={standing?.left} className="text-center text-[11px] font-bold leading-4 text-[#23735a]">
@@ -1129,6 +1142,25 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
  * Floats over the header, never over the board, so the hint stays in view
  * on short screens where the area under the board is cut off.
  */
+const SIDE_DOCK_QUERY = "(orientation: landscape) and (max-height: 520px)";
+const SIDE_DOCK_PX = 340;
+
+function subscribeMedia(query: string) {
+  return (listener: () => void) => {
+    const media = window.matchMedia(query);
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  };
+}
+
+function useMatchMedia(query: string): boolean {
+  return useSyncExternalStore(
+    useMemo(() => subscribeMedia(query), [query]),
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
 const HINT_AGAIN = "もう一度ヒントを押すと、答えのマスに枠が付きます。";
 
 function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose: () => void }) {

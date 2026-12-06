@@ -19,6 +19,7 @@ const VIEWPORTS = [
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
+  { width: 844, height: 390 },
 ];
 
 /** Widths past the phone breakpoint (sm, 640px), where the game is one centered column. */
