@@ -14,8 +14,8 @@ const PUZZLES = [
 
 const normal = required("normal-1");
 const hard = required("hard-1");
-/** The first 11×11 board on the ladder, still in the first ten levels. */
-const wideIntro = required("hard-5");
+/** The last level of the first ten (the introduction chapter). */
+const wideIntro = required(LADDER[9]!);
 
 test.beforeEach(async ({ page }, testInfo) => {
   if (!testInfo.title.includes("遊び方")) {
@@ -79,7 +79,7 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: `レベル ${hardStep + 1}` })).toBeVisible();
 
-  // The last level of the first ten: 11×11, and the next level is still locked after three clears.
+  // The last level of the first ten: the next level is still locked after three clears.
   await page.getByTestId("back").click();
   await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
   await page.getByTestId(`level-${wideIntro.id}`).click();

@@ -31,8 +31,9 @@ const [command, which] = process.argv.slice(2);
 if (command === "make" && (which === "normal" || which === "hard" || which === "ultra")) make(which);
 else if (command === "fix" && (which === "normal" || which === "hard" || which === "ultra")) make(which, true);
 else if (command === "merge") merge();
+else if (command === "rescore") rescore();
 else {
-  console.error("usage: build-human.ts make <normal|hard|ultra> | merge");
+  console.error("usage: build-human.ts make <normal|hard|ultra> | merge | rescore");
   process.exit(1);
 }
 
@@ -139,6 +140,27 @@ function merge() {
   writeProfile(packs);
   writeBands(packs);
   console.log(relaxedNotes.length > 0 ? `relaxed: ${relaxedNotes.join(", ")}` : "every level meets its spec");
+}
+
+/**
+ * After a change to human-score.ts: rescore the packs as they are (no puzzle changes), refresh
+ * level-scores.json and docs/difficulty-bands.md. Then rerun scripts/build-ladder.ts.
+ */
+function rescore() {
+  const levelScores = JSON.parse(readFileSync(resolve(data, "level-scores.json"), "utf8")) as Record<string, { difficulty: number; fun: number; key: string | null }>;
+  const packs: Record<Difficulty, Row[]> = { normal: [], hard: [], ultra: [] };
+  for (const difficulty of ["normal", "hard", "ultra"] as const) {
+    const puzzles = (JSON.parse(readFileSync(resolve(data, `puzzles-${difficulty}.json`), "utf8")) as Puzzle[]).sort((a, b) => a.level - b.level);
+    packs[difficulty] = puzzles.map((puzzle) => rowOf(puzzle, 0));
+    for (const row of packs[difficulty]) {
+      const entry = levelScores[row.puzzle.id];
+      if (!entry) throw new Error(`level-scores.json has no ${row.puzzle.id}`);
+      Object.assign(entry, { difficulty: row.human.difficulty, key: row.human.key, fun: row.human.fun });
+    }
+  }
+  writeFileSync(resolve(data, "level-scores.json"), JSON.stringify(levelScores));
+  writeBands(packs);
+  console.log("rescored 150 puzzles");
 }
 
 function rowOf(puzzle: Puzzle, stage: number): Row {

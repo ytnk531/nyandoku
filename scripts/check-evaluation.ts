@@ -44,15 +44,19 @@ for (const rows of packs) {
       problems.push(`${row.puzzle.id}: a region is not 4-connected`);
     }
   }
-  const ordered = rows.map((row) => ({ ...row, scores: { ...row.scores, substance: row.scores.difficulty }, key: canonicalKey(row.puzzle) }));
-  for (const problem of orderProblems(ordered)) {
-    problems.push(`${names[difficulty]} ${problem}`);
-  }
-  const bands = substanceBands(rows.map((row) => row.scores.difficulty));
-  console.log(
-    `${names[difficulty]} bands ${bands.join(",") || "-"} difficulty ${rows[0]?.scores.difficulty}-${rows.at(-1)?.scores.difficulty}`,
-  );
+  console.log(`${names[difficulty]} difficulty ${Math.min(...rows.map((row) => row.scores.difficulty))}-${Math.max(...rows.map((row) => row.scores.difficulty))}`);
 }
+
+// Players meet the puzzles in ladder order (src/data/ladder.json), so that is the order that
+// must climb: no big difficulty drop from one level to the next, and rising band medians.
+const byId = new Map(packs.flat().map((row) => [row.puzzle.id, row]));
+const ladder = (JSON.parse(readFileSync(resolve(root, "src/data/ladder.json"), "utf8")) as { id: string; chapter: string }[]).map((entry) => {
+  const row = byId.get(entry.id);
+  if (!row) throw new Error(`ladder.json names ${entry.id}, which is in no pack`);
+  return { ...row, scores: { ...row.scores, substance: row.scores.difficulty }, key: canonicalKey(row.puzzle) };
+});
+for (const problem of orderProblems(ladder)) problems.push(`ladder ${problem}`);
+console.log(`ladder bands ${substanceBands(ladder.map((row) => row.scores.difficulty)).join(",")}`);
 
 const tallies = new Map<string, number>();
 for (const row of packs.flat()) {
