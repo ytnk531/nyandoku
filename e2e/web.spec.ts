@@ -139,3 +139,13 @@ test("アプリのコードが届くまで、真っ白ではなくねこと名�
   await expect(page.getByTestId("home-screen")).toBeVisible();
   await expect(page.getByTestId("boot-splash")).toHaveCount(0);
 });
+
+test("ボタンを長押ししても文字の選択が始まらない", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/#/");
+  const button = page.getByTestId("continue");
+  await expect(button).toBeVisible();
+  expect(await button.evaluate((element) => getComputedStyle(element).userSelect)).toBe("none");
+  // Text outside buttons stays selectable.
+  expect(await page.locator("main h1").evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
+});

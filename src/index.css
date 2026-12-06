@@ -29,6 +29,15 @@ body {
 button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  /* A long press on a button (holding to think) must not start selecting its label. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+img {
+  /* No "save image" menu or drag ghost when a finger rests on a cat. */
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 
 .hint-ring {
