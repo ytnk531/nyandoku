@@ -121,6 +121,22 @@ export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle
   return { solved: trace.solved, key, difficulty, fun, keyMoves, climaxes, bottlenecks, longestEasyRun, widestCount, trials, lastKeyAt };
 }
 
+/**
+ * How much searching a person does: every move harder than a single costs its tier above a
+ * single, divided by how many such moves were on the board at once (one hidden move is the
+ * hardest to find). Old normal 6–10 felt hard in play: 12–16 attack and lock moves, often the
+ * only one available, many before the first cat, right after five 6×6 boards solved by singles
+ * alone. Their difficulty score (38–39) barely moved; this load (8–14 against 0–2) does.
+ */
+export function humanLoad(trace: HumanTrace): number {
+  let load = 0;
+  for (const move of trace.moves) {
+    if (move.technique === "memo" || move.technique === "single") continue;
+    load += (HUMAN_TIER[move.technique] - HUMAN_TIER.single) / Math.max(1, move.options);
+  }
+  return load;
+}
+
 /** What a level is built to need. Levels 1–5 are the easy introduction. */
 export type HumanSpec = {
   key: KeyTechnique;

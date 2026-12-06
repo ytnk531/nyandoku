@@ -1,5 +1,5 @@
 /**
- * Screenshots of home, the level list and the play screen (every difficulty) at phone / tablet / desktop sizes,
+ * Screenshots of home, the level list and the play screen (small, middle and 11×11 boards) at phone / tablet / desktop sizes,
  * so a change can be looked at the way players see it. Writes to .visual-check/ (gitignored).
  *
  *   npm run build && npm run visual-check                       # serves dist/ itself
@@ -20,7 +20,8 @@ const VIEWPORTS = [
   { name: "desktop", width: 1280, height: 800 },
   { name: "desktop-l", width: 1920, height: 1080 },
 ];
-const DIFFICULTIES = ["normal", "hard", "ultra"] as const;
+/** Open on a new save: 6×6, 8×8 and 11×11 boards from the first ten levels. */
+const PLAY = ["normal-1", "hard-1", "hard-5"] as const;
 const OUT = ".visual-check";
 
 const urlFlag = process.argv.indexOf("--url");
@@ -49,7 +50,7 @@ try {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
     const shoot = async (name: string) => {
@@ -62,16 +63,16 @@ try {
     await page.goto(`${base}/#/`);
     await page.getByTestId("home-screen").waitFor();
     await shoot("home");
-    await page.goto(`${base}/#/levels/normal`);
+    await page.goto(`${base}/#/levels/intro`);
     await page.getByTestId("levels-screen").waitFor();
     await shoot("levels");
     await page.goto(`${base}/#/techniques`);
     await page.getByTestId("techniques-screen").waitFor();
     await shoot("techniques");
-    for (const difficulty of DIFFICULTIES) {
-      await page.goto(`${base}/#/play/${difficulty}-1`);
+    for (const id of PLAY) {
+      await page.goto(`${base}/#/play/${id}`);
       await page.getByTestId("board").waitFor();
-      await shoot(difficulty);
+      await shoot(id);
     }
     await page.close();
   }

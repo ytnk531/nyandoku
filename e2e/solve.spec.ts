@@ -60,5 +60,5 @@ function expand(levels: string): number[] {
 
 async function placeAndAdvance(page: Parameters<typeof openPuzzle>[0], puzzle: Puzzle) {
   await placeSolution(page, puzzle);
-  await expectClearedAndNext(page, puzzle, TOTAL[puzzle.difficulty]);
+  await expectClearedAndNext(page, puzzle);
 }

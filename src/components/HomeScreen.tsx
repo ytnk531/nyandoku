@@ -1,22 +1,22 @@
-import { BookOpen, ChevronRight, Flame, Lightbulb, Lock, Play, Settings as Gear } from "lucide-react";
+import { BookOpen, ChevronRight, Lightbulb, Lock, Play, Settings as Gear } from "lucide-react";
 import type { ReactNode } from "react";
-import { DIFFICULTY_LABEL, type Difficulty } from "../game/types.ts";
-import { continueTarget, DIFFICULTIES, progressFor } from "../progress.ts";
+import { CHAPTER_LABEL, chapterNumber, type Chapter } from "../game/chapters.ts";
+import { CHAPTERS, continueTarget, progressFor } from "../progress.ts";
 import type { SaveFile } from "../storage.ts";
 import { CatFace, PawPrint } from "./CatFace.tsx";
 
 type HomeScreenProps = {
   save: SaveFile;
   onContinue: (id: string) => void;
-  onDifficulty: (difficulty: Difficulty) => void;
+  onChapter: (chapter: Chapter) => void;
   onRoom: () => void;
   onRules: () => void;
   onTechniques: () => void;
   onSettings: () => void;
 };
 
-/** The first screen: carry on with one tap, or pick a difficulty to see its levels. */
-export function HomeScreen({ save, onContinue, onDifficulty, onRoom, onRules, onTechniques, onSettings }: HomeScreenProps) {
+/** The first screen: carry on with one tap, or pick a chapter to see its levels. */
+export function HomeScreen({ save, onContinue, onChapter, onRoom, onRules, onTechniques, onSettings }: HomeScreenProps) {
   const target = continueTarget(save);
   return (
     <main data-testid="home-screen" className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
@@ -36,31 +36,43 @@ export function HomeScreen({ save, onContinue, onDifficulty, onRoom, onRules, on
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-black leading-tight">{target.fresh ? "はじめる" : "つづきから"}</span>
             <span className="block text-sm font-bold opacity-90" data-testid="continue-level">
-              {DIFFICULTY_LABEL[target.meta.difficulty]} レベル {target.meta.level}
+              レベル {target.meta.step}・{CHAPTER_LABEL[target.meta.chapter]}
             </span>
           </span>
         </button>
       ) : null}
 
-      <h2 className="mt-7 mb-2 px-1 text-sm font-black">難易度からえらぶ</h2>
-      <div className="grid gap-2">
-        {DIFFICULTIES.map((difficulty) => {
-          const { choice } = progressFor(save, difficulty);
+      <h2 className="mt-7 mb-2 px-1 text-sm font-black">章からえらぶ</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        {CHAPTERS.map((chapter) => {
+          const { choice, levels } = progressFor(save, chapter);
+          const first = levels[0]?.step ?? 0;
+          const last = levels.at(-1)?.step ?? 0;
           return (
             <button
-              key={difficulty}
+              key={chapter}
               type="button"
-              data-testid={`home-difficulty-${difficulty}`}
+              data-testid={`home-chapter-${chapter}`}
               data-locked={choice.locked ? "true" : "false"}
-              className="flex min-h-14 w-full items-center gap-3 rounded-[20px] bg-white px-4 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
-              onClick={() => onDifficulty(difficulty)}
+              className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-1.5 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
+              onClick={() => onChapter(chapter)}
             >
-              <Flame className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="flex-1 text-base font-black">{DIFFICULTY_LABEL[difficulty]}</span>
-              {choice.locked ? (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fff1ea] text-sm font-black tabular-nums" aria-hidden="true">
+                {chapterNumber(chapter)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base leading-tight font-black">
+                  <span className="sr-only">第{chapterNumber(chapter)}章 </span>
+                  {CHAPTER_LABEL[chapter]}
+                </span>
+                <span className="block truncate text-xs font-bold opacity-75">
+                  レベル {first}〜{last}
+                </span>
+              </span>
+              {choice.locked && choice.cleared === 0 ? (
                 <Lock className="h-4 w-4 shrink-0" aria-label="ロック中" />
               ) : (
-                <span className="text-sm font-black tabular-nums" data-testid={`difficulty-progress-${difficulty}`}>
+                <span className="text-sm font-black tabular-nums" data-testid={`chapter-progress-${chapter}`}>
                   {choice.cleared}/{choice.total}
                 </span>
               )}

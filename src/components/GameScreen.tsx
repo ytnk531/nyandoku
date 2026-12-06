@@ -1,6 +1,7 @@
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
+import { chapterOf, nextMeta } from "../game/catalog.ts";
+import { CHAPTER_LABEL } from "../game/chapters.ts";
 import { awardFor } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
@@ -9,10 +10,9 @@ import { cellIndexFromPoint } from "../game/hit.ts";
 import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts";
 import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
-import { DIFFICULTY_LABEL, type CellUser, type Puzzle } from "../game/types.ts";
-import { UNLOCK_ALL } from "../env.ts";
-import { clearedPuzzleIds, isCleared, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
-import { playRef, saveRating } from "../progress.ts";
+import type { CellUser, Puzzle } from "../game/types.ts";
+import { isCleared, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
@@ -29,9 +29,9 @@ type GameScreenProps = {
   /** Where the header's back button goes, as the player reads it: "ホーム" or "レベル一覧". */
   backLabel: string;
   onBack: () => void;
-  /** Up to this difficulty's level list, from the clear and game-over cards. */
+  /** Up to this chapter's level list, from the clear and game-over cards. */
   onLevels: () => void;
-  onNext: (puzzle: Puzzle) => void;
+  onNext: (id: string) => void;
   onClear: (elapsedMs: number, hintsUsed: number, mistakes: number) => void;
   onRated: () => void;
   onOpenSettings: () => void;
@@ -87,7 +87,6 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   const report = evaluateBoard(puzzle, cats);
   const conflictSet = new Set(report.conflictCells);
   const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives });
-  const levels = metasFor(puzzle.difficulty);
   if (!report.solved) seenUnsolved.current = true;
   if (!report.solved) {
     if (cheerFor !== null) setCheerFor(null);
@@ -206,10 +205,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     const frozen = fold(live.current).elapsedMs;
     setRunningSince(null);
     setElapsedMs(frozen);
-    const others = metasFor(puzzle.difficulty).filter((level) => level.id !== puzzle.id && isCleared(save, level.id)).length;
-    const total = metasFor(puzzle.difficulty).length;
-    const floor = save.progress.unlockFloor[puzzle.difficulty] ?? 0;
-    const opened = openLevelCount(total, others + 1, UNLOCK_ALL, floor) - openLevelCount(total, others, UNLOCK_ALL, floor);
+    const opened = opensOnClear(save, puzzle.id);
     setStatus(
       !wasCleared && opened > 0
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
@@ -217,7 +213,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     );
     logPlay(playRef(puzzle), "w", undefined, frozen);
     onClear(frozen, live.current.hintsUsed, live.current.mistakes);
-  }, [puzzle, onClear, puzzle.difficulty, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
+  }, [puzzle, onClear, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
 
   function ensureTimer() {
     setRunningSince((current) => current ?? Date.now());
@@ -480,17 +476,9 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
 
-  const clearedIds = clearedPuzzleIds(save);
-  const completed = levels.filter((level) => clearedIds.has(level.id) || (report.solved && level.id === puzzle.id)).length;
-  const floor = save.progress.unlockFloor[puzzle.difficulty] ?? 0;
-  const openCount = openLevelCount(levels.length, completed, UNLOCK_ALL, floor);
-  const doneWithout = levels.filter((level) => level.id !== puzzle.id && clearedIds.has(level.id)).length;
-  const newly =
-    report.solved && !wasCleared
-      ? openLevelCount(levels.length, doneWithout + 1, UNLOCK_ALL, floor) - openLevelCount(levels.length, doneWithout, UNLOCK_ALL, floor)
-      : 0;
-  const upcoming = nextLevel(puzzle);
-  const upcomingOpen = Boolean(upcoming && upcoming.level <= openCount);
+  const newly = report.solved && !wasCleared ? opensOnClear(save, puzzle.id) : 0;
+  const upcoming = nextMeta(puzzle.id);
+  const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
   const gained = report.solved && !wasCleared ? awardFor(puzzle, lives === STARTING_LIVES) : 0;
   const over = lives <= 0;
   const currentRating = ratingFor(save, puzzle.id);
@@ -517,10 +505,10 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
         <h1 className="leading-none">
           <span className="sr-only">{levelTitle(puzzle)}</span>
           <span aria-hidden="true" className="block text-xs font-black" data-testid="difficulty-label">
-            {DIFFICULTY_LABEL[puzzle.difficulty]}
+            {chapterLabel(puzzle)}
           </span>
           <span aria-hidden="true" className="mt-0.5 block text-2xl font-black whitespace-nowrap">
-            レベル {puzzle.level}
+            レベル {stepOf(puzzle)}
           </span>
         </h1>
       </ScreenHeader>
@@ -659,7 +647,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                   type="button"
                   data-testid="next-level"
                   className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white"
-                  onClick={() => onNext(upcoming)}
+                  onClick={() => onNext(upcoming.id)}
                 >
                   次へ
                 </button>
@@ -673,7 +661,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
           elapsed={cheer.elapsed}
           burstAt={marks.burstAt}
           titleAt={marks.titleAt}
-          fancy={puzzle.difficulty === "ultra"}
+          fancy={chapterOf(puzzle.id) === "group"}
           reduced={reduced}
           seed={puzzle.level + cats.length}
           points={gained}
@@ -747,15 +735,17 @@ function openingStatus(puzzle: Puzzle, dirty: boolean): string {
   return `${label}を読み込みました。今回は固定ネコがありません。`;
 }
 
-function levelTitle(puzzle: Puzzle): string {
-  if (puzzle.difficulty === "hard") return `ハード レベル ${puzzle.level}`;
-  if (puzzle.difficulty === "ultra") return `超難問 レベル ${puzzle.level}`;
-  return `レベル ${puzzle.level}`;
+function stepOf(puzzle: Puzzle): number {
+  return metaById(puzzle.id)?.step ?? puzzle.level;
 }
 
-function nextLevel(puzzle: Puzzle): Puzzle | undefined {
-  const meta = metasFor(puzzle.difficulty).find((item) => item.level === puzzle.level + 1);
-  return meta ? puzzleById(meta.id) : undefined;
+function chapterLabel(puzzle: Puzzle): string {
+  const chapter = chapterOf(puzzle.id);
+  return chapter ? CHAPTER_LABEL[chapter] : "";
+}
+
+function levelTitle(puzzle: Puzzle): string {
+  return `レベル ${stepOf(puzzle)}`;
 }
 
 function coord(puzzle: Puzzle, index: number): string {

@@ -12,7 +12,7 @@ import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
 import { unseenNotes, WhatsNew } from "./components/WhatsNew.tsx";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
-import { loadPack } from "./game/catalog.ts";
+import { chapterOf, loadPack } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
 import { newTechniques, parseSeen } from "./game/technique-intro.ts";
 import { TechniqueIntro } from "./components/TechniqueIntro.tsx";
@@ -67,7 +67,7 @@ export default function App() {
       return;
     }
     if (!canOpen(loadSave(), meta)) {
-      navigate({ name: "levels", difficulty: meta.difficulty }, { replace: true, back: null });
+      navigate({ name: "levels", chapter: meta.chapter }, { replace: true, back: null });
       return;
     }
     let cancel = false;
@@ -145,7 +145,7 @@ export default function App() {
         <HomeScreen
           save={save}
           onContinue={(id) => navigate({ name: "play", id })}
-          onDifficulty={(difficulty) => navigate({ name: "levels", difficulty })}
+          onChapter={(chapter) => navigate({ name: "levels", chapter })}
           onRoom={() => setRoomOpen(true)}
           onRules={() => setRulesOpen(true)}
           onTechniques={() => navigate({ name: "techniques" })}
@@ -155,11 +155,11 @@ export default function App() {
         <TechniquesScreen seen={techniquesSeen} onBack={() => goBackTo(HOME)} />
       ) : route.name === "levels" ? (
         <LevelsScreen
-          key={route.difficulty}
-          difficulty={route.difficulty}
+          key={route.chapter}
+          chapter={route.chapter}
           save={save}
           onBack={() => goBackTo(HOME)}
-          onDifficulty={(difficulty) => navigate({ name: "levels", difficulty }, { replace: true })}
+          onChapter={(chapter) => navigate({ name: "levels", chapter }, { replace: true })}
           onPick={(id) => navigate({ name: "play", id })}
           onRated={() => setSave(loadSave())}
         />
@@ -226,8 +226,8 @@ export default function App() {
 
 /** The play screen, with its back button pointed at the screen the player came from. */
 function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Puzzle; back: Route | null; save: SaveFile; setSave: (save: SaveFile) => void; onOpenSettings: () => void }) {
-  const levels: Route = { name: "levels", difficulty: puzzle.difficulty };
-  const target = back ?? parentOf({ name: "play", id: puzzle.id }, () => puzzle.difficulty) ?? levels;
+  const levels: Route = { name: "levels", chapter: chapterOf(puzzle.id) ?? "intro" };
+  const target = back ?? parentOf({ name: "play", id: puzzle.id }, chapterOf) ?? levels;
   return (
     <GameScreen
       key={puzzle.id}
@@ -236,7 +236,7 @@ function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Pu
       backLabel={target.name === "home" ? "ホーム" : "レベル一覧"}
       onBack={() => goBackTo(target)}
       onLevels={() => goBackTo(levels)}
-      onNext={(next) => navigate({ name: "play", id: next.id }, { replace: true })}
+      onNext={(id) => navigate({ name: "play", id }, { replace: true })}
       onClear={(elapsedMs, hintsUsed, mistakes) => {
         updateSave((file) => {
           recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);

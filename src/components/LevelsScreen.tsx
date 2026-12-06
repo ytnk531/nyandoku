@@ -1,26 +1,29 @@
 import { Lock } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
-import { DIFFICULTY_LABEL, type Difficulty } from "../game/types.ts";
-import { DIFFICULTIES, progressFor, saveRating } from "../progress.ts";
-import { lastPlayedId, ratingFor, stablePuzzleId, type RatingValue, type SaveFile } from "../storage.ts";
+import { CHAPTER_LABEL, CHAPTER_NOTE, CHAPTER_SHORT, chapterNumber, type Chapter } from "../game/chapters.ts";
+import { lockReason } from "../game/switch-target.ts";
+import { CHAPTERS, progressFor, saveRating } from "../progress.ts";
+import { ratingFor, stablePuzzleId, type RatingValue, type SaveFile } from "../storage.ts";
 import { RatingBar } from "./RatingBar.tsx";
 import { ScreenHeader } from "./ScreenHeader.tsx";
 
 type LevelsScreenProps = {
-  difficulty: Difficulty;
+  chapter: Chapter;
   save: SaveFile;
   onBack: () => void;
-  onDifficulty: (difficulty: Difficulty) => void;
+  onChapter: (chapter: Chapter) => void;
   onPick: (id: string) => void;
   onRated: () => void;
 };
 
-export function LevelsScreen({ difficulty, save, onBack, onDifficulty, onPick, onRated }: LevelsScreenProps) {
+export function LevelsScreen({ chapter, save, onBack, onChapter, onPick, onRated }: LevelsScreenProps) {
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { levels, clearedIds, openCount } = progressFor(save, difficulty);
-  const currentId = lastPlayedId(save, difficulty) ?? "";
+  const { levels, clearedIds, openSteps } = progressFor(save, chapter);
+  const currentId = save.lastPuzzleId ?? "";
+  const choices = levels.map((meta) => ({ id: meta.id, level: meta.step, size: meta.size }));
+  const title = `第${chapterNumber(chapter)}章 ${CHAPTER_LABEL[chapter]}`;
   const editing = editingId ? <LevelRating puzzleId={editingId} save={save} onRated={onRated} /> : null;
 
   return (
@@ -28,18 +31,18 @@ export function LevelsScreen({ difficulty, save, onBack, onDifficulty, onPick, o
       <ScreenHeader backLabel="ホーム" onBack={onBack}>
         <h1 className="text-lg font-black leading-none whitespace-nowrap">レベル一覧</h1>
       </ScreenHeader>
-      <DifficultyTabs
-        current={difficulty}
+      <ChapterTabs
+        current={chapter}
         onPick={(next) => {
           setLockNote(null);
           setEditingId(null);
-          onDifficulty(next);
+          onChapter(next);
         }}
       />
       {SAMPLE_LEVELS ? (
         <LevelSampler
-          difficulty={difficulty}
-          levels={levels}
+          title={title}
+          levels={choices}
           currentId={currentId}
           clearedIds={clearedIds}
           ratingOf={(id) => ratingFor(save, id)?.rating ?? null}
@@ -49,18 +52,19 @@ export function LevelsScreen({ difficulty, save, onBack, onDifficulty, onPick, o
         />
       ) : (
         <LevelGrid
-          difficulty={difficulty}
-          levels={levels}
+          title={title}
+          note={CHAPTER_NOTE[chapter]}
+          levels={choices}
           currentId={currentId}
           clearedIds={clearedIds}
-          unlocked={openCount}
+          openSteps={openSteps}
           lockNote={lockNote}
           ratingOf={(id) => ratingFor(save, id)?.rating ?? null}
           onEditRating={setEditingId}
           editing={editing}
           onPick={(next) => {
-            if (next.level > openCount) {
-              setLockNote(`レベル ${next.level}はまだロックされています。10問クリアするごとに、次の10問が開きます。`);
+            if (next.level > openSteps && !clearedIds.has(next.id)) {
+              setLockNote(lockReason(next.level));
               return;
             }
             onPick(next.id);
@@ -71,24 +75,25 @@ export function LevelsScreen({ difficulty, save, onBack, onDifficulty, onPick, o
   );
 }
 
-function DifficultyTabs({ current, onPick }: { current: Difficulty; onPick: (difficulty: Difficulty) => void }) {
+function ChapterTabs({ current, onPick }: { current: Chapter; onPick: (chapter: Chapter) => void }) {
   return (
-    <div role="tablist" aria-label="難易度" className="mt-4 mb-3 grid grid-cols-3 gap-1 rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]">
-      {DIFFICULTIES.map((difficulty) => {
-        const selected = current === difficulty;
+    <div role="tablist" aria-label="章" className="mt-4 mb-3 grid grid-cols-4 gap-1 rounded-full bg-white p-1 shadow-[0_4px_12px_rgba(120,80,60,0.08)]">
+      {CHAPTERS.map((chapter) => {
+        const selected = current === chapter;
         return (
           <button
-            key={difficulty}
+            key={chapter}
             type="button"
             role="tab"
-            data-testid={`mode-${difficulty}`}
+            data-testid={`chapter-${chapter}`}
             aria-selected={selected}
-            className={`min-h-11 rounded-full px-2 text-sm font-black ${selected ? "bg-[#8d5e4a] text-white" : "text-[#8d5e4a]"}`}
+            aria-label={`第${chapterNumber(chapter)}章 ${CHAPTER_LABEL[chapter]}`}
+            className={`min-h-11 rounded-full px-1 text-sm font-black whitespace-nowrap ${selected ? "bg-[#8d5e4a] text-white" : "text-[#8d5e4a]"}`}
             onClick={() => {
-              if (!selected) onPick(difficulty);
+              if (!selected) onPick(chapter);
             }}
           >
-            {DIFFICULTY_LABEL[difficulty]}
+            {CHAPTER_SHORT[chapter]}
           </button>
         );
       })}
@@ -114,34 +119,44 @@ function LevelRating({ puzzleId, save, onRated }: { puzzleId: string; save: Save
 }
 
 function LevelGrid({
-  difficulty,
+  title,
+  note,
   levels,
   currentId,
   clearedIds,
-  unlocked,
+  openSteps,
   lockNote,
   ratingOf,
   onEditRating,
   editing,
   onPick,
 }: {
-  difficulty: Difficulty;
-  levels: { id: string; level: number }[];
+  title: string;
+  note: string;
+  /** `level` is the ladder step. */
+  levels: { id: string; level: number; size: number }[];
   currentId: string;
   clearedIds: Set<string>;
-  unlocked: number;
+  openSteps: number;
   lockNote: string | null;
   ratingOf?: (id: string) => RatingValue | null;
   onEditRating?: (id: string) => void;
   editing?: ReactNode;
   onPick: (puzzle: { id: string; level: number }) => void;
 }) {
+  const isLocked = (level: { id: string; level: number }) => level.level > openSteps && !clearedIds.has(level.id);
+  const open = levels.filter((level) => !isLocked(level)).length;
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-black">{DIFFICULTY_LABEL[difficulty]}レベル</h2>
-        <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#23735a]" data-testid="unlocked-count">
-          {unlocked}/{levels.length} 解放済み
+        <div className="min-w-0">
+          <h2 className="text-sm font-black">{title}</h2>
+          <p className="text-xs font-bold opacity-75" data-testid="chapter-note">
+            {note}
+          </p>
+        </div>
+        <p className="shrink-0 rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#23735a]" data-testid="unlocked-count">
+          {open}/{levels.length} 解放済み
         </p>
       </div>
       {lockNote ? (
@@ -155,16 +170,17 @@ function LevelGrid({
           {levels.map((level) => {
             const current = level.id === currentId;
             const cleared = clearedIds.has(level.id);
-            const locked = level.level > unlocked;
+            const locked = isLocked(level);
             const rating = ratingOf?.(level.id) ?? null;
             return (
               <div key={level.id} className="relative">
                 <button
                   type="button"
                   data-testid={`level-${level.id}`}
+                  data-level={level.level}
                   data-locked={locked ? "true" : "false"}
                   aria-current={current ? "true" : undefined}
-                  className={`flex h-12 w-full items-center justify-center rounded-2xl text-sm font-black ${
+                  className={`flex h-14 w-full items-center justify-center rounded-2xl font-black ${
                     locked
                       ? "bg-[#f6f1ee] text-[#b7a59d]"
                       : current
@@ -176,8 +192,16 @@ function LevelGrid({
                   onClick={() => onPick(level)}
                 >
                   <span className="flex flex-col items-center leading-none">
-                    <span>{level.level}</span>
-                    {locked ? <Lock className="mt-0.5 h-3 w-3" aria-hidden="true" /> : null}
+                    <span className="text-base">{level.level}</span>
+                    <span className="mt-1 flex items-center gap-0.5 text-[10px] opacity-80" data-testid={`level-size-${level.id}`}>
+                      {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : null}
+                      <span aria-hidden="true">
+                        {level.size}×{level.size}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="sr-only">
+                    {level.size}×{level.size}マス
                   </span>
                   {cleared ? <span className="sr-only">クリア済み</span> : null}
                   {locked ? <span className="sr-only">ロック</span> : null}
@@ -200,4 +224,3 @@ function LevelGrid({
     </div>
   );
 }
-

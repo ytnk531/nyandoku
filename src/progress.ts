@@ -1,31 +1,52 @@
 import { UNLOCK_ALL } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
-import { CATALOG, metasFor, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
+import { CATALOG, CHAPTERS, LADDER_METAS, metasForChapter, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
+import type { Chapter } from "./game/chapters.ts";
 import { switchChoice, type SwitchChoice } from "./game/switch-target.ts";
-import type { Difficulty, Puzzle } from "./game/types.ts";
+import type { Puzzle } from "./game/types.ts";
 import { logPlay, type PuzzleRef } from "./playlog.ts";
-import { clearedPuzzleIds, isCleared, lastPlayedId, ratingFor, recordRating, stablePuzzleId, updateSave, type RatingValue, type SaveFile } from "./storage.ts";
+import { clearedPuzzleIds, isCleared, ratingFor, recordRating, stablePuzzleId, updateSave, type RatingValue, type SaveFile } from "./storage.ts";
 
-export const DIFFICULTIES: readonly Difficulty[] = ["normal", "hard", "ultra"];
+export { CHAPTERS };
 
-export type DifficultyProgress = {
-  difficulty: Difficulty;
+export type ChapterProgress = {
+  chapter: Chapter;
   levels: PuzzleMeta[];
   clearedIds: Set<string>;
-  /** Levels 1..openCount can be played. */
-  openCount: number;
-  /** The level that "play this difficulty" starts: the first uncleared one. */
+  /** Ladder steps 1..openSteps can be played (cleared levels can always be replayed). */
+  openSteps: number;
+  /** The level that "play this chapter" starts: the first uncleared one. */
   choice: SwitchChoice;
 };
 
-/** Where a difficulty stands for this save. `solvedNow` counts a puzzle cleared this moment. */
-export function progressFor(save: SaveFile, difficulty: Difficulty, solvedNow: string | null = null): DifficultyProgress {
-  const levels = metasFor(difficulty);
+/**
+ * How far up the ladder the save may play: the first 10 steps, 10 more for every 10 clears
+ * anywhere, and never less than what the save had open before the ladder (ladderFloor).
+ * `solvedNow` counts a puzzle cleared this moment.
+ */
+export function openSteps(save: SaveFile, solvedNow: string | null = null): number {
+  const cleared = clearedPuzzleIds(save);
+  if (solvedNow) cleared.add(solvedNow);
+  return openLevelCount(LADDER_METAS.length, cleared.size, UNLOCK_ALL, save.progress.ladderFloor ?? 0);
+}
+
+/** Levels a first clear of `puzzleId` opens, whether or not the save has recorded it yet. */
+export function opensOnClear(save: SaveFile, puzzleId: string): number {
+  const others = clearedPuzzleIds(save);
+  others.delete(puzzleId);
+  const total = LADDER_METAS.length;
+  const floor = save.progress.ladderFloor ?? 0;
+  return openLevelCount(total, others.size + 1, UNLOCK_ALL, floor) - openLevelCount(total, others.size, UNLOCK_ALL, floor);
+}
+
+/** Where a chapter stands for this save. */
+export function progressFor(save: SaveFile, chapter: Chapter, solvedNow: string | null = null): ChapterProgress {
+  const levels = metasForChapter(chapter);
   const all = clearedPuzzleIds(save);
   const clearedIds = new Set(levels.filter((meta) => all.has(meta.id) || meta.id === solvedNow).map((meta) => meta.id));
-  const openCount = openLevelCount(levels.length, clearedIds.size, UNLOCK_ALL, save.progress.unlockFloor[difficulty] ?? 0);
-  const choice = switchChoice({ metas: levels, clearedIds, openCount, lastPlayedId: lastPlayedId(save, difficulty) });
-  return { difficulty, levels, clearedIds, openCount, choice };
+  const open = openSteps(save, solvedNow);
+  const choice = switchChoice({ metas: levels, clearedIds, openSteps: open, lastPlayedId: save.lastPuzzleId });
+  return { chapter, levels, clearedIds, openSteps: open, choice };
 }
 
 export function metaById(id: string): PuzzleMeta | undefined {
@@ -34,22 +55,23 @@ export function metaById(id: string): PuzzleMeta | undefined {
 
 /** True when the save lets this puzzle be opened (a typed or stale link may point past the lock). */
 export function canOpen(save: SaveFile, meta: PuzzleMeta): boolean {
-  return meta.level <= progressFor(save, meta.difficulty).openCount;
+  return meta.step <= openSteps(save) || isCleared(save, meta.id);
 }
 
 /**
- * The puzzle behind home's big button: the one played last while it is unfinished,
- * else the next uncleared level of that difficulty, else normal level 1 for a new player.
+ * The puzzle behind home's big button: the one played last while it is unfinished, else the
+ * next open uncleared level up the ladder from it, else the first open uncleared level, else
+ * level 1 for a new player.
  */
 export function continueTarget(save: SaveFile): { meta: PuzzleMeta; fresh: boolean } | null {
   const last = save.lastPuzzleId ? metaById(save.lastPuzzleId) : undefined;
   if (last && !isCleared(save, last.id) && canOpen(save, last)) return { meta: last, fresh: false };
-  const difficulty = last?.difficulty ?? "normal";
-  const choice = progressFor(save, difficulty).choice;
-  const meta = choice.id ? metaById(choice.id) : undefined;
-  if (meta) return { meta, fresh: !last };
-  const first = metasFor("normal")[0];
-  return first ? { meta: first, fresh: !last } : null;
+  const open = openSteps(save);
+  const cleared = clearedPuzzleIds(save);
+  const playable = LADDER_METAS.filter((meta) => meta.step <= open && !cleared.has(meta.id));
+  const ahead = last ? playable.find((meta) => meta.step > last.step) : undefined;
+  const meta = ahead ?? playable[0] ?? last ?? LADDER_METAS[0];
+  return meta ? { meta, fresh: !last } : null;
 }
 
 export function playRef(puzzle: Pick<Puzzle, "id" | "difficulty" | "level" | "size">): PuzzleRef {

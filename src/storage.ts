@@ -1,7 +1,7 @@
 import aliasesData from "./data/puzzle-aliases.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
-import { CATALOG, LEGACY_MAP, type PuzzleMeta } from "./game/catalog.ts";
+import { CATALOG, LEGACY_MAP, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
 import { awardFor } from "./game/points.ts";
 import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
@@ -103,8 +103,13 @@ export type SaveFile = {
     unlockFloor: Partial<Record<Difficulty, number>>;
     /** The 1000-pack clear counts were applied once. */
     packConverted: boolean;
-    /** 2: the thoughtful pack received the carried clear counts. 3: so did the human-technique pack. */
+    /**
+     * 2: the thoughtful pack received the carried clear counts. 3: so did the human-technique pack.
+     * 4: the three packs became one ladder and ladderFloor was set.
+     */
     packVersion: number;
+    /** Ladder steps 1..ladderFloor stay open: what the save had open in the three packs before the ladder. */
+    ladderFloor: number;
     /** Last board opened in each difficulty, used when that pack is fully cleared. */
     lastPlayed: Partial<Record<Difficulty, string>>;
   };
@@ -145,7 +150,7 @@ export function emptySave(now = new Date().toISOString()): SaveFile {
     schemaVersion: SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
-    progress: { cleared: {}, unlockFloor: {}, packConverted: false, packVersion: 3, lastPlayed: {} },
+    progress: { cleared: {}, unlockFloor: {}, packConverted: false, packVersion: LADDER_PACK, ladderFloor: 0, lastPlayed: {} },
     wallet: { points: 0, earnedLog: [] },
     avatars: { owned: ["hachiware"], selected: "hachiware" },
     accessories: { owned: [], equipped: {} },
@@ -286,8 +291,9 @@ export function migrateSave(stored: unknown, legacyMap: Record<string, string> =
   const version = typeof raw.schemaVersion === "number" ? raw.schemaVersion : typeof raw.version === "number" ? raw.version : 0;
   if (version >= SCHEMA_VERSION) return normalizeCurrent(raw, now);
   if (version === 3) {
-    const save = normalizeCurrent(raw, now);
+    const save = normalizeCurrent(raw, now, false);
     convertPack(save, now);
+    placeOnLadder(save);
     return save;
   }
   const base = emptySave(now);
@@ -296,6 +302,7 @@ export function migrateSave(stored: unknown, legacyMap: Record<string, string> =
   const save = keepUnknown(finishLegacy(base, legacy.cleared, legacy.games, legacy.lastPuzzleId, now, metas), raw);
   convertPack(save, now);
   convertThoughtful(save, now);
+  placeOnLadder(save);
   return save;
 }
 
@@ -523,7 +530,7 @@ function remapLegacy(raw: Record<string, unknown>, legacyMap: Record<string, str
   return { cleared, games, lastPuzzleId: lastRaw ? remap(lastRaw) : null };
 }
 
-function normalizeCurrent(raw: Record<string, unknown>, now: string): SaveFile {
+function normalizeCurrent(raw: Record<string, unknown>, now: string, ladder = true): SaveFile {
   const save = emptySave(typeof raw.createdAt === "string" ? raw.createdAt : now);
   save.updatedAt = typeof raw.updatedAt === "string" ? raw.updatedAt : now;
   save.settings = readSettings(raw.settings);
@@ -539,8 +546,10 @@ function normalizeCurrent(raw: Record<string, unknown>, now: string): SaveFile {
   save.progress.packConverted = progress?.packConverted === true;
   save.progress.packVersion = typeof progress?.packVersion === "number" ? progress.packVersion : 0;
   save.progress.lastPlayed = readLastPlayed(progress?.lastPlayed);
+  save.progress.ladderFloor = typeof progress?.ladderFloor === "number" && Number.isFinite(progress.ladderFloor) ? Math.max(0, progress.ladderFloor) : 0;
   convertThoughtful(save, now);
-  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared", "unlockFloor", "packConverted", "packVersion", "lastPlayed"]);
+  if (ladder) placeOnLadder(save);
+  keepUnknown(save.progress as unknown as Record<string, unknown>, progress ?? {}, ["cleared", "unlockFloor", "packConverted", "packVersion", "ladderFloor", "lastPlayed"]);
   const wallet = asRecord(raw.wallet);
   if (wallet) {
     save.wallet.points = typeof wallet.points === "number" && Number.isFinite(wallet.points) ? wallet.points : 0;
@@ -684,6 +693,35 @@ function convertThoughtful(save: SaveFile, now: string): void {
   if (!legacyPacks) throw new LegacyPacksMissing();
   carryPack(save, legacyPacks.fiftyPack, legacyPacks.thoughtfulPack, 2, now);
   carryPack(save, legacyPacks.thoughtfulPack, CATALOG, 3, now);
+}
+
+/** packVersion of a save that knows the ladder. */
+const LADDER_PACK = 4;
+
+/**
+ * Once, when the three packs become one ladder: keep open every level the save could play
+ * before. In each pack the player had cleared something in, the old rule (10 open, 10 more
+ * per 10 clears, at least unlockFloor) opened a run of levels; the ladder floor reaches the
+ * highest step any of them, or any unfinished board, landed on. Clears, boards, points and
+ * ratings are keyed by puzzle, so they need nothing.
+ */
+function placeOnLadder(save: SaveFile): void {
+  if ((save.progress.packVersion ?? 0) >= LADDER_PACK) return;
+  const cleared = clearedPuzzleIds(save);
+  let floor = save.progress.ladderFloor ?? 0;
+  for (const difficulty of ["normal", "hard", "ultra"] as const) {
+    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty);
+    const done = metas.filter((meta) => cleared.has(meta.id)).length;
+    if (done === 0) continue;
+    const open = openLevelCount(metas.length, done, false, save.progress.unlockFloor[difficulty] ?? 0);
+    for (const meta of metas) if (meta.level <= open) floor = Math.max(floor, meta.step);
+  }
+  for (const id of Object.keys(save.games)) {
+    const meta = CATALOG.find((item) => item.id === id);
+    if (meta) floor = Math.max(floor, meta.step);
+  }
+  save.progress.ladderFloor = floor;
+  save.progress.packVersion = LADDER_PACK;
 }
 
 class LegacyPacksMissing extends Error {

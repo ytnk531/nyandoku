@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import type { Difficulty } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 
 /**
@@ -16,7 +15,8 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
 ];
-const DIFFICULTIES: Difficulty[] = ["normal", "hard", "ultra"];
+/** On a new save: 6×6, 8×8 and 11×11 boards from the first ten levels. */
+const PLAY = ["normal-1", "hard-1", "hard-5"] as const;
 
 type Box = { name: string; top: number; bottom: number; left: number; right: number };
 
@@ -46,11 +46,11 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
-    for (const difficulty of DIFFICULTIES) {
-      await page.goto(`/#/play/${difficulty}-1`);
+    for (const id of PLAY) {
+      await page.goto(`/#/play/${id}`);
       await page.evaluate(() => document.fonts.ready);
       await expect(page.getByTestId("board")).toBeVisible();
 
@@ -61,11 +61,11 @@ for (const viewport of VIEWPORTS) {
       for (let index = 1; index < parts.length; index += 1) {
         const above = parts[index - 1]!;
         const below = parts[index]!;
-        expect(above.bottom, `${difficulty}: ${above.name} が ${below.name} に重なっている`).toBeLessThanOrEqual(below.top + 0.5);
+        expect(above.bottom, `${id}: ${above.name} が ${below.name} に重なっている`).toBeLessThanOrEqual(below.top + 0.5);
       }
       for (const part of parts) {
-        expect(part.left, `${difficulty}: ${part.name} が左にはみ出している`).toBeGreaterThanOrEqual(-0.5);
-        expect(part.right, `${difficulty}: ${part.name} が右にはみ出している`).toBeLessThanOrEqual(viewport.width + 0.5);
+        expect(part.left, `${id}: ${part.name} が左にはみ出している`).toBeGreaterThanOrEqual(-0.5);
+        expect(part.right, `${id}: ${part.name} が右にはみ出している`).toBeLessThanOrEqual(viewport.width + 0.5);
       }
     }
     await context.close();
@@ -88,12 +88,12 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder");
     });
     await page.goto("/#/");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByTestId("home-screen")).toBeVisible();
-    for (const id of ["continue", "home-difficulty-normal", "home-difficulty-ultra", "cat-room-open", "rules", "techniques", "settings"]) {
+    for (const id of ["continue", "home-chapter-intro", "home-chapter-group", "cat-room-open", "rules", "techniques", "settings"]) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, id).toBeTruthy();
       expect(box!.x, `${id} が左にはみ出している`).toBeGreaterThanOrEqual(-0.5);
@@ -103,7 +103,7 @@ for (const viewport of VIEWPORTS) {
     const bottom = await page.getByTestId("settings").boundingBox();
     expect(bottom!.y + bottom!.height, "ホームの下のボタンが画面外").toBeLessThanOrEqual(viewport.height + 0.5);
 
-    await page.getByTestId("home-difficulty-hard").click();
+    await page.getByTestId("home-chapter-pair").click();
     await expect(page.getByTestId("levels-screen")).toBeVisible();
     await expectHeaderApart(page, viewport.width);
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

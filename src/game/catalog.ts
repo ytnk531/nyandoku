@@ -1,16 +1,53 @@
 import indexData from "../data/catalog-index.json";
+import ladderData from "../data/ladder.json";
 import legacyData from "../data/legacy-map.json";
+import { CHAPTERS, type Chapter } from "./chapters.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
 export type PuzzleMeta = {
   id: string;
+  /** The pack the puzzle is stored in. Players no longer see it; the ladder below is what they see. */
   difficulty: Difficulty;
+  /** Place inside its pack. */
   level: number;
   size: number;
   hash: string;
+  /** The level number players see: its place on the one ladder, from 1. */
+  step: number;
+  chapter: Chapter;
 };
 
-export const CATALOG = indexData as PuzzleMeta[];
+type PackEntry = Omit<PuzzleMeta, "step" | "chapter">;
+export type LadderEntry = { id: string; chapter: Chapter };
+
+export const LADDER = ladderData as LadderEntry[];
+const PLACE = new Map(LADDER.map((entry, index) => [entry.id, { step: index + 1, chapter: entry.chapter }]));
+
+/** Every puzzle, with its place on the ladder (scripts/build-ladder.ts writes ladder.json). */
+export const CATALOG: PuzzleMeta[] = (indexData as PackEntry[]).map((meta) => ({ ...meta, ...(PLACE.get(meta.id) ?? { step: 0, chapter: "intro" }) }));
+
+/** All puzzles in ladder order. */
+export const LADDER_METAS: PuzzleMeta[] = CATALOG.filter((meta) => meta.step > 0).sort((a, b) => a.step - b.step);
+
+export function metasForChapter(chapter: Chapter): PuzzleMeta[] {
+  return LADDER_METAS.filter((meta) => meta.chapter === chapter);
+}
+
+export function chapterOf(id: string): Chapter | null {
+  return PLACE.get(id)?.chapter ?? null;
+}
+
+/** The level after this one on the ladder, across chapters. */
+export function nextMeta(id: string): PuzzleMeta | undefined {
+  const step = PLACE.get(id)?.step;
+  return step ? LADDER_METAS[step] : undefined;
+}
+
+export function firstStep(chapter: Chapter): number {
+  return metasForChapter(chapter)[0]?.step ?? Number.POSITIVE_INFINITY;
+}
+
+export { CHAPTERS };
 export const LEGACY_MAP = legacyData as Record<string, string>;
 
 const packs = new Map<Difficulty, Puzzle[]>();
@@ -51,12 +88,7 @@ export function puzzleById(id: string): Puzzle | undefined {
   return undefined;
 }
 
-export function nextPuzzle(puzzle: Puzzle): Puzzle | undefined {
-  const meta = metasFor(puzzle.difficulty).find((item) => item.level === puzzle.level + 1);
-  return meta ? puzzleById(meta.id) : undefined;
-}
-
-/** First 10 levels are open. Every 10 clears opens the next 10. */
+/** First 10 levels of the ladder are open. Every 10 clears opens the next 10. */
 export function unlockedCount(total: number, completed: number): number {
   if (total <= 0) return 0;
   const done = Math.max(0, completed);

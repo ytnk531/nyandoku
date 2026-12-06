@@ -2,7 +2,6 @@ import { useRef, useState, type ReactNode } from "react";
 import scores from "../data/level-scores.json";
 import summaryData from "../data/feedback-summary.json";
 import type { Tier } from "../game/rate.ts";
-import { DIFFICULTY_LABEL } from "../game/types.ts";
 import { useReducedMotion } from "../components/useReducedMotion.ts";
 import type { LevelChoice, LevelSamplerProps } from "./types.ts";
 
@@ -19,8 +18,10 @@ const TIER_LABEL: Record<Tier, string> = {
 type Score = { difficulty: number; substance: number; tier: Tier };
 const TABLE = scores as Record<string, Score>;
 
-export function LevelSampler({ difficulty, levels, currentId, clearedIds, ratingOf, onEditRating, editing, onPick }: LevelSamplerProps): ReactNode {
-  const current = levels.find((level) => level.id === currentId)?.level ?? 1;
+export function LevelSampler({ title, levels, currentId, clearedIds, ratingOf, onEditRating, editing, onPick }: LevelSamplerProps): ReactNode {
+  const min = levels[0]?.level ?? 1;
+  const max = levels.at(-1)?.level ?? 1;
+  const current = levels.find((level) => level.id === currentId)?.level ?? min;
   const [jump, setJump] = useState(current);
   const listRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -38,7 +39,7 @@ export function LevelSampler({ difficulty, levels, currentId, clearedIds, rating
   return (
     <div data-testid="sample-list">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-black">{DIFFICULTY_LABEL[difficulty]}レベル</h2>
+        <h2 className="text-sm font-black">{title}</h2>
         <p className="rounded-full bg-[#e5f6ea] px-2.5 py-1 text-xs font-black text-[#23735a]" data-testid="unlocked-count">
           {levels.length}/{levels.length} 解放済み
         </p>
@@ -53,10 +54,10 @@ export function LevelSampler({ difficulty, levels, currentId, clearedIds, rating
             data-testid="level-jump"
             type="number"
             inputMode="numeric"
-            min={1}
-            max={levels.length}
+            min={min}
+            max={max}
             value={jump}
-            onChange={(event) => setJump(clampLevel(Number(event.target.value), levels.length))}
+            onChange={(event) => setJump(clampLevel(Number(event.target.value), min, max))}
             className="h-10 w-20 rounded-full bg-white text-center text-sm font-black text-[#3d302c] ring-1 ring-[#e7dacf]"
           />
           <button type="button" data-testid="level-move" className="h-10 rounded-full bg-white px-3 text-xs font-black text-[#3d302c] ring-1 ring-[#e7dacf]" onClick={() => scrollTo(jump)}>
@@ -69,12 +70,12 @@ export function LevelSampler({ difficulty, levels, currentId, clearedIds, rating
         <input
           data-testid="level-slider"
           type="range"
-          min={1}
-          max={levels.length}
+          min={min}
+          max={max}
           value={jump}
           aria-label="レベルの位置"
           onChange={(event) => {
-            const level = clampLevel(Number(event.target.value), levels.length);
+            const level = clampLevel(Number(event.target.value), min, max);
             setJump(level);
             scrollTo(level);
           }}
@@ -138,7 +139,12 @@ function LevelRow({
         }`}
         onClick={() => onPick(level)}
       >
-        <span className="text-base leading-none">{level.level}</span>
+        <span className="leading-none">
+          <span className="block text-base">{level.level}</span>
+          <span className="block text-[10px] opacity-75" data-testid={`level-size-${level.id}`}>
+            {level.size}×{level.size}
+          </span>
+        </span>
         <span>難 {score?.difficulty ?? "–"}</span>
         <span>解 {score?.substance ?? "–"}</span>
         <span className="text-right">{tier}</span>
@@ -163,9 +169,9 @@ function summaryLabel(id: string): string | null {
   return `高${row.good ?? 0}`;
 }
 
-function clampLevel(level: number, total: number): number {
-  if (!Number.isFinite(level)) return 1;
-  return Math.min(total, Math.max(1, Math.trunc(level)));
+function clampLevel(level: number, min: number, max: number): number {
+  if (!Number.isFinite(level)) return min;
+  return Math.min(max, Math.max(min, Math.trunc(level)));
 }
 
 function bandLabel(level: number): string {

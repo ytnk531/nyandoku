@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { autoMarkOff, givenMarksOff, touchTap } from "./helpers.ts";
+import { autoMarkOff, givenMarksOff, LADDER, saveWith, stepOf, touchTap } from "./helpers.ts";
 import { docShot } from "./shots.ts";
 
 const PUZZLES = [
@@ -13,7 +13,8 @@ const PUZZLES = [
 
 const normal = required("normal-1");
 const hard = required("hard-1");
-const ultra = required("ultra-1");
+/** The first 11×11 board on the ladder, still in the first ten levels. */
+const wideIntro = required("hard-5");
 
 test.beforeEach(async ({ page }, testInfo) => {
   if (!testInfo.title.includes("遊び方")) {
@@ -23,26 +24,29 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.evaluate(() => document.fonts.ready);
 });
 
-test("遊び方からホーム、レベル一覧を経て、通常・ハード・超難問をクリアして次へ進む", async ({ page }) => {
+test("遊び方からホーム、章のレベル一覧を経て、問題をクリアして次へ進む", async ({ page }) => {
   test.setTimeout(180_000);
   await expect(page.getByRole("dialog", { name: "にゃんどくの遊び方" })).toBeVisible();
   await page.getByRole("button", { name: "スキップ" }).click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
   await expect(page.getByTestId("env-badge")).toHaveCount(0);
   await expect(page.getByTestId("continue")).toContainText("はじめる");
-  await expect(page.getByTestId("continue-level")).toHaveText("通常 レベル 1");
+  await expect(page.getByTestId("continue-level")).toHaveText("レベル 1・入門");
+  await expect(page.getByTestId("home-chapter-intro")).toHaveAttribute("data-locked", "false");
+  await expect(page.getByTestId("home-chapter-group")).toHaveAttribute("data-locked", "true");
 
   // Home → levels → back home.
-  await page.getByTestId("home-difficulty-normal").click();
-  await expect(page.getByRole("heading", { name: "通常レベル" })).toBeVisible();
+  await page.getByTestId("home-chapter-intro").click();
+  await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
   await expect(page.getByTestId("level-normal-1")).toBeVisible();
+  await expect(page.getByTestId("level-size-normal-1")).toHaveText(`${normal.size}×${normal.size}`);
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 
   // Continue goes straight to the puzzle, and its back button says it returns home.
   await page.getByTestId("continue").click();
   await expect(page.getByTestId("play-screen")).toBeVisible();
-  await expect(page.getByTestId("difficulty-label")).toContainText("通常");
+  await expect(page.getByTestId("difficulty-label")).toHaveText("入門");
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
   await expect(page.getByTestId("back")).toHaveText("ホーム");
   await expect(page.getByTestId("board")).toBeVisible();
@@ -58,44 +62,44 @@ test("遊び方からホーム、レベル一覧を経て、通常・ハード�
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
   await expect(page.getByTestId("continue")).toContainText("つづきから");
-  await expect(page.getByTestId("continue-level")).toHaveText("通常 レベル 2");
+  await expect(page.getByTestId("continue-level")).toHaveText("レベル 2・入門");
 
   // Picked from the level list, back says it returns to the list.
-  await page.getByTestId("home-difficulty-hard").click();
-  await expect(page.getByRole("heading", { name: "ハードレベル" })).toBeVisible();
-  await page.getByTestId("level-hard-1").click();
-  await expect(page.getByRole("heading", { name: "ハード レベル 1" })).toBeVisible();
+  const hardStep = stepOf(hard.id);
+  await page.getByTestId("home-chapter-intro").click();
+  await page.getByTestId(`level-${hard.id}`).click();
+  await expect(page.getByRole("heading", { name: `レベル ${hardStep}` })).toBeVisible();
   await expect(page.getByTestId("back")).toHaveText("レベル一覧");
   await expect(page.getByTestId("progress")).toContainText(`/${hard.size}`);
   await page.getByTestId("back").click();
-  await expect(page.getByRole("heading", { name: "ハードレベル" })).toBeVisible();
-  await page.getByTestId("level-hard-1").click();
+  await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
+  await page.getByTestId(`level-${hard.id}`).click();
   await solve(page, hard, docShot("hard-mid.png"), docShot("hard-clear.png"));
   await page.getByTestId("next-level").click();
-  await expect(page.getByRole("heading", { name: "ハード レベル 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `レベル ${hardStep + 1}` })).toBeVisible();
 
+  // The last level of the first ten: 11×11, and the next level is still locked after three clears.
   await page.getByTestId("back").click();
-  await page.getByTestId("mode-ultra").click();
-  await expect(page.getByRole("heading", { name: "超難問レベル" })).toBeVisible();
-  await page.getByTestId("level-ultra-1").click();
-  await expect(page.getByRole("heading", { name: "超難問 レベル 1" })).toBeVisible();
-  await expect(page.getByTestId("status")).toContainText("今回は固定ネコがありません。");
-  await expect(page.getByTestId("progress")).toContainText(`/${ultra.size}`);
+  await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
+  await page.getByTestId(`level-${wideIntro.id}`).click();
+  await expect(page.getByRole("heading", { name: `レベル ${stepOf(wideIntro.id)}` })).toBeVisible();
+  await expect(page.getByTestId("progress")).toContainText(`/${wideIntro.size}`);
   await expect(page.getByTestId("board")).toBeVisible();
   await page.screenshot({ path: docShot("ultra-board.png") });
-  await solve(page, ultra, docShot("ultra-mid.png"), docShot("ultra-clear.png"));
-  await page.getByTestId("next-level").click();
-  await expect(page.getByRole("heading", { name: "超難問 レベル 2" })).toBeVisible();
+  await solve(page, wideIntro, docShot("ultra-mid.png"), docShot("ultra-clear.png"));
+  await expect(page.getByText("次のレベルはまだロックされています。")).toBeVisible();
+  await page.getByTestId("clear-to-levels").click();
+  await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
+  await page.getByTestId("chapter-attack").click();
+  await expect(page.getByRole("heading", { name: "第2章 攻撃" })).toBeVisible();
   // The tab switch replaced the list, so back from the list goes home.
-  await page.getByTestId("back").click();
-  await expect(page.getByRole("heading", { name: "超難問レベル" })).toBeVisible();
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 });
 
 test("ブラウザの戻るでも、ひとつ前の画面に戻る", async ({ page }) => {
   await page.goto("/#/");
-  await page.getByTestId("home-difficulty-normal").click();
+  await page.getByTestId("home-chapter-intro").click();
   await page.getByTestId("level-normal-2").click();
   await expect(page.getByRole("heading", { name: "レベル 2" })).toBeVisible();
   await page.goBack();
@@ -109,7 +113,7 @@ test("ブラウザの戻るでも、ひとつ前の画面に戻る", async ({ pa
 test("ロック中のレベルを直接開こうとすると、レベル一覧に戻る", async ({ page }) => {
   await page.goto("/#/play/normal-30");
   await expect(page.getByTestId("levels-screen")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "通常レベル" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "第3章 2色の数え上げ" })).toBeVisible();
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 });
@@ -122,7 +126,7 @@ test("ゲームの途中で再読み込みしても同じ問題が開き、戻�
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
   await expect(page.getByTestId("back")).toHaveText("レベル一覧");
   await page.getByTestId("back").click();
-  await expect(page.getByRole("heading", { name: "通常レベル" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 });
@@ -179,11 +183,14 @@ test("Service Worker が付いたあとでも、再読み込みで新しく出�
 
 test("locks levels beyond the first ten", async ({ page }) => {
   await page.getByTestId("back").click();
-  await expect(page.getByTestId("unlocked-count")).toHaveText("10/50 解放済み");
+  await expect(page.getByTestId("unlocked-count")).toHaveText("10/10 解放済み");
+  await page.getByTestId("chapter-attack").click();
+  await expect(page.getByTestId("unlocked-count")).toHaveText("0/12 解放済み");
   await expect(page.getByTestId("level-jump")).toHaveCount(0);
   await expect(page.locator("[data-tier]")).toHaveCount(0);
-  await expect(page.getByTestId("level-normal-11")).toHaveAttribute("data-locked", "true");
-  await page.getByTestId("level-normal-11").click();
+  const eleventh = LADDER[10]!;
+  await expect(page.getByTestId(`level-${eleventh}`)).toHaveAttribute("data-locked", "true");
+  await page.getByTestId(`level-${eleventh}`).click();
   await expect(page.getByTestId("lock-message")).toContainText("レベル 11はまだロックされています。");
   await expect(page.getByTestId("levels-screen")).toBeVisible();
 });
@@ -279,29 +286,27 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(message.text());
   });
-  const cleared: Record<string, { elapsedMs: number; hintsUsed: number }> = {};
-  for (let level = 1; level <= 18; level += 1) cleared[`hard-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-given-marks");
+    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ladder");
     localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-    localStorage.setItem("nyandoku-save-v2", payload);
-  }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
+    localStorage.setItem("nyandoku-save-v3", payload);
+  }, saveWith(LADDER.slice(0, 30)));
   await page.goto("/");
   await expectNoHorizontalScroll(page);
-  await page.getByTestId("home-difficulty-ultra").click();
+  await page.getByTestId("home-chapter-attack").click();
   await expectNoHorizontalScroll(page);
   await page.getByTestId("level-ultra-1").click();
   await expect(page.getByTestId("board")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.getByTestId("back").click();
-  await page.getByTestId("mode-hard").click();
-  const wide = PUZZLES.filter((puzzle) => puzzle.difficulty === "hard" && puzzle.size === 11 && puzzle.level <= 100).sort(
-    (a, b) => a.level - b.level,
-  )[0];
-  if (!wide) throw new Error("no unlocked 11×11 hard puzzle");
-  await page.getByTestId(`level-hard-${wide.level}`).click();
-  await expect(page.getByRole("heading", { name: `ハード レベル ${wide.level}` })).toBeVisible();
+  await page.getByTestId("chapter-pair").click();
+  await expectNoHorizontalScroll(page);
+  await page.getByTestId("chapter-intro").click();
+  const first = PUZZLES.filter((puzzle) => puzzle.size === 11 && stepOf(puzzle.id) <= 10)[0];
+  if (!first) throw new Error("no unlocked 11×11 puzzle");
+  await page.getByTestId(`level-${first.id}`).click();
+  await expect(page.getByRole("heading", { name: `レベル ${stepOf(first.id)}` })).toBeVisible();
   await expect(page.getByTestId("progress")).toContainText("/11");
   await expect(page.getByTestId("board").locator("[data-cell='true']")).toHaveCount(121);
   await expectNoHorizontalScroll(page);
@@ -431,13 +436,17 @@ async function expectNoHorizontalScroll(page: Page) {
 }
 
 test("新しい手筋が初めて出る問題で、図つきの紹介が1度だけ出る", async ({ page }) => {
-  const cleared: Record<string, { elapsedMs: number; hintsUsed: number }> = {};
-  for (let level = 1; level <= 5; level += 1) cleared[`normal-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
-    if (!localStorage.getItem("nyandoku-save-v2")) localStorage.setItem("nyandoku-save-v2", payload);
-  }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
-  await page.goto("/#/levels/normal");
+    // Seed once: the reload later in this test must keep what the app wrote.
+    if (!localStorage.getItem("e2e-seeded")) {
+      localStorage.setItem("nyandoku-save-v3", payload);
+      localStorage.setItem("e2e-seeded", "1");
+    }
+  }, saveWith(LADDER.slice(0, 10)));
+  // beforeEach already opened the app; a hash change alone would not run the seed above.
+  await page.goto("/#/levels/attack");
+  await page.reload();
   await expect(page.getByTestId("levels-screen")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByTestId("level-normal-6").click();

@@ -10,7 +10,7 @@ const ultra = JSON.parse(readFileSync(new URL("../src/data/puzzles-ultra.json", 
 const level1 = normal.find((puzzle) => puzzle.id === "normal-1");
 const level12 = ultra.find((puzzle) => puzzle.id === "ultra-12");
 
-test("通常レベル1は先頭の色だけを使う", async ({ page }) => {
+test("レベル1は先頭の色だけを使う", async ({ page }) => {
   if (!level1) throw new Error("normal-1 is missing");
   await openPuzzle(page, level1);
   const colors = await distinctColors(page);
@@ -19,7 +19,7 @@ test("通常レベル1は先頭の色だけを使う", async ({ page }) => {
   await page.screenshot({ path: docShot("normal-1.png"), fullPage: true });
 });
 
-test("超難問レベル12は11色がすべて違う", async ({ page }) => {
+test("11×11の問題は11色がすべて違う", async ({ page }) => {
   if (!level12) throw new Error("ultra-12 is missing");
   await openPuzzle(page, level12);
   const colors = await distinctColors(page);

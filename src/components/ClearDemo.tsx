@@ -17,8 +17,8 @@ type ClearDemoProps = {
 };
 
 const LEVELS = [
-  { id: "normal", label: "通常", puzzleId: "normal-1" },
-  { id: "ultra", label: "超難問", puzzleId: "ultra-12" },
+  { id: "normal", label: "入門", puzzleId: "normal-1" },
+  { id: "ultra", label: "3色以上", puzzleId: "ultra-12" },
 ] as const;
 
 export function ClearDemo({ settings, onSettings, onExit }: ClearDemoProps) {

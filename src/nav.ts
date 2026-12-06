@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import type { Difficulty } from "./game/types.ts";
+import { isChapter, type Chapter } from "./game/chapters.ts";
 
 /**
  * The app has three screens, one under the other:
  *
- *   home ── levels/<difficulty> ── play/<puzzle id>
+ *   home ── levels/<chapter> ── play/<puzzle id>
  *     └──── techniques (手筋集)
  *
  * Each one has its own address in the URL hash, so the browser's and the phone's back
  * gesture move between them like the on-screen back button does, and a reload stays put.
  * Settings, the cat room and the rule guide are dialogs over whichever screen is open.
  */
-export type Route = { name: "home" } | { name: "techniques" } | { name: "levels"; difficulty: Difficulty } | { name: "play"; id: string };
+export type Route = { name: "home" } | { name: "techniques" } | { name: "levels"; chapter: Chapter } | { name: "play"; id: string };
 
 /**
  * What each history entry remembers: the screen the back button returns to, and whether that
@@ -20,21 +20,23 @@ export type Route = { name: "home" } | { name: "techniques" } | { name: "levels"
  */
 type EntryState = { nyandoku: 1; back: Route | null; behind: boolean };
 
-const DIFFICULTIES: readonly Difficulty[] = ["normal", "hard", "ultra"];
+/** Level-list addresses from before the ladder, when the lists were per difficulty. */
+const OLD_LISTS: Record<string, Chapter> = { normal: "intro", hard: "pair", ultra: "group" };
 const EVENT = "nyandoku:route";
 
 export const HOME: Route = { name: "home" };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (parts[0] === "levels" && DIFFICULTIES.includes(parts[1] as Difficulty)) return { name: "levels", difficulty: parts[1] as Difficulty };
+  if (parts[0] === "levels" && isChapter(parts[1])) return { name: "levels", chapter: parts[1] };
+  if (parts[0] === "levels" && parts[1] && OLD_LISTS[parts[1]]) return { name: "levels", chapter: OLD_LISTS[parts[1]]! };
   if (parts[0] === "techniques") return { name: "techniques" };
   if (parts[0] === "play" && parts[1]) return { name: "play", id: decodeURIComponent(parts[1]) };
   return HOME;
 }
 
 export function routeHash(route: Route): string {
-  if (route.name === "levels") return `#/levels/${route.difficulty}`;
+  if (route.name === "levels") return `#/levels/${route.chapter}`;
   if (route.name === "techniques") return "#/techniques";
   if (route.name === "play") return `#/play/${encodeURIComponent(route.id)}`;
   return "#/";
@@ -46,11 +48,11 @@ export function sameRoute(a: Route | null, b: Route | null): boolean {
 }
 
 /** The screen one level up. Home has none. */
-export function parentOf(route: Route, difficultyOf: (id: string) => Difficulty | null): Route | null {
+export function parentOf(route: Route, chapterOf: (id: string) => Chapter | null): Route | null {
   if (route.name === "levels" || route.name === "techniques") return HOME;
   if (route.name === "play") {
-    const difficulty = difficultyOf(route.id);
-    return difficulty ? { name: "levels", difficulty } : HOME;
+    const chapter = chapterOf(route.id);
+    return chapter ? { name: "levels", chapter } : HOME;
   }
   return null;
 }
@@ -83,7 +85,7 @@ function announce() {
 
 /**
  * Open a screen. `replace` swaps the current entry and keeps where its back button went, so
- * back skips the screen being left (next level, a difficulty tab). `back: null` with replace
+ * back skips the screen being left (next level, a chapter tab). `back: null` with replace
  * forgets it, and the back button falls back to the parent screen.
  */
 export function navigate(route: Route, options: { replace?: boolean; back?: null } = {}) {

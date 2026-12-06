@@ -45,7 +45,7 @@ describe("50-pack migration", () => {
     expect(save.wallet.points).toBe(80);
     expect(save.accessories.owned).toEqual(["glasses"]);
     expect(save.progress.packConverted).toBe(true);
-    expect(save.progress.packVersion).toBe(3);
+    expect(save.progress.packVersion).toBe(4);
     expect(save.progress.unlockFloor[difficulty]).toBe(floor);
     expect(newClears(save, difficulty)).toBe(granted);
     expect(openLevelCount(50, granted, false, save.progress.unlockFloor[difficulty] ?? 0)).toBe(floor);
@@ -81,7 +81,7 @@ describe("50-pack migration", () => {
       now,
     );
     expect(save.wallet.points).toBe(40);
-    expect(save.progress.packVersion).toBe(3);
+    expect(save.progress.packVersion).toBe(4);
     expect(save.progress.unlockFloor.normal).toBe(20);
     expect(newClears(save, "normal")).toBe(12);
     expect(save.games["hard-6"]).toBeUndefined();
@@ -117,7 +117,7 @@ describe("human-technique pack migration", () => {
       CATALOG,
       now,
     );
-    expect(save.progress.packVersion).toBe(3);
+    expect(save.progress.packVersion).toBe(4);
     expect(save.wallet.points).toBe(300);
     expect(newClears(save, "hard")).toBe(23);
     expect(save.progress.unlockFloor.hard).toBe(30);

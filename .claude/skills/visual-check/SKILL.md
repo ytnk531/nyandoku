@@ -15,7 +15,7 @@ description: 画面の見た目に関わる変更（src/components、src/index.c
 npx playwright test e2e/layout.spec.ts
 ```
 
-360×640 から 1920×1080 までの6サイズ × 通常/ハード/超難問で、
+360×640 から 1920×1080 までの6サイズ × 6×6・8×8・11×11 の盤で、
 にぼし → ルール → ネコの色 → 盤面 が上から順に並び、互いに重ならず、画面外にはみ出さないことを確かめる。
 CI でも走る。新しく画面の上下に並ぶ部品を足したら、`e2e/layout.spec.ts` の `boxes()` にも足す。
 
@@ -27,7 +27,7 @@ CI でも走る。新しく画面の上下に並ぶ部品を足したら、`e2e/
 npm run build && npm run visual-check
 ```
 
-`.visual-check/` に 5サイズ × （ホーム・レベル一覧・3難易度のプレイ画面）のPNGができる（gitignore 済み）。
+`.visual-check/` に 5サイズ × （ホーム・レベル一覧・手筋集・6×6/8×8/11×11 のプレイ画面）のPNGができる（gitignore 済み）。
 Read で最低でも `phone-s-360x640`、`tablet-768x1024`、`desktop-l-1920x1080` を開き、次を見る:
 
 - 部品同士の重なり、はみ出し、切れた文字、不自然に大きい/小さい余白

@@ -41,8 +41,3 @@ export type Step = {
   candidates?: number;
 };
 
-export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
-  normal: "通常",
-  hard: "ハード",
-  ultra: "超難問",
-};

@@ -1,6 +1,6 @@
 import { expect, test } from "./fixture.ts";
 
-test("クリア演出のデモを通常と超難問で再生できる", async ({ page }) => {
+test("クリア演出のデモを入門と3色以上の章で再生できる", async ({ page }) => {
   await page.goto("/?demo=clear");
   await expect(page.getByTestId("clear-demo")).toBeVisible();
   await expect(page.getByTestId("clear-celebration")).toBeVisible();
