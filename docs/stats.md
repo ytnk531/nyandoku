@@ -38,3 +38,5 @@
 - 1面の時間 ≈ `/level/l/clear/*` の幅の分布。予測（docs/kpi-model.md）と比べて、humanEffort の係数を直す。
 - クリアせずにやめた挑戦 ≈ start − clear − over。
 - 戻ってくる人 ≈ `/app/open/day-*` の幅ごとの数。
+
+`npx tsx scripts/stats-report.ts <GoatCounter の CSV 書き出し>` が、上の数をレベルごとの表にし、予測との比と「探す量1あたりの秒数」（SEC_PER_EFFORT）の実測での当てはめを出す。CSV は GoatCounter の Settings → Export、または API `POST /api/v0/export` で取れる。
