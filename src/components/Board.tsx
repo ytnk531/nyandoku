@@ -106,7 +106,7 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
       data-testid="board"
       role="group"
       aria-label={`${puzzle.size}×${puzzle.size}の盤面。矢印キーで移動、Enter で×、すばやく2回か C でネコ`}
-      className="grid w-full touch-none select-none [-webkit-touch-callout:none]"
+      className="grid w-full touch-none select-none [-webkit-touch-callout:none] [forced-color-adjust:none]"
       style={{
         gridTemplateColumns: `repeat(${puzzle.size}, minmax(0, 1fr))`,
         gap,
