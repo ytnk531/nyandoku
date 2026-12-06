@@ -22,7 +22,7 @@
 
 ## クラウドのセッションで
 
-- Playwright の CDN は塞がれているが、`playwright.config.ts` と `visual-check` は自分の Chromium が無ければ `/usr/bin/google-chrome` を使う（`e2e/chrome.ts`）。一時 config は要らない。別のブラウザは `CHROME_PATH` で。
+- Playwright の CDN は塞がれているが、`playwright.config.ts`（`npm run visual-check` の `playwright.visual.config.ts` も）は自分の Chromium が無ければ `/usr/bin/google-chrome` を使う（`e2e/chrome.ts`）。一時 config は要らない。別のブラウザは `CHROME_PATH` で。
 - e2e と `npm run check` の画像は `.artifacts/`（gitignore 済み）に出る。`docs/` は書き換わらない。README や docs の画像を撮り直すときだけ `npm run docs:images` を回し、その差分をコミットする。
 - `*.deed.page` へはクラウドから届かない。公開の状態は GitHub Actions の実行結果で見る（docs/release.md の「本番に出す」）。
 

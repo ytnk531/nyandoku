@@ -38,11 +38,12 @@ npx playwright test e2e/layout-sweep.spec.ts
 ## 2. スクリーンショットを見る（必須）
 
 ```bash
-npm run build && npm run visual-check
+npm run visual-check                    # 全部（ビルドから、40秒ほど）
+npm run visual-check -- -g ねこ部屋     # 変えた画面だけ
 ```
 
-`.visual-check/` に 5サイズ × （ホーム・レベル一覧・手筋集・6×6/8×8/11×11 のプレイ画面）のPNGができる（gitignore 済み）。
-Read で最低でも `phone-s-360x640`、`tablet-768x1024`、`desktop-l-1920x1080` を開き、次を見る:
+`.visual-check/` に 5サイズ × `e2e/scenes.ts` の全場面（ホーム・レベル一覧・手筋集・プレイ・設定・遊び方・ねこ部屋・新しくなったこと・手筋の紹介・集計のおたずね・クリア・ゲームオーバーなど）の PNG ができる（gitignore 済み、1倍の解像度）。e2e と同じ場面なので、検査に足した画面やダイアログはここにも出る。
+変えた画面について、Read で最低でも `phone-s-360x640`、`tablet-768x1024`、`desktop-l-1920x1080` を開き、次を見る:
 
 - 部品同士の重なり、はみ出し、切れた文字、不自然に大きい/小さい余白
 - 変更した部品が、狙った位置に、どのサイズでも同じ関係で並んでいるか

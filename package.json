@@ -14,7 +14,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4317",
     "generate": "tsx scripts/generate-puzzles.ts",
     "check": "tsx scripts/check-evaluation.ts",
-    "visual-check": "tsx scripts/visual-check.ts",
+    "visual-check": "playwright test -c playwright.visual.config.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "deploy": "npm run test:e2e && tsx scripts/deploy-site.ts",
