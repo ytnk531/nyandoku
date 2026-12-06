@@ -1,0 +1,40 @@
+# 同意制の匿名集計
+
+本当の遊ぶ時間（KPI、docs/kpi.md）と、難しさの予測（src/game/playtime.ts・humanEffort）が合っているかを確かめるための集計。ゆうだいさんの判断（2026-12-06）で入れた。
+
+## 何を送るか
+
+同意した人の端末からだけ、GoatCounter に次の「イベント」を送る（src/stats.ts）。
+
+| パス | いつ |
+| --- | --- |
+| `/level/023/start` | はしごのレベルの挑戦を始めた（新しい挑戦のとき1回） |
+| `/level/023/clear/3-5m` | クリアした。時間は幅（0-1, 1-2, 2-3, 3-5, 5-7, 7-10, 10-15, 15-20, 20-30, 30-40, 40m+） |
+| `/level/023/over` | 煮干しが切れた |
+| `/level/023/hint` | ヒントを使った |
+| `/daily/start`・`/daily/clear/<幅>` | 今日の1問 |
+| `/app/open/day-3-6` | 1日1回、開いた。はじめて遊んだ日から何日目かの幅（day-0, 1, 2, 3-6, 7-13, 14-29, 30+） |
+
+送らないもの: 名前、盤面、正確な時間、端末を見分ける番号、セーブデータ。リクエストは cookie なし・リファラなし（`fetch` の `no-cors`・`credentials: omit`・`referrerPolicy: no-referrer`）。GoatCounter は受け取ったリクエストからブラウザの種類・画面の大きさ・国などのおおまかな数を自分で数える。これは同意の説明に書いてある。
+
+## いつ聞くか
+
+- ビルドに `VITE_STATS_SITE`（例 `https://nyandoku.goatcounter.com`）があるときだけ。無ければ聞かず、設定にも出ず、何も送らない。
+- ホームで、3面クリアしたあと1回だけ（遊び方・お知らせ・設定・ねこ部屋が開いていないとき）。答えは `<prefix>-stats-consent`（yes / no）。Escape は「協力しない」。
+- 設定の「遊び方の集計に協力」でいつでも切り替えられる。
+- 自動操作のブラウザ（`navigator.webdriver`）からは聞かず、送らない。e2e も同じ。
+
+## 有効にする手順
+
+1. https://www.goatcounter.com/signup でサイトを作る（コード例 `nyandoku`）。
+2. GitHub のリポジトリの Settings → Secrets and variables → Actions → Variables に `STATS_SITE` = `https://<コード>.goatcounter.com` を足す。
+3. 次の `release prod` から本番に入る（release.yml が e2e のビルドに渡し、そのビルドを出す）。CSP の connect-src にもその origin が入る。
+
+開発版・ステージングには渡さない（本番の数だけを見る）。
+
+## 読み方
+
+- レベル l にたどり着く割合 ≈ `/level/l/start` の訪問者数 ÷ `/level/001/start` の訪問者数。
+- 1面の時間 ≈ `/level/l/clear/*` の幅の分布。予測（docs/kpi-model.md）と比べて、humanEffort の係数を直す。
+- クリアせずにやめた挑戦 ≈ start − clear − over。
+- 戻ってくる人 ≈ `/app/open/day-*` の幅ごとの数。

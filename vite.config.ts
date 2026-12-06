@@ -13,21 +13,25 @@ const accessorySheet = fileURLToPath(new URL(appEnv === "production" ? "./src/de
 const SITE_URL = "https://nyandoku.deed.page/";
 const DESCRIPTION = "行・列・色エリアにねこを1匹ずつ。斜めにもふれない、スマホ向けのロジックパズル。";
 
-/** Origins the page may talk to besides itself: only the optional feedback endpoint. */
 // The host (deed.page, behind Cloudflare) injects Cloudflare Web Analytics
 // into every page. Keep it working as it did before the policy existed.
 const HOST_ANALYTICS_SCRIPT = "https://static.cloudflareinsights.com";
 const HOST_ANALYTICS_BEACON = "https://cloudflareinsights.com";
 
-function connectSources(): string {
-  const base = `'self' ${HOST_ANALYTICS_BEACON}`;
-  const endpoint = process.env.VITE_FEEDBACK_ENDPOINT?.trim();
-  if (!endpoint) return base;
+function originOf(value: string | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
   try {
-    return `${base} ${new URL(endpoint).origin}`;
+    return new URL(raw).origin;
   } catch {
-    return base;
+    return null;
   }
+}
+
+/** The feedback endpoint and the opt-in counting site (src/stats.ts), when the build sets them. */
+function connectSources(): string {
+  const extra = [originOf(process.env.VITE_FEEDBACK_ENDPOINT), originOf(process.env.VITE_STATS_SITE)].filter((origin): origin is string => origin !== null);
+  return [`'self'`, HOST_ANALYTICS_BEACON, ...extra].join(" ");
 }
 
 /**

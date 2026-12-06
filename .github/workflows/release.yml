@@ -81,6 +81,8 @@ jobs:
         run: npm run test:e2e
         env:
           VITE_NYANDOKU_ENV: production
+          # Opt-in anonymous counts (docs/stats.md). Empty until the repository variable is set.
+          VITE_STATS_SITE: ${{ vars.STATS_SITE }}
 
       - if: steps.token.outputs.present == 'true' && steps.plan.outputs.promote == 'true'
         run: npx tsx scripts/deploy-site.ts --site=nyandoku

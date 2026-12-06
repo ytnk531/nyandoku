@@ -3,6 +3,8 @@ import { PlayLogTools } from "./PlayLogTools.tsx";
 import { SaveTrouble } from "./SaveTrouble.tsx";
 import { SaveTools } from "./SaveTools.tsx";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
+import { useState } from "react";
+import { readConsent, STATS_SITE, writeConsent } from "../stats.ts";
 
 type SettingsDialogProps = {
   save: SaveFile;
@@ -30,6 +32,7 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
           />
           <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
           <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
+          {STATS_SITE ? <StatsRow /> : null}
         </div>
         <SaveTrouble className="mt-3" />
         <SaveTools json={JSON.stringify(save)} onImport={onImport} />
@@ -53,3 +56,19 @@ function SettingRow({ label, detail, pressed, onClick }: { label: string; detail
   );
 }
 
+
+/** Opt-in anonymous counts (src/stats.ts). Shown only when the build has a site to send to. */
+function StatsRow() {
+  const [on, setOn] = useState(() => readConsent() === "yes");
+  return (
+    <SettingRow
+      label="遊び方の集計に協力"
+      detail="レベルの開始・クリア・時間の幅だけを匿名で送る（名前や盤面は送らない）"
+      pressed={on}
+      onClick={() => {
+        writeConsent(on ? "no" : "yes");
+        setOn(!on);
+      }}
+    />
+  );
+}

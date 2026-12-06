@@ -1,6 +1,9 @@
 import { STORAGE_PREFIX } from "./env.ts";
 import { hasStorage, readItem, removeItem, writeItem } from "./local-store.ts";
 import type { Puzzle } from "./game/types.ts";
+import { CATALOG } from "./game/catalog.ts";
+import { isDailyId } from "./game/daily.ts";
+import { count, levelPath, type LevelEvent } from "./stats.ts";
 
 /**
  * A local record of how each puzzle was played: every tap, undo, hint and
@@ -157,7 +160,10 @@ export function shrinkPlayLog(): void {
 }
 
 export function logPlay(puzzle: PuzzleRef, code: PlayCode, detail?: number | string, clearMs?: number): void {
-  addEvent(current(), puzzle, code, Date.now(), detail, clearMs);
+  const log = current();
+  const fresh = code !== "a" && !openAttempt(log, puzzle.id);
+  addEvent(log, puzzle, code, Date.now(), detail, clearMs);
+  countPlay(puzzle.id, fresh, code, clearMs);
   if (timer) clearTimeout(timer);
   timer = setTimeout(flushPlayLog, code === "w" || code === "g" ? 0 : 1000);
 }
@@ -168,4 +174,15 @@ export function playLogJson(): string {
 
 export function playLogCount(): number {
   return current().attempts.length;
+}
+
+const COUNTED: Partial<Record<PlayCode, LevelEvent>> = { w: "clear", g: "over", h: "hint" };
+
+/** The opt-in anonymous counts (src/stats.ts): ladder levels and today's puzzle only. */
+function countPlay(puzzleId: string, fresh: boolean, code: PlayCode, clearMs?: number): void {
+  const step = isDailyId(puzzleId) ? "daily" : CATALOG.find((meta) => meta.id === puzzleId)?.step;
+  if (!step) return;
+  if (fresh) count(levelPath(step, "start"));
+  const event = COUNTED[code];
+  if (event) count(levelPath(step, event, event === "clear" ? clearMs : undefined));
 }

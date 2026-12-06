@@ -16,13 +16,15 @@ import { chapterOf, loadPack } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
 import { newTechniques, parseSeen } from "./game/technique-intro.ts";
 import { TechniqueIntro } from "./components/TechniqueIntro.tsx";
+import { StatsConsent } from "./components/StatsConsent.tsx";
+import { countOpen, shouldAsk } from "./stats.ts";
 import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
 import { screenTitle } from "./screen-title.ts";
 import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
 import { canOpen, chapterStanding, dailySourceId, metaById, shop } from "./progress.ts";
 import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
-import { buyAccessory, buyAvatar, ensureLegacyPacks, loadSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 // The ?demo= pages are for checking effects on staging; players never open
 // them, so they stay out of the first download.
@@ -121,6 +123,14 @@ export default function App() {
     if (unseenNotes(readItem(NOTES_KEY)).length > 0) setNotesOpen(true);
   }, [demo, rulesOpen]);
 
+  // Opt-in anonymous counts: once a day, the app was opened (src/stats.ts).
+  useEffect(() => {
+    countOpen(save.createdAt);
+    // Once per page load is enough; countOpen itself keeps it to once a day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [statsAnswered, setStatsAnswered] = useState(false);
+
   useEffect(() => {
     document.title = screenTitle(route, (id) => metaById(id)?.step);
     // routeKey stands for route.
@@ -175,6 +185,8 @@ export default function App() {
   const notes = unseenNotes(readItem(NOTES_KEY));
   const lessons = useMemo(() => (playing ? newTechniques(playing, techniquesSeen) : []), [playing, techniquesSeen]);
   const showLessons = !demo && !rulesOpen && !(notesOpen && notes.length > 0) && lessons.length > 0;
+  const askStats =
+    !demo && !statsAnswered && route.name === "home" && !rulesOpen && !(notesOpen && notes.length > 0) && !settingsOpen && !roomOpen && shouldAsk(clearedPuzzleIds(save).size);
 
   if (ACCESSORY_SHEET && hash === "#/debug/accessories") return <AccessoryDebug />;
 
@@ -273,6 +285,14 @@ export default function App() {
         />
       )}
       {notesOpen && notes.length > 0 ? <WhatsNew notes={notes} onClose={() => setNotesOpen(false)} /> : null}
+      {askStats ? (
+        <StatsConsent
+          onDone={(yes) => {
+            setStatsAnswered(true);
+            if (yes) countOpen(save.createdAt);
+          }}
+        />
+      ) : null}
       {showLessons ? (
         <TechniqueIntro
           key={lessons.join(",")}
