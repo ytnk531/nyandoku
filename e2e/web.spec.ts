@@ -149,3 +149,14 @@ test("ボタンを長押ししても文字の選択が始まらない", async ({
   // Text outside buttons stays selectable.
   expect(await page.locator("main h1").evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
 });
+
+test("ホーム画面のアプリの色（バーと起動画面）がページの地の色と同じ", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/#/");
+  const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const toRgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
+  expect(toRgb((await page.locator('meta[name="theme-color"]').getAttribute("content")) ?? "")).toBe(background);
+  const manifest = (await (await page.request.get("/manifest.webmanifest")).json()) as { theme_color: string; background_color: string };
+  expect(toRgb(manifest.theme_color)).toBe(background);
+  expect(toRgb(manifest.background_color)).toBe(background);
+});
