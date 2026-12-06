@@ -7,9 +7,10 @@ import type { ReactNode } from "react";
  */
 export function ScreenHeader({ backLabel, onBack, children, right, covered = false }: { backLabel: string; onBack: () => void; children: ReactNode; right?: ReactNode; covered?: boolean }) {
   return (
-    // `covered`: a card floats over the bar (the play screen's hint), so hide it rather than
-    // let its edges peek out around the card.
-    <header data-testid="screen-header" className={`${covered ? "invisible" : ""} grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2`}>
+    // `covered`: a card floats over the bar (the play screen's hint), so fade it out rather than
+    // let its edges peek out around the card. Only out of sight: a screen reader still finds the
+    // title and the back button, and the bar comes back while keyboard focus is in it.
+    <header data-testid="screen-header" className={`${covered ? "pointer-events-none opacity-0 focus-within:opacity-100" : ""} grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2`}>
       <button
         type="button"
         data-testid="back"

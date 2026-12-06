@@ -796,7 +796,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         </h1>
       </ScreenHeader>
 
-      <div className={`mx-auto mt-2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideDock ? "hidden" : "flex"} ${hintView !== null && !report.solved && !over ? "invisible" : ""}`} data-testid="lives" data-lives={lives}>
+      <div className={`mx-auto mt-2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideDock ? "hidden" : "flex"} ${hintView !== null && !report.solved && !over ? "opacity-0" : ""}`} data-testid="lives" data-lives={lives}>
         {Array.from({ length: STARTING_LIVES }, (_, index) => {
           const filled = index < lives;
           const dropped = !filled && index === lives && shakeToken > 0;
