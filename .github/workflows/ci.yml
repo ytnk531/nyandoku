@@ -31,8 +31,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Errors fail the job; warnings show up as annotations on the commit.
+      # Errors fail the job; warnings show up as annotations on the commit. The warning count may
+      # only go down: `npm run lint:ratchet` fails above the number in package.json. When you fix
+      # warnings, lower that number in the same commit.
       - run: npx oxlint --format=github
+      - run: npm run lint:ratchet
       - run: npm run typecheck
       - run: npm test
       - run: npm run check

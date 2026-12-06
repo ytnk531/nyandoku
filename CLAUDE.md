@@ -11,6 +11,7 @@
 | コマンド | 何を見るか | 目安 |
 | --- | --- | --- |
 | `npm run lint` | oxlint のエラーだけ（CI を落とすもの）。警告も見るなら `npm run lint:warnings` | 1秒 |
+| `npm run lint:ratchet` | oxlint の警告の数が package.json の上限を超えないか（CI で走る）。警告は増やさない。直して減ったら、同じコミットで上限の数も下げる | 1秒 |
 | `npm run typecheck` | `tsc -b`。src に加えて scripts / tests / e2e も型を見る（`tsconfig.tools.json`） | 数秒 |
 | `npm test` | vitest | 6秒 |
 | `npm run check` | 問題パックの難しさ・楽しさの並び | 3秒 |

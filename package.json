@@ -20,7 +20,8 @@
     "deploy": "npm run test:e2e && tsx scripts/deploy-site.ts",
     "docs:images": "NYANDOKU_WRITE_DOCS=1 npm run check && NYANDOKU_WRITE_DOCS=1 playwright test e2e/play.spec.ts e2e/color.spec.ts",
     "verify": "npm run lint && npm run typecheck && npm test && npm run check && npm run test:e2e && npm run size",
-    "size": "tsx scripts/size-budget.ts"
+    "size": "tsx scripts/size-budget.ts",
+    "lint:ratchet": "oxlint --quiet --max-warnings=23"
   },
   "dependencies": {
     "@fontsource/zen-maru-gothic": "^5.3.1",
