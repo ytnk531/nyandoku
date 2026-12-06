@@ -1,14 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { skipIntros } from "./seen.ts";
 
 // These tests break chunk requests on purpose, so they use the plain test (not ./fixture.ts,
 // which fails on any 404).
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-  });
+  await skipIntros(page);
 });
 
 test("デプロイで古い問題データが消えていても、1回読み込み直して問題を開く", async ({ page }) => {

@@ -11,7 +11,8 @@ import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts"
 import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
-import { isCleared, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { STORAGE_KEY } from "../env.ts";
+import { isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
@@ -194,8 +195,18 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     return () => window.clearInterval(id);
   }, [runningSince]);
 
+  // The board this tab last wrote or took from storage. Another tab (a second browser tab, or
+  // the home-screen app beside the browser) may play the same puzzle: a tab only writes when
+  // it has a move of its own or is the one in front, and it takes over what another tab wrote.
+  const synced = useRef<string | null>(null);
+
   useEffect(() => {
-    const persist = () => writeRecord(puzzle, live.current);
+    const persist = () => {
+      const mine = boardSignature(live.current);
+      if (mine === synced.current && document.visibilityState === "hidden") return;
+      writeRecord(puzzle, live.current);
+      synced.current = mine;
+    };
     persist();
     window.addEventListener("pagehide", persist);
     return () => {
@@ -206,9 +217,53 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
 
   useEffect(() => {
     if (!runningSince) return;
-    const id = window.setInterval(() => writeRecord(puzzle, live.current), 5000);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      writeRecord(puzzle, live.current);
+      synced.current = boardSignature(live.current);
+    }, 5000);
     return () => window.clearInterval(id);
   }, [puzzle, runningSince]);
+
+  useEffect(() => {
+    const adopt = () => {
+      const record = recordFor(loadSave(), puzzle);
+      const stored = { user: record.user, history: record.history, lives: livesIn(record), hintsUsed: record.hintsUsed };
+      const theirs = boardSignature(stored);
+      if (theirs === synced.current || theirs === boardSignature(live.current)) return;
+      cancelPending();
+      drag.current = null;
+      setPreview(new Set());
+      synced.current = theirs;
+      userRef.current = record.user;
+      livesRef.current = stored.lives;
+      const running = record.timerActive && document.visibilityState === "visible" ? Date.now() : null;
+      live.current = { ...live.current, ...stored, elapsedMs: record.elapsedMs, runningSince: running, mistakes: STARTING_LIVES - stored.lives };
+      setUser(record.user);
+      setHistory(record.history);
+      setHintsUsed(record.hintsUsed);
+      setLives(stored.lives);
+      setMistakes(STARTING_LIVES - stored.lives);
+      setElapsedMs(record.elapsedMs);
+      setRunningSince(running);
+      setHint(null);
+      setStatus("別の画面で進めた盤面に合わせました。");
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) adopt();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") adopt();
+    };
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // cancelPending only touches refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzle]);
 
   useEffect(() => {
     if (!report.solved) {
@@ -813,6 +868,11 @@ function lostMessage(puzzle: Puzzle, index: number, lives: number): string {
   const where = coord(puzzle, index);
   if (lives <= 0) return `${where}は違いました。煮干しがなくなりました。`;
   return `${where}は違いました。煮干しが1つ減りました。`;
+}
+
+/** What another tab could have changed on this board (time is left out: it ticks on its own). */
+function boardSignature(state: { user: readonly CellUser[]; history: readonly Change[][]; lives: number; hintsUsed: number }): string {
+  return JSON.stringify([state.user, state.history, state.lives, state.hintsUsed]);
 }
 
 function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number; mistakes: number; lives: number }) {

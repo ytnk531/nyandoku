@@ -93,6 +93,15 @@ export default function App() {
     if (unseenNotes(readItem(NOTES_KEY)).length > 0) setNotesOpen(true);
   }, [demo, rulesOpen]);
 
+  // Clears, points and cats bought in another tab show up here too.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) setSave(loadSave());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   useEffect(() => {
     askPersist();
     let cancel = false;
