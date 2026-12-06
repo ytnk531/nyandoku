@@ -1,6 +1,6 @@
 import { dailyPoints, dayKey } from "../game/daily.ts";
 import { InstallButton, IosInstallHint } from "./InstallButton.tsx";
-import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
+import { Lightbulb, List, Redo2, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ahaFor } from "../game/aha.ts";
 import { chapterOf, nextMeta } from "../game/catalog.ts";
@@ -75,6 +75,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const untouched = initial.history.length === 0 && isStartingBoard(puzzle, initial.user);
   const [user, setUser] = useState<CellUser[]>(() => (untouched ? startingBoard(puzzle, markGivens) : initial.user));
   const [history, setHistory] = useState<Change[][]>(initial.history);
+  // Moves taken back with 戻す, newest last, for 進む. Only for this visit: any new move clears it.
+  const [future, setFuture] = useState<Change[][]>([]);
   const [elapsedMs, setElapsedMs] = useState(initial.elapsedMs);
   const [runningSince, setRunningSince] = useState<number | null>(() => (initial.timerActive ? Date.now() : null));
   const [now, setNow] = useState(() => Date.now());
@@ -212,16 +214,22 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
 
   useEffect(() => () => cancelPending(), []);
 
-  // Ctrl+Z / ⌘Z takes back the last move, like the 戻す button.
+  // Ctrl+Z / ⌘Z takes back the last move, like the 戻す button; Ctrl+Shift+Z / ⌘⇧Z / Ctrl+Y puts it back, like 進む.
   const undoRef = useRef<() => void>(() => undefined);
+  const redoRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const back = key === "z" && !event.shiftKey;
+      const forward = (key === "z" && event.shiftKey) || (key === "y" && !event.shiftKey);
+      if (!back && !forward) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
       if (document.querySelector("[role='dialog']")) return;
       event.preventDefault();
-      undoRef.current();
+      if (back) undoRef.current();
+      else redoRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -338,6 +346,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       live.current = { ...live.current, ...stored, elapsedMs: record.elapsedMs, runningSince: running, mistakes: mistakesIn(record) };
       setUser(record.user);
       setHistory(record.history);
+      setFuture([]);
       setHintsUsed(record.hintsUsed);
       setLives(stored.lives);
       setMistakes(mistakesIn(record));
@@ -415,6 +424,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     if (changes.length === 0) return;
     ensureTimer();
     setHint(null);
+    setFuture([]);
     setHistory((current) => [...current, changes].slice(-200));
     setStatus(message);
   }
@@ -437,6 +447,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   function remember(changes: Change[], taps: 1 | 2, message: string) {
     ensureTimer();
     setHint(null);
+    setFuture([]);
     setStatus(message);
     const change = changes[0]!;
     if (taps === 1) {
@@ -659,7 +670,33 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       setUser(next);
       setHint(null);
       setStatus("直前の手を戻しました。");
+      // Updaters can run twice (StrictMode): push the same batch only once.
+      setFuture((later) => (later.at(-1) === last ? later : [...later, last]));
       return current.slice(0, -1);
+    });
+  }
+
+  redoRef.current = redo;
+  function redo() {
+    if (livesRef.current <= 0) {
+      setStatus("ゲームオーバーです。");
+      return;
+    }
+    cancelPending();
+    if (future.length > 0) logPlay(playRef(puzzle), "y");
+    setFuture((later) => {
+      const batch = later.at(-1);
+      if (!batch) {
+        setStatus("進められる手がありません。");
+        return later;
+      }
+      // The cells as they were before 戻す: no life is lost again, since the move was already played once.
+      writeCells(batch);
+      ensureTimer();
+      setHint(null);
+      setStatus("戻した手をもう一度打ちました。");
+      setHistory((current) => (current.at(-1) === batch ? current : [...current, batch].slice(-200)));
+      return later.slice(0, -1);
     });
   }
 
@@ -736,6 +773,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     livesRef.current = STARTING_LIVES;
     setUser(blank);
     setHistory([]);
+    setFuture([]);
     setElapsedMs(0);
     setRunningSince(null);
     setHintsUsed(0);
@@ -975,12 +1013,15 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
           {showClear ? null : (
             <div
               data-testid="play-tools"
-              className={sideTools ? "fixed top-0 right-0 bottom-0 z-30 flex flex-col items-center justify-center gap-3" : "mt-3 flex items-start justify-center gap-8"}
+              className={sideTools ? "fixed top-0 right-0 bottom-0 z-30 flex flex-col items-center justify-center gap-2" : "mt-3 flex items-start justify-center gap-4 sm:gap-8"}
               style={sideTools ? { width: `calc(${SIDE_TOOLS_REM}rem + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
             >
               {sideTools ? livesRow : null}
               <RoundTool label="戻す" testId="undo" onClick={undo}>
                 <Undo2 className="h-6 w-6" />
+              </RoundTool>
+              <RoundTool label="進む" testId="redo" idle={future.length === 0} onClick={redo}>
+                <Redo2 className="h-6 w-6" />
               </RoundTool>
               <RoundTool label="ヒント" testId="hint" toggle pressed={hintView !== null} nudge={stuck} onClick={hint}>
                 <Lightbulb className="h-6 w-6" />
@@ -1116,6 +1157,7 @@ function RoundTool({
   pressed = false,
   nudge = false,
   armed = false,
+  idle = false,
   onClick,
   children,
 }: {
@@ -1127,6 +1169,8 @@ function RoundTool({
   nudge?: boolean;
   /** Waiting for a second press to confirm. */
   armed?: boolean;
+  /** Nothing to do right now (進む with no move taken back). Still focusable, so focus is not lost. */
+  idle?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -1138,8 +1182,9 @@ function RoundTool({
       data-testid={testId}
       data-nudge={nudge ? "true" : undefined}
       data-armed={armed ? "true" : undefined}
+      aria-disabled={idle ? true : undefined}
       title={label}
-      className={`relative flex h-14 w-14 items-center justify-center rounded-full shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${armed ? "bg-[#fff1ea] text-[#b84f33] ring-2 ring-[#b84f33]" : "bg-white text-[#8d5e4a]"} ${pressed ? "ring-2 ring-[#4bb5b3]" : ""} ${nudge ? "hint-nudge ring-2 ring-[#f2b84b]" : ""}`}
+      className={`relative flex h-14 w-14 items-center justify-center rounded-full shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${armed ? "bg-[#fff1ea] text-[#b84f33] ring-2 ring-[#b84f33]" : "bg-white text-[#8d5e4a]"} ${pressed ? "ring-2 ring-[#4bb5b3]" : ""} ${nudge ? "hint-nudge ring-2 ring-[#f2b84b]" : ""} ${idle ? "opacity-40 shadow-none" : ""}`}
       onClick={onClick}
     >
       {children}

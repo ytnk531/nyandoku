@@ -177,6 +177,45 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   await context.close();
 });
 
+test("進むは戻した手をもう一度打ち、新しい手を打つと進めなくなる", async ({ page }) => {
+  await autoMarkOff(page);
+  const [markCell, other] = emptyCells(puzzle);
+  const [catCell] = solutionCells(puzzle);
+  if (!markCell || !other || !catCell) throw new Error("need cells");
+  const redo = page.getByTestId("redo");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+
+  await touchTap(page, markCell, 1);
+  await touchTap(page, catCell, 2);
+  await expect(page.getByTestId(catCell)).toHaveAttribute("data-state", "cat");
+  await page.getByTestId("undo").click();
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId(markCell)).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId(catCell)).toHaveAttribute("data-state", "empty");
+  await expect(redo).not.toHaveAttribute("aria-disabled", "true");
+
+  // Back in the order they were taken back: the × first, then the cat.
+  await redo.click();
+  await expect(page.getByTestId(markCell)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId(catCell)).toHaveAttribute("data-state", "empty");
+  await expect(page.getByTestId("status")).toContainText("戻した手をもう一度打ちました。");
+  // Keyboard: Ctrl+Shift+Z puts the cat back too.
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(page.getByTestId(catCell)).toHaveAttribute("data-state", "cat");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  // aria-disabled, not disabled: it keeps focus and still answers a press (Playwright waits on it without force).
+  await redo.click({ force: true });
+  await expect(page.getByTestId("status")).toContainText("進められる手がありません。");
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
+
+  // A new move after 戻す drops what could be put back.
+  await page.getByTestId("undo").click();
+  await touchTap(page, other, 1);
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  await redo.click({ force: true });
+  await expect(page.getByTestId(catCell)).toHaveAttribute("data-state", "empty");
+});
+
 function solutionCells(board: Puzzle): string[] {
   const ids: string[] = [];
   for (let row = 0; row < board.size; row += 1) {
