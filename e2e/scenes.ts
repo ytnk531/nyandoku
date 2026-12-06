@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { CHAPTERS } from "../src/game/chapters.ts";
 import { newTechniques } from "../src/game/technique-intro.ts";
-import { finishCelebration, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
+import { finishCelebration, hashOf, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
 import type { Skip } from "./seen.ts";
 
 /**
@@ -49,6 +49,15 @@ export const SCENES: Scene[] = [
     },
   },
   ...CHAPTERS.map((chapter) => ({ name: `レベル一覧 ${chapter}`, covers: ["route:levels"], open: (page: Page) => visit(page, `/#/levels/${chapter}`, EVERYTHING_OPEN) })),
+  {
+    name: "レベル一覧 評価つき",
+    open: async (page) => {
+      const rated = (rating: string) => ({ rating, reasons: [], text: "", at: "2026-12-06T00:00:00.000Z", sentAt: "2026-12-06T00:00:00.000Z" });
+      const ratings = { [hashOf(LADDER[0]!)]: rated("good"), [hashOf(LADDER[1]!)]: rated("ok"), [hashOf(LADDER[2]!)]: rated("bad") };
+      await visit(page, "/#/levels/intro", saveWith(LADDER.slice(0, 3), { ratings }));
+      await expect(page.getByTestId(`rating-mark-${LADDER[0]!}`)).toBeVisible();
+    },
+  },
   { name: "手筋集", covers: ["route:techniques"], open: (page) => visit(page, "/#/techniques") },
   { name: "今日の1問", covers: ["route:daily"], open: (page) => visitPlay(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
   { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visitPlay(page, `/#/play/${first.id}`) },

@@ -174,7 +174,7 @@ function LevelGrid({
             const locked = isLocked(level);
             const rating = ratingOf?.(level.id) ?? null;
             return (
-              <div key={level.id} className="relative">
+              <div key={level.id} className="flex flex-col gap-1">
                 <button
                   type="button"
                   data-testid={`level-${level.id}`}
@@ -211,10 +211,11 @@ function LevelGrid({
                   <button
                     type="button"
                     data-testid={`rating-mark-${level.id}`}
-                    className="absolute top-0.5 right-0.5 h-4 min-w-4 rounded-full bg-white px-0.5 text-[8px] leading-4 font-black text-[#3d302c]"
+                    aria-label={`レベル${level.level}の評価「${rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}」を変える`}
+                    className="h-6 w-full truncate rounded-full bg-white px-1 text-[10px] font-black text-[#3d302c] ring-1 ring-[#f0e4dc]"
                     onClick={() => onEditRating(level.id)}
                   >
-                    {rating === "good" ? "G" : rating === "bad" ? "B" : "ふ"}
+                    {rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}
                   </button>
                 ) : null}
               </div>
