@@ -78,13 +78,7 @@ for (let attempt = 1; ; attempt += 1) {
 
 /** Whether this commit should leave the publish to a newer one. */
 async function superseded(): Promise<boolean> {
-  if (latestOnly) {
-    const head = spawnSync("git", ["ls-remote", "origin", "refs/heads/main"], { encoding: "utf8" }).stdout.split(/\s/)[0];
-    if (head && head !== sha) {
-      console.log(`::notice title=deploy ${site}::main の先頭が ${head.slice(0, 12)} に進んだので、${sha.slice(0, 12)} は出さずに、そのコミットの ci に公開を任せます。`);
-      return true;
-    }
-  }
+  if (latestOnly && (await newerHeadWillDeploy())) return true;
   if (skipIfOlder) {
     const deployed = await deployedSha(site as Site);
     if (deployed && deployed !== sha && isAncestor(sha, deployed)) {
@@ -93,6 +87,55 @@ async function superseded(): Promise<boolean> {
     }
   }
   return false;
+}
+
+/**
+ * Whether main has moved past this commit to one whose own run will publish. Waits for that
+ * commit's checks and e2e: if they pass, leave the publish to it; if they fail, publish this
+ * (older but green) commit, so staging doesn't stay behind until the next green push.
+ */
+async function newerHeadWillDeploy(): Promise<boolean> {
+  const deadline = Date.now() + 10 * 60_000;
+  for (;;) {
+    const head = spawnSync("git", ["ls-remote", "origin", "refs/heads/main"], { encoding: "utf8" }).stdout.split(/\s/)[0];
+    if (!head || head === sha) return false;
+    const verdict = await testsOf(head);
+    if (verdict === "passed") {
+      console.log(`::notice title=deploy ${site}::main の先頭 ${head.slice(0, 12)} の検査が通ったので、${sha.slice(0, 12)} は出さずに、そのコミットの ci に公開を任せます。`);
+      return true;
+    }
+    if (verdict === "failed") {
+      console.log(`main の先頭 ${head.slice(0, 12)} の検査が落ちたので、${sha.slice(0, 12)} を出します。`);
+      return false;
+    }
+    if (verdict === "unknown" || Date.now() > deadline) {
+      console.log(`::notice title=deploy ${site}::main の先頭が ${head.slice(0, 12)} に進んだので、${sha.slice(0, 12)} は出さずに、そのコミットの ci に公開を任せます。`);
+      return true;
+    }
+    await sleep(30_000);
+  }
+}
+
+/** The checks and e2e jobs of a commit's ci run on main: passed, failed, still running, or unknown (no token / no run). */
+async function testsOf(commit: string): Promise<"passed" | "failed" | "running" | "unknown"> {
+  const token = process.env.GITHUB_TOKEN;
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (!token || !repo) return "unknown";
+  const api = async (path: string) => {
+    const response = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+    });
+    return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
+  };
+  const runs = (await api(`actions/runs?head_sha=${commit}&event=push&per_page=5`))?.workflow_runs as { id: number; name: string }[] | undefined;
+  const run = runs?.find((item) => item.name === "ci");
+  if (!run) return runs ? "running" : "unknown";
+  const jobs = (await api(`actions/runs/${run.id}/jobs?per_page=50`))?.jobs as { name: string; status: string; conclusion: string | null }[] | undefined;
+  if (!jobs) return "unknown";
+  const tests = jobs.filter((job) => job.name === "checks" || job.name.startsWith("e2e"));
+  if (tests.length === 0) return "running";
+  if (tests.some((job) => job.status === "completed" && job.conclusion !== "success" && job.conclusion !== "skipped")) return "failed";
+  return tests.every((job) => job.status === "completed") ? "passed" : "running";
 }
 
 /** The wait a 429 asks for: the Retry-After header, else the JSON body's retry_after, in ms. */
