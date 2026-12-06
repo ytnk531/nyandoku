@@ -109,7 +109,9 @@ export async function finishCelebration(page: Page) {
   const celebration = page.getByTestId("clear-celebration");
   const win = page.getByTestId("win-screen");
   await expect(celebration.or(win)).toBeVisible();
-  if (await celebration.isVisible()) await celebration.click();
+  // The celebration can end on its own while we click it (it detaches mid-click), so a
+  // click that finds nothing is fine: the win screen check below is what matters.
+  if (await celebration.isVisible()) await celebration.click({ timeout: 5_000 }).catch(() => undefined);
   await expect(win).toBeVisible();
 }
 
