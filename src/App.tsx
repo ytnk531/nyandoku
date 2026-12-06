@@ -10,7 +10,7 @@ import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
 import { WhatsNew } from "./components/WhatsNew.tsx";
-import { unseenNotes } from "./release/notes.ts";
+import { RELEASE_NOTES, unseenNotes } from "./release/notes.ts";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
 import { chapterOf, loadPack } from "./game/catalog.ts";
@@ -319,6 +319,12 @@ export default function App() {
         <RuleGuide
           open={rulesOpen}
           onClose={() => {
+            // A first-time player has nothing to compare with: the notes so far are about
+            // versions they never played, so count them as read (later ones still show).
+            if (readItem(RULES_KEY) !== "1" && readItem(NOTES_KEY) === null && Object.keys(save.progress.cleared).length === 0) {
+              const latest = RELEASE_NOTES.at(-1);
+              if (latest) writeItem(NOTES_KEY, latest.id);
+            }
             writeItem(RULES_KEY, "1");
             setRulesOpen(false);
           }}

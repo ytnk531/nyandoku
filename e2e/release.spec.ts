@@ -40,3 +40,16 @@ test("新しくなったことを初回だけ出す", async ({ page }) => {
   await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("初めて遊ぶ人には、遊び方のあとに前からの「新しくなったこと」をまとめて出さない", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("dialog", { name: "にゃんどくの遊び方" })).toBeVisible();
+  await page.getByRole("button", { name: "スキップ" }).click();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Later notes still show: this player has seen everything up to now.
+  await page.reload();
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
