@@ -1,14 +1,16 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ACCESSORY_SHEET, AccessoryDebug } from "@nyandoku/accessory-sheet";
 import { AvatarProvider } from "./components/AvatarContext.tsx";
 import { EnvBadge } from "./components/EnvBadge.tsx";
 import { GameScreen } from "./components/GameScreen.tsx";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { unseenNotes, WhatsNew } from "./components/WhatsNew.tsx";
-import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY } from "./env.ts";
+import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
 import { CATALOG, loadPack, metasFor } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
+import { newTechniques, parseSeen } from "./game/technique-intro.ts";
+import { TechniqueIntro } from "./components/TechniqueIntro.tsx";
 import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
 import { ensureLegacyPacks, loadSave, recordClear, replaceSave, updateSave, type SaveFile, type Settings } from "./storage.ts";
@@ -34,6 +36,7 @@ export default function App() {
   const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && readItem(RULES_KEY) !== "1");
   const [demo, setDemo] = useState<Demo>(demoFromLocation);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [techniquesSeen, setTechniquesSeen] = useState(() => parseSeen(readItem(TECHNIQUES_KEY)));
   const [hash, setHash] = useState(() => window.location.hash);
 
   useEffect(() => {
@@ -96,6 +99,8 @@ export default function App() {
   }
 
   const notes = unseenNotes(readItem(NOTES_KEY));
+  const lessons = useMemo(() => (puzzle ? newTechniques(puzzle, techniquesSeen) : []), [puzzle, techniquesSeen]);
+  const showLessons = !demo && !rulesOpen && !(notesOpen && notes.length > 0) && lessons.length > 0;
 
   if (ACCESSORY_SHEET && hash === "#/debug/accessories") return <AccessoryDebug />;
 
@@ -152,6 +157,17 @@ export default function App() {
         />
       )}
       {notesOpen && notes.length > 0 ? <WhatsNew notes={notes} onClose={() => setNotesOpen(false)} /> : null}
+      {showLessons ? (
+        <TechniqueIntro
+          key={lessons.join(",")}
+          techniques={lessons}
+          onClose={() => {
+            const next = [...new Set([...techniquesSeen, ...lessons])];
+            writeItem(TECHNIQUES_KEY, JSON.stringify(next));
+            setTechniquesSeen(next);
+          }}
+        />
+      ) : null}
     </AvatarProvider>
   );
 }

@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
     localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint");
+    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();
@@ -153,6 +154,7 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
     localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint");
+    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();

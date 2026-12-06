@@ -12,6 +12,7 @@ test("ヘッダーから2タップで別難易度が開き、360×640でも44px�
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");
     localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint");
+    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
   });
   await page.goto("/");
   await expect(page.getByTestId("board")).toBeVisible();

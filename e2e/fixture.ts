@@ -16,6 +16,8 @@ export const test = base.extend({
     page.on("requestfailed", (request) => {
       const reason = request.failure()?.errorText ?? "failed";
       if (offline && /ERR_|INTERNET_DISCONNECTED|Failed/i.test(reason)) return;
+      // An image whose load the browser cancels (the page navigated or the <img> left) is not a broken asset.
+      if (request.resourceType() === "image" && reason === "net::ERR_ABORTED") return;
       problems.push(`request failed: ${reason} ${request.url()}`);
     });
     page.on("response", (response) => {
@@ -26,6 +28,9 @@ export const test = base.extend({
     });
     if (!testInfo.title.includes("新しくなった")) {
       await page.addInitScript(() => localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint"));
+    }
+    if (!testInfo.title.includes("手筋")) {
+      await page.addInitScript(() => localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"])));
     }
     await run(page);
     if (problems.length > 0) {

@@ -31,4 +31,6 @@ export const STORAGE_KEY = `${STORAGE_PREFIX}-save-v3`;
 export const LEGACY_SAVE_KEY = `${STORAGE_PREFIX}-save-v2`;
 export const RULES_KEY = `${STORAGE_PREFIX}-rules-seen`;
 export const NOTES_KEY = `${STORAGE_PREFIX}-notes-seen`;
+/** JSON list of techniques whose introduction the player has seen. */
+export const TECHNIQUES_KEY = `${STORAGE_PREFIX}-techniques-seen`;
 export const ENV_BADGE = envBadge(APP_ENV);

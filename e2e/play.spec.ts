@@ -193,6 +193,7 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
     localStorage.setItem("nyandoku-notes-seen", "2026-12-06-teaching-hint");
+    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     localStorage.setItem("nyandoku-save-v2", payload);
   }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
   await page.goto("/");
@@ -337,3 +338,29 @@ async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 }
+
+test("新しい手筋が初めて出る問題で、図つきの紹介が1度だけ出る", async ({ page }) => {
+  const cleared: Record<string, { elapsedMs: number; hintsUsed: number }> = {};
+  for (let level = 1; level <= 5; level += 1) cleared[`normal-${level}`] = { elapsedMs: 1000, hintsUsed: 0 };
+  await page.addInitScript((payload) => {
+    localStorage.setItem("nyandoku-rules-seen", "1");
+    if (!localStorage.getItem("nyandoku-save-v2")) localStorage.setItem("nyandoku-save-v2", payload);
+  }, JSON.stringify({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared }));
+  await page.goto("/");
+  await expect(page.getByTestId("board")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("levels").click();
+  await page.getByTestId("level-normal-6").click();
+  const intro = page.getByTestId("technique-intro");
+  await expect(intro).toBeVisible();
+  const first = await intro.getAttribute("data-technique");
+  await page.getByTestId("technique-next").click();
+  if (await intro.isVisible()) {
+    expect(await intro.getAttribute("data-technique")).not.toBe(first);
+    await page.getByTestId("technique-next").click();
+  }
+  await expect(intro).toHaveCount(0);
+  const seen = await page.evaluate(() => JSON.parse(localStorage.getItem("nyandoku-techniques-seen") ?? "[]") as string[]);
+  expect(seen).toContain(first);
+  await page.waitForLoadState("networkidle");
+});
