@@ -91,7 +91,7 @@ export function RatingBar({ value, reasons, text, onRate, onReasons, onText }: R
               {reason.label}
             </button>
           ))}
-          <button type="button" data-testid="rate-text-toggle" className="h-7 px-1 text-[10px] font-black text-[#7a635c] underline" onClick={() => setTextOpen((open) => !open)}>
+          <button type="button" data-testid="rate-text-toggle" aria-expanded={textOpen} className="h-7 px-1 text-[10px] font-black text-[#7a635c] underline" onClick={() => setTextOpen((open) => !open)}>
             ひとこと書く
           </button>
         </div>
@@ -99,6 +99,7 @@ export function RatingBar({ value, reasons, text, onRate, onReasons, onText }: R
       {value && textOpen ? (
         <input
           data-testid="rate-text"
+          aria-label="ひとこと（任意）"
           value={draftText}
           maxLength={200}
           placeholder="任意です"

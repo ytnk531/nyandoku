@@ -67,7 +67,7 @@ export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
       ) : null}
       {mode === "export" ? (
         <div>
-          <textarea data-testid="save-code" readOnly value={json} className="h-24 w-full rounded-2xl bg-white p-2 text-[10px] leading-4 ring-1 ring-[#e7dacf]" />
+          <textarea data-testid="save-code" aria-label="セーブデータのコード" readOnly value={json} className="h-24 w-full rounded-2xl bg-white p-2 text-[10px] leading-4 ring-1 ring-[#e7dacf]" />
           <div className="mt-2 grid grid-cols-2 gap-2">
             <button type="button" data-testid="save-copy" className="h-10 rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => void copy()}>
               コピー
@@ -80,9 +80,10 @@ export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
       ) : null}
       {mode === "import" ? (
         <div>
-          <textarea data-testid="save-import-text" value={text} placeholder="書き出したコードを貼り付け" className="h-24 w-full rounded-2xl bg-white p-2 text-[10px] leading-4 ring-1 ring-[#e7dacf]" onChange={(event) => setText(event.target.value)} />
+          <textarea data-testid="save-import-text" aria-label="読み込むセーブデータのコード" value={text} placeholder="書き出したコードを貼り付け" className="h-24 w-full rounded-2xl bg-white p-2 text-[10px] leading-4 ring-1 ring-[#e7dacf]" onChange={(event) => setText(event.target.value)} />
           <input
             data-testid="save-import-file"
+            aria-label="セーブデータのファイルを選ぶ"
             type="file"
             accept="application/json,.json"
             className="mt-2 block w-full text-xs"

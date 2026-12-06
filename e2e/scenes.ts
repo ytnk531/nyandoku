@@ -93,6 +93,32 @@ export const SCENES: Scene[] = [
   { name: "プレイ 色に文字", open: (page) => visitPlay(page, `/#/play/${largest.id}`, saveWith(LADDER, { settings: { regionLetters: true } })) },
   { name: "設定", covers: ["SettingsDialog"], open: (page) => fromHome(page, "settings") },
   {
+    name: "設定 書き出し",
+    open: async (page) => {
+      await fromHome(page, "settings");
+      await page.getByTestId("save-export").click();
+      await expect(page.getByTestId("save-code")).toBeVisible();
+    },
+  },
+  {
+    name: "設定 読み込み",
+    open: async (page) => {
+      await fromHome(page, "settings");
+      await page.getByTestId("save-import-open").click();
+      await expect(page.getByTestId("save-import-text")).toBeVisible();
+    },
+  },
+  {
+    name: "設定 読み込んだあと",
+    open: async (page) => {
+      await fromHome(page, "settings");
+      await page.getByTestId("save-import-open").click();
+      await page.getByTestId("save-import-text").fill(saveWith(LADDER.slice(0, 2)));
+      await page.getByTestId("save-import").click();
+      await expect(page.getByTestId("save-import-undo")).toBeVisible();
+    },
+  },
+  {
     name: "設定 Safari",
     open: async (page) => {
       await page.addInitScript(() => {
@@ -125,6 +151,18 @@ export const SCENES: Scene[] = [
       await visit(page, `/#/play/${first.id}`);
       await placeSolution(page, first);
       await finishCelebration(page);
+    },
+  },
+  {
+    // The rating row at its tallest: reasons and the free text open.
+    name: "クリア 評価にひとこと",
+    open: async (page) => {
+      await visit(page, `/#/play/${first.id}`);
+      await placeSolution(page, first);
+      await finishCelebration(page);
+      await page.getByTestId("rate-bad").click();
+      await page.getByTestId("rate-text-toggle").click();
+      await expect(page.getByTestId("rate-text")).toBeVisible();
     },
   },
   {
