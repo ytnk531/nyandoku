@@ -30,7 +30,7 @@ test("今日の1問をホームから遊び、クリアすると連続日数と�
   await expect(page.getByTestId("difficulty-label")).toHaveText("連続1日目");
   await placeSolution(page, daily);
   await finishCelebration(page);
-  await expect(page.getByTestId("daily-streak")).toContainText("連続1日");
+  await expect(page.getByTestId("daily-streak")).toHaveText(`連続1日・明日は +${dailyPoints(2)}`);
   await expect(page.getByTestId("rating-row")).toHaveCount(0);
   await expect(page.getByTestId("awarded-points")).toHaveText(`+${dailyPoints(1)}`);
   expect(await storedPoints(page)).toBe(dailyPoints(1));

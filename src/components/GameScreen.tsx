@@ -1,4 +1,4 @@
-import { dayKey } from "../game/daily.ts";
+import { dailyPoints, dayKey } from "../game/daily.ts";
 import { InstallButton, IosInstallHint } from "./InstallButton.tsx";
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -1030,7 +1030,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
             )}
             {daily && !playing ? (
               <p data-testid="daily-streak" className="text-center text-sm font-black text-[#b04a30]">
-                {`連続${daily.streak}日`}・また明日
+                {`連続${daily.streak}日・明日は +${dailyPoints(daily.streak + 1)}`}
               </p>
             ) : null}
             {daily && !playing ? (
