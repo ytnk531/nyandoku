@@ -25,13 +25,22 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Fast checks run beside e2e, so a lint or type error shows up in about a minute.
-  checks:
+  # Split in three shards that run side by side (CI's 2-core runner gets nothing from a second
+  # worker). Shards take consecutive tests, and the heavy sweeps (a11y, layout) sit together, so
+  # two shards came out 2.5 and 1.5 minutes; three keep the longest one near 1.5.
+  # The third, shortest shard first runs the quick checks (lint, types, unit tests, puzzle
+  # pack, release notes): a job of their own cost a runner setup and a billed minute per push,
+  # and Actions minutes ran out. `npm run prepush` runs the same checks before a push.
+  e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
         with:
-          # The release-note check below reads the pushed commits' messages.
+          # The release-note check reads the pushed commits' messages.
           fetch-depth: 50
       - uses: actions/setup-node@v5
         with:
@@ -41,36 +50,25 @@ jobs:
       # Errors fail the job; warnings show up as annotations on the commit. The warning count may
       # only go down: `npm run lint:ratchet` fails above the number in package.json. When you fix
       # warnings, lower that number in the same commit.
-      - run: npx oxlint --format=github
-      - run: npm run lint:ratchet
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run check
+      - if: matrix.shard == 3
+        run: npx oxlint --format=github
+      - if: matrix.shard == 3
+        run: npm run lint:ratchet
+      - if: matrix.shard == 3
+        run: npm run typecheck
+      - if: matrix.shard == 3
+        run: npm test
+      - if: matrix.shard == 3
+        run: npm run check
       # A commit marked Experience-Change needs its Release-Note. release prod checks this too,
       # but finding it there blocks production for everyone; here it fails the push that lacks it.
       - name: Release notes for the pushed commits
+        if: matrix.shard == 3
         env:
           BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then since="$BEFORE"; else since="HEAD~1"; fi
           npx tsx scripts/release-gate.ts --since="$since" --until=HEAD
-
-  # Split in three shards that run side by side (CI's 2-core runner gets nothing from a second
-  # worker). Shards take consecutive tests, and the heavy sweeps (a11y, layout) sit together, so
-  # two shards came out 2.5 and 1.5 minutes; three keep the longest one near 1.5.
-  e2e:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
       - uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
@@ -94,7 +92,7 @@ jobs:
   # Development, then staging, from one runner: one setup and one wait instead of two.
   deploy:
     name: deploy dev and staging
-    needs: [checks, e2e]
+    needs: e2e
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes a site.

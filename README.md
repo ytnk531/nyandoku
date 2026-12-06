@@ -76,7 +76,7 @@ npm run docs:images  # README と docs の画像（docs/screenshots/、docs/scor
 
 e2e と `npm run check` が撮る画像は `.artifacts/`（git の対象外）に出ます。ふだんの実行で `docs/` は変わりません。Playwright の Chromium が入っていない環境では `/usr/bin/google-chrome` を使います。別のブラウザは `CHROME_PATH` で指定します。
 
-`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、lint・typecheck・test・check の `checks` と、3つに分けた `e2e` を並べて走らせます。公開はこの流れからだけ行います（手元から出すコマンドはありません）。
+`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、3つに分けた `e2e` を並べて走らせ、3つ目は先に lint・typecheck・test・check も回します。公開はこの流れからだけ行います（手元から出すコマンドはありません）。
 
 ## 公開
 

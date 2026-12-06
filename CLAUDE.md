@@ -40,6 +40,6 @@
 
 ## コミットと公開
 
-- `main` へ直接 push してよい。push すると CI（checks と e2e が並列）→ 通れば開発とステージングへ自動で出る。
+- `main` へ直接 push してよい。push すると CI（e2e を3つ並列、3つ目が lint・型・test・check も）→ 通れば開発とステージングへ自動で出る。
 - 体験が大きく変わるコミットには `Experience-Change: yes` と `Release-Note: <id>` の2行が要る（docs/release.md）。無いと本番への昇格が止まる。
 - 本番は1日10回ステージングから自動で昇格する。テーマがひと区切りついて品質を確かめたら、手動でも出せる（docs/release.md の「本番に出す」）。

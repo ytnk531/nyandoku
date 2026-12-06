@@ -51,15 +51,14 @@ Release-Note: 2026-12-03-cats-and-clear
 
 ノートを足すときは、JSON を置いて `src/release/notes.ts` の import の末尾と一覧の末尾（1行に1つ）に足すだけです。このファイルは `.gitattributes` で union マージにしてあるので、別のセッションが同時にノートを足しても rebase でぶつかりません。e2e と `visual-check` は `e2e/seen.ts` の `skipIntros()` で最新のノートを既読にするので、テストの書き換えは要りません。
 
-どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。同じ検査は push のたびに `ci` の checks でも、その push で入ったコミットに対して走るので、付け忘れはその場で赤くなります。`Experience-Change` の無いコミットは止めません。
+どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。同じ検査は push のたびに `ci`（e2e の3つ目）でも、その push で入ったコミットに対して走るので、付け忘れはその場で赤くなります。`Experience-Change` の無いコミットは止めません。
 
 ## GitHub Actions
 
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
-| `ci` の checks | push と pull request、Actions の「Run workflow」 | `npm run lint`、`npm run typecheck`、`npm test`、`npm run check` |
-| `ci` の e2e | push と pull request（checks と並列） | Playwright の Chromium で `npm run test:e2e` を3つに分けて同時に走らせます（`--shard`）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
-| `ci` の deploy dev and staging | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ 、続けて https://nyandoku-stg.deed.page/ （1つの job で） |
+| `ci` の e2e | push と pull request、Actions の「Run workflow」 | 3つ目は先に `npm run lint`・警告の上限・`npm run typecheck`・`npm test`・`npm run check`・リリースノートの検査を回します（別の job にすると runner の準備と課金の1分が余計にかかるため）。Playwright の Chromium で `npm run test:e2e` を3つに分けて同時に走らせます（`--shard`）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
+| `ci` の deploy dev and staging | `main` で e2e（と検査）が通ったあと | https://nyandoku-dev.deed.page/ 、続けて https://nyandoku-stg.deed.page/ （1つの job で） |
 | `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違い、その `ci` が通っているときだけ、https://nyandoku.deed.page/ へ出す |
 
 Actions が止まっていた（利用上限など）あとは、止まっている間の push の `ci` は動かないまま失敗（×）で残ります。再開したあとに新しい push が無ければ、Actions の `ci` →「Run workflow」で `main` を選ぶと、先頭のコミットを検査して開発とステージングへ出します。本番はそのあと `release prod` を「Run workflow」で（または次の時刻に自動で）。
