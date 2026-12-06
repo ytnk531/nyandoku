@@ -20,6 +20,7 @@ import { scoreHuman, specFor, specGap } from "../../src/game/human-score.ts";
 import { minRegionFor } from "../../src/game/opening.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Difficulty, Puzzle } from "../../src/game/types.ts";
+import { searchTime } from "../../src/game/search-time.ts";
 import { craftPuzzle } from "./generators.ts";
 import { legalLater } from "./human-climb.ts";
 import { flipBorder } from "./shape-move.ts";
@@ -44,6 +45,14 @@ const MIN_SHAPE_GAIN = Number(process.env.MIN_SHAPE_GAIN ?? -0.02);
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 /** Only try puzzles whose fun is below this (a second pass on the weakest). */
 const BELOW = Number(process.env.BELOW ?? 101);
+/**
+ * Gentler boards for the start of a chapter: EASE > 0 takes EASE fun points off per unit of
+ * search time (src/game/search-time.ts), and a new board must take at most EASE_MAX of the old
+ * board's search time. With MIN_GAIN=0 the board keeps its fun and gets quicker to solve.
+ *   EASE=0.5 EASE_MAX=0.8 MIN_GAIN=0 ONLY=normal-11,normal-13 … make
+ */
+const EASE = Number(process.env.EASE ?? 0);
+const EASE_MAX = Number(process.env.EASE_MAX ?? (EASE > 0 ? 0.8 : Infinity));
 
 /** Old normal 1–10 were played by a person and found hard but fun: keep them as they are. */
 const PLAYTESTED = new Set(Array.from({ length: 10 }, (_, i) => `normal-${i + 1}`));
@@ -85,9 +94,14 @@ function make() {
       return;
     }
     const startShape = shapeScore(slot);
-    const valueOf = (fun: number, shape: number) => fun + SHAPE_W * 100 * (shape - startShape);
-    const keeps = (puzzle: Puzzle, fun: number, shape: number) =>
-      fun >= start + MIN_GAIN && shape >= startShape + MIN_SHAPE_GAIN && scorePuzzle(puzzle).tier === tier && !taken.has(canonicalKey(puzzle));
+    const startSearch = searchTime(slot, traceHuman(slot, { trials: false }));
+    const valueOf = (fun: number, shape: number, search: number) => fun + SHAPE_W * 100 * (shape - startShape) - EASE * search;
+    const keeps = (puzzle: Puzzle, fun: number, shape: number, search: number) =>
+      fun >= start + MIN_GAIN &&
+      shape >= startShape + MIN_SHAPE_GAIN &&
+      search <= startSearch * EASE_MAX &&
+      scorePuzzle(puzzle).tier === tier &&
+      !taken.has(canonicalKey(puzzle));
     let best: { puzzle: Puzzle; fun: number; value: number } | null = null;
     // Hill-climb region borders. Off-spec boards are allowed on the way (a fresh board starts
     // off spec) but cost 100 per point of spec gap; only boards that meet the spec are kept.
@@ -95,11 +109,13 @@ function make() {
       const rng = mulberry32(seed);
       const rate = (puzzle: Puzzle) => {
         // A board that needs a trial is rejected anyway, so do not search trials (slow on 11×11).
-        const scores = scoreHuman(puzzle, traceHuman(puzzle, { trials: false }));
+        const trace = traceHuman(puzzle, { trials: false });
+        const scores = scoreHuman(puzzle, trace);
         if (!scores.solved) return null;
         const shape = shapeScore(puzzle);
+        const search = searchTime(puzzle, trace);
         const gap = specGap(scores, spec);
-        return { fun: scores.fun, shape, gap, value: gap * 100 + valueOf(scores.fun, shape) };
+        return { fun: scores.fun, shape, search, gap, value: gap * 100 + valueOf(scores.fun, shape, search) };
       };
       let current = from;
       let rated = rate(from);
@@ -113,7 +129,7 @@ function make() {
         if (nextRated.value >= rated.value || (nextRated.value > rated.value - 5 && rng.next() < 0.08)) {
           current = next;
           rated = nextRated;
-          if (rated.gap === 0 && (!best || rated.value > best.value) && keeps(next, rated.fun, rated.shape)) best = { puzzle: next, fun: rated.fun, value: rated.value };
+          if (rated.gap === 0 && (!best || rated.value > best.value) && keeps(next, rated.fun, rated.shape, rated.search)) best = { puzzle: next, fun: rated.fun, value: rated.value };
         }
       }
     };
@@ -133,7 +149,7 @@ function make() {
     }
     // `best` is set inside climb(); read it back with its type.
     const found = best as { puzzle: Puzzle; fun: number } | null;
-    console.error(`${slot.id} fun ${start} -> ${found ? found.fun : "kept"}`);
+    console.error(`${slot.id} fun ${start} -> ${found ? found.fun : "kept"} (search ${startSearch.toFixed(0)})`);
     if (found) made.push({ id: slot.id, from: start, to: found.fun, puzzle: { ...found.puzzle, id: slot.id, difficulty: slot.difficulty, level: slot.level } });
     done.add(slot.id);
     writeFileSync(out, JSON.stringify(made));
