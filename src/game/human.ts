@@ -115,7 +115,12 @@ const SHORT_CHAIN = 2;
 /** Counting is tried up to this many colors or lines at once. */
 const MAX_SPAN = 5;
 
-export function traceHuman(puzzle: Puzzle): HumanTrace {
+/**
+ * `trials: false` stops where only a trial placement would go on (the trace ends stuck). Trials
+ * on a big board can take minutes, and a generator that rejects any trial need not search them.
+ */
+export function traceHuman(puzzle: Puzzle, options: { trials?: boolean } = {}): HumanTrace {
+  const finders = options.trials === false ? REASONED : ALL_FINDERS;
   const board = makeBoard(puzzle);
   const state = new Uint8Array(puzzle.regions.length);
   const moves: HumanMove[] = [];
@@ -125,7 +130,7 @@ export function traceHuman(puzzle: Puzzle): HumanTrace {
   for (let guard = 0; guard < state.length * 4; guard += 1) {
     if (isSolved(board, state)) return { moves, solved: true, stuck: false };
     if (isBroken(board, state)) return { moves, solved: false, stuck: false };
-    const found = nextMoves(board, state);
+    const found = nextMoves(board, state, finders);
     if (found.length === 0) return { moves, solved: false, stuck: true };
     const move = { ...found[0]!, options: found.length };
     const notes: number[] = [];
@@ -193,9 +198,12 @@ export function humanMovesAt(puzzle: Puzzle, cats: readonly number[], marks: rea
   return found.map((move) => ({ ...move, options: found.length }));
 }
 
+type Finder = (board: Board, state: Uint8Array) => Omit<HumanMove, "options">[];
+const REASONED: Finder[] = [singles, locks, attacks, (b, s) => counting(b, s, 2, 2), (b, s) => counting(b, s, 3, MAX_SPAN)];
+const ALL_FINDERS: Finder[] = [...REASONED, trials];
+
 /** All moves of the cheapest technique that has any, in a stable order. */
-function nextMoves(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
-  const finders = [singles, locks, attacks, (b: Board, s: Uint8Array) => counting(b, s, 2, 2), (b: Board, s: Uint8Array) => counting(b, s, 3, MAX_SPAN), trials];
+function nextMoves(board: Board, state: Uint8Array, finders: readonly Finder[] = ALL_FINDERS): Omit<HumanMove, "options">[] {
   for (const find of finders) {
     const found = find(board, state);
     if (found.length > 0) return found;

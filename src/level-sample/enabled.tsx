@@ -15,7 +15,7 @@ const TIER_LABEL: Record<Tier, string> = {
   unsolved: "未解決",
 };
 
-type Score = { difficulty: number; substance: number; tier: Tier };
+type Score = { difficulty: number; substance: number; tier: Tier; fun?: number };
 const TABLE = scores as Record<string, Score>;
 
 export function LevelSampler({ title, levels, currentId, clearedIds, ratingOf, onEditRating, editing, onPick }: LevelSamplerProps): ReactNode {
@@ -133,6 +133,7 @@ function LevelRow({
         data-tier={score?.tier ?? ""}
         data-difficulty={score?.difficulty ?? ""}
         data-substance={score?.substance ?? ""}
+        data-fun={score?.fun ?? ""}
         aria-current={current ? "true" : undefined}
         className={`grid w-full grid-cols-[2.6rem_1fr_1fr_3.4rem] items-center rounded-2xl px-2 py-2 text-left text-xs font-black ${
           current ? "bg-[#3d302c] text-white" : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
@@ -146,7 +147,7 @@ function LevelRow({
           </span>
         </span>
         <span>難 {score?.difficulty ?? "–"}</span>
-        <span>解 {score?.substance ?? "–"}</span>
+        <span title="ねこ心拍（覚えている楽しさの予測）">楽 {score?.fun ?? "–"}</span>
         <span className="text-right">{tier}</span>
         {cleared ? <span className="sr-only">クリア済み</span> : null}
         {summary ? <span className="sr-only">みんなの評価 {summary}</span> : null}

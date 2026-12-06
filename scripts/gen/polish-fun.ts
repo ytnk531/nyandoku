@@ -7,6 +7,7 @@
  * the new one, so clears carry over and only an unfinished board of a changed puzzle restarts.
  *
  *   PARTS=4 PART=0 npx tsx scripts/gen/polish-fun.ts make   # one of 4 parallel workers
+ *   SCRATCH=3 BELOW=60 ... make                            # also try 3 fresh boards per slot under 60
  *   npx tsx scripts/gen/polish-fun.ts apply                 # writes packs, index, aliases, scores
  *   npx tsx scripts/build-ladder.ts && npx tsx scripts/gen/build-human.ts rescore
  */
@@ -14,11 +15,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { resolve } from "node:path";
 import { canonicalKey } from "../../src/game/canonical.ts";
 import { scorePuzzle } from "../../src/game/evaluate.ts";
+import { traceHuman } from "../../src/game/human.ts";
 import { scoreHuman, specFor, specGap } from "../../src/game/human-score.ts";
 import { minRegionFor } from "../../src/game/opening.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Difficulty, Puzzle } from "../../src/game/types.ts";
-import { legalLater } from "./human-climb.ts";
+import { craftPuzzle } from "./generators.ts";
+import { climbHuman, legalLater } from "./human-climb.ts";
 import { flipBorder } from "./shape-move.ts";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -28,6 +31,10 @@ const MIN_GAIN = Number(process.env.MIN_GAIN ?? 5);
 const STEPS = Number(process.env.STEPS ?? 2500);
 const SEEDS = Number(process.env.SEEDS ?? 4);
 const PACKS = ["normal", "hard", "ultra"] as const;
+/** Fresh boards to craft and climb per slot, besides climbing the current one (SCRATCH=3). */
+const SCRATCH = Number(process.env.SCRATCH ?? 0);
+/** Only try puzzles whose fun is below this (a second pass on the weakest). */
+const BELOW = Number(process.env.BELOW ?? 101);
 
 /** Old normal 1–10 were played by a person and found hard but fun: keep them as they are. */
 const PLAYTESTED = new Set(Array.from({ length: 10 }, (_, i) => `normal-${i + 1}`));
@@ -52,13 +59,22 @@ function make() {
   const all = PACKS.flatMap((difficulty) => packOf(difficulty));
   const taken = new Set(all.map((puzzle) => canonicalKey(puzzle)));
   const slots = all.filter((puzzle) => puzzle.level > 5 && !PLAYTESTED.has(puzzle.id));
-  const made: Made[] = [];
+  // Written after every slot, so a worker that dies can be restarted where it stopped.
+  const out = resolve(work, `part${part}.json`);
+  const made: Made[] = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")) as Made[]) : [];
+  const donePath = resolve(work, `part${part}.done.json`);
+  const done = new Set<string>(existsSync(donePath) ? (JSON.parse(readFileSync(donePath, "utf8")) as string[]) : []);
+  mkdirSync(work, { recursive: true });
   slots.forEach((slot, index) => {
-    if (index % parts !== part) return;
+    if (index % parts !== part || done.has(slot.id)) return;
     const spec = specFor(slot.difficulty, slot.level)!;
     const tier = scorePuzzle(slot).tier;
     const minRegion = minRegionFor(slot.difficulty, slot.level);
     const start = scoreHuman(slot).fun;
+    if (start >= BELOW) {
+      done.add(slot.id);
+      return;
+    }
     let best: { puzzle: Puzzle; fun: number } | null = null;
     for (let seed = 0; seed < SEEDS; seed += 1) {
       const rng = mulberry32(9_100_000 + index * 101 + seed);
@@ -67,8 +83,9 @@ function make() {
       for (let step = 0; step < STEPS; step += 1) {
         const next = flipBorder(current, rng.int(current.regions.length), minRegion);
         if (!next || !legalLater(next, minRegion)) continue;
-        const scores = scoreHuman(next);
-        if (!scores.solved || scores.trials > 0 || specGap(scores, spec) !== 0) continue;
+        // A board that needs a trial is rejected anyway, so do not search trials (slow on 11×11).
+        const scores = scoreHuman(next, traceHuman(next, { trials: false }));
+        if (!scores.solved || specGap(scores, spec) !== 0) continue;
         // Mostly uphill, with a small chance to cross a shallow dip.
         if (scores.fun >= fun || (scores.fun > fun - 5 && rng.next() < 0.08)) {
           current = next;
@@ -79,11 +96,27 @@ function make() {
         }
       }
     }
+    // Fresh boards of the same size and givens, climbed toward the spec and then toward fun.
+    let seed = 9_500_000 + index * 977;
+    for (let fresh = 0; fresh < SCRATCH; fresh += 1) {
+      let crafted: Puzzle | null = null;
+      for (let tries = 0; tries < 200 && !crafted; tries += 1) {
+        const made = craftPuzzle({ difficulty: slot.difficulty, size: slot.size, givens: slot.givens.length, minRegion, seed });
+        seed += 1;
+        if (made && legalLater(made, minRegion)) crafted = made;
+      }
+      if (!crafted) break;
+      const climbed = climbHuman(crafted, spec, minRegion, seed, STEPS);
+      seed += 1;
+      const ok = climbed.meets && climbed.scores.trials === 0 && scorePuzzle(climbed.puzzle).tier === tier && !taken.has(canonicalKey(climbed.puzzle));
+      if (ok && climbed.scores.fun >= start + MIN_GAIN && (!best || climbed.scores.fun > best.fun)) best = { puzzle: climbed.puzzle, fun: climbed.scores.fun };
+    }
     console.error(`${slot.id} fun ${start} -> ${best ? best.fun : "kept"}`);
     if (best) made.push({ id: slot.id, from: start, to: best.fun, puzzle: { ...best.puzzle, id: slot.id, difficulty: slot.difficulty, level: slot.level } });
+    done.add(slot.id);
+    writeFileSync(out, JSON.stringify(made));
+    writeFileSync(donePath, JSON.stringify([...done]));
   });
-  mkdirSync(work, { recursive: true });
-  writeFileSync(resolve(work, `part${part}.json`), JSON.stringify(made));
 }
 
 function apply() {

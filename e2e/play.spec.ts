@@ -444,6 +444,8 @@ test("新しい手筋が初めて出る問題で、図つきの紹介が1度だ�
     }
   }, saveWith(LADDER.slice(0, 10)));
   // beforeEach already opened the app; a hash change alone would not run the seed above.
+  // Let its puzzle pack finish loading first, or leaving the page aborts that request.
+  await page.waitForLoadState("networkidle");
   await page.goto("/#/levels/attack");
   await page.reload();
   await expect(page.getByTestId("levels-screen")).toBeVisible();
