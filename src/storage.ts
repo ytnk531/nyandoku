@@ -201,10 +201,29 @@ export function stablePuzzleId(puzzleId: string, metas: readonly PuzzleMeta[] = 
 export function isCleared(save: SaveFile, puzzleId: string, metas: readonly PuzzleMeta[] = CATALOG, aliases: Record<string, string> = ALIASES): boolean {
   const stable = stablePuzzleId(puzzleId, metas);
   if (save.progress?.cleared?.[stable] || save.progress?.cleared?.[puzzleId]) return true;
-  for (const [oldId, nextId] of Object.entries(aliases)) {
-    if (nextId === stable && save.progress?.cleared?.[oldId]) return true;
+  for (const oldId of formerIds(aliases).get(stable) ?? []) {
+    if (save.progress?.cleared?.[oldId]) return true;
   }
   return false;
+}
+
+/**
+ * The aliases turned around (new board → the boards it replaced), built once per table. Walking
+ * the whole table for every level made each list of clears cost a quarter second on a slow phone.
+ */
+const FORMER_IDS = new WeakMap<Record<string, string>, Map<string, string[]>>();
+function formerIds(aliases: Record<string, string>): Map<string, string[]> {
+  let former = FORMER_IDS.get(aliases);
+  if (!former) {
+    former = new Map();
+    for (const [oldId, nextId] of Object.entries(aliases)) {
+      const list = former.get(nextId);
+      if (list) list.push(oldId);
+      else former.set(nextId, [oldId]);
+    }
+    FORMER_IDS.set(aliases, former);
+  }
+  return former;
 }
 
 export function clearedPuzzleIds(save: SaveFile, metas: readonly PuzzleMeta[] = CATALOG, aliases: Record<string, string> = ALIASES): Set<string> {
@@ -583,8 +602,8 @@ function matchingClear(save: SaveFile, puzzleId: string, metas: readonly PuzzleM
   const stable = stablePuzzleId(puzzleId, metas);
   if (save.progress.cleared[stable]) return save.progress.cleared[stable];
   if (save.progress.cleared[puzzleId]) return save.progress.cleared[puzzleId];
-  for (const [oldId, nextId] of Object.entries(ALIASES)) {
-    if (nextId === stable && save.progress.cleared[oldId]) return save.progress.cleared[oldId];
+  for (const oldId of formerIds(ALIASES).get(stable) ?? []) {
+    if (save.progress.cleared[oldId]) return save.progress.cleared[oldId];
   }
   return undefined;
 }

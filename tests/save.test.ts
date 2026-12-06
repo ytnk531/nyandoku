@@ -151,6 +151,20 @@ describe("boards of replaced puzzles", () => {
   });
 });
 
+describe("isCleared with replaced boards", () => {
+  it("finds a clear of any of several boards that one board replaced, and nothing else", async () => {
+    const { emptySave, stablePuzzleId } = await import("../src/storage.ts");
+    const id = CATALOG[0]!.id;
+    const aliases = { "old-a": stablePuzzleId(id), "old-b": stablePuzzleId(id), "old-c": "some-other-board" };
+    const save = emptySave();
+    expect(isCleared(save, id, CATALOG, aliases)).toBe(false);
+    save.progress.cleared["old-c"] = { firstClearedAt: "2026-12-01T00:00:00.000Z" };
+    expect(isCleared(save, id, CATALOG, aliases)).toBe(false);
+    save.progress.cleared["old-b"] = { firstClearedAt: "2026-12-01T00:00:00.000Z" };
+    expect(isCleared(save, id, CATALOG, aliases)).toBe(true);
+  });
+});
+
 describe("pruneFinishedHistory", () => {
   it("drops undo steps of cleared boards but keeps the boards, the clears and the open board's undo", async () => {
     const { CATALOG } = await import("../src/game/catalog.ts");
