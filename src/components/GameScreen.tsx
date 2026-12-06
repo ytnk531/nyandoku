@@ -1104,7 +1104,8 @@ function lastPlacedCat(history: Change[][]): number | null {
     const batch = history[step];
     if (!batch) continue;
     for (let index = batch.length - 1; index >= 0; index -= 1) {
-      if (batch[index]?.next === "cat") return batch[index].index;
+      const step = batch[index];
+      if (step?.next === "cat") return step.index;
     }
   }
   return null;

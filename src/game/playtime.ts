@@ -129,7 +129,7 @@ export function simulate(rows: readonly LevelRow[], options: SimOptions = {}): S
     let left = false;
     for (let i = 0; i < rows.length && !left; i += 1) {
       const row = rows[i]!;
-      reach[i] += 1;
+      reach[i]! += 1;
       const ratio = (row.effort + 1) / (skill + 1);
       // Above the comfort zone each level takes longer than the model's typical player.
       const stretch = Math.max(1, ratio / 1.5) ** 0.7;
@@ -154,13 +154,13 @@ export function simulate(rows: readonly LevelRow[], options: SimOptions = {}): S
       const boredom = (ratio < 0.5 && i > 4 ? 0.04 * (0.5 - ratio) * 2 : 0) + Math.min(0.03, MONOTONY * Math.max(0, sinceNew - MONOTONY_GRACE));
       const r = rand();
       if (r < frustration) {
-        minutes[i] += Math.min(spent, patience);
+        minutes[i]! += Math.min(spent, patience);
         quitBy.frustration += 1;
         left = true;
         break;
       }
-      minutes[i] += spent;
-      clear[i] += 1;
+      minutes[i]! += spent;
+      clear[i]! += 1;
       skill += (Math.max(skill, row.effort) - skill) * 0.35;
       if (r < frustration + boredom) {
         quitBy.boredom += 1;
