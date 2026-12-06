@@ -1,8 +1,12 @@
 name: ci
 
 on:
+  # A push that only touches docs (DOCS_ONLY in scripts/deploy-plan.ts; tests/deploy-plan.test.ts
+  # keeps both lists the same) changes nothing on the site, so it runs nothing.
   push:
+    paths-ignore: ["**/*.md", "docs/screenshots/**", "docs/*.png", ".claude/**"]
   pull_request:
+    paths-ignore: ["**/*.md", "docs/screenshots/**", "docs/*.png", ".claude/**"]
   # "Run workflow" in the Actions tab: test and deploy main's newest commit again, e.g. after
   # Actions was paused and no push has come since.
   workflow_dispatch:
@@ -87,66 +91,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  deploy-dev:
-    name: deploy dev
+  # Development, then staging, from one runner: one setup and one wait instead of two.
+  deploy:
+    name: deploy dev and staging
     needs: [checks, e2e]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes.
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
+    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes a site.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-      - name: Publish nyandoku-dev, or skip when the token is missing
+      - name: Publish nyandoku-dev and nyandoku-stg, or skip when the token is missing
         env:
           DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
-          # Lets deploy-site.ts see whether a newer commit's tests passed.
-          GITHUB_TOKEN: ${{ github.token }}
+        # deploy-site.ts leaves the publish to a newer commit on main (it has its own run), skips
+        # what is already live, and after publishing opens the site in Chrome (smoke-live.ts).
         run: |
           if [ -z "${DEED_PAGE_TOKEN}" ]; then
-            echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、開発環境への公開を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加すると、次の main への push から自動で出ます。"
+            echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、開発環境とステージングへの公開を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加すると、次の main への push から自動で出ます。"
             exit 0
           fi
           npm ci
           npm run build:dev
           npx tsx scripts/deploy-site.ts --site=nyandoku-dev --latest-only
-          # Open the live site in Chrome as a new player would (scripts/smoke-live.ts).
-          npx tsx scripts/smoke-live.ts --url=https://nyandoku-dev.deed.page/
-
-  deploy-staging:
-    name: deploy staging
-    needs: [checks, e2e]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes.
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - name: Publish nyandoku-stg, or skip when the token is missing
-        env:
-          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
-          # Lets deploy-site.ts see whether a newer commit's tests passed.
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if [ -z "${DEED_PAGE_TOKEN}" ]; then
-            echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、ステージングへの公開を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加すると、次の main への push から自動で出ます。"
-            exit 0
-          fi
-          npm ci
           npm run build:stg
-          npx tsx scripts/deploy-site.ts --site=nyandoku-stg --latest-only
-          # Open the live site in Chrome as a new player would (scripts/smoke-live.ts).
-          npx tsx scripts/smoke-live.ts --url=https://nyandoku-stg.deed.page/
+          DEPLOY_SETTLE_MS=0 npx tsx scripts/deploy-site.ts --site=nyandoku-stg --latest-only

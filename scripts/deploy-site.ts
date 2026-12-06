@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { releaseNoteIds } from "../src/release/notes.ts";
-import { retryAfterMs, testsVerdict, type Job } from "./deploy-plan.ts";
+import { onlyDocs, retryAfterMs } from "./deploy-plan.ts";
 
 const SITES = ["nyandoku", "nyandoku-dev", "nyandoku-stg"] as const;
 type Site = (typeof SITES)[number];
@@ -24,7 +24,7 @@ const sha = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout
 
 // deed.page's Free plan takes at most 12 publishes per site per hour, and several sessions push
 // to main in a row. So a CI deploy (--latest-only) waits a moment for newer pushes, then leaves the
-// publish to the newest commit's own run; an older commit that finishes late never overwrites a
+// publish to the newest commit's own run (DEPLOY_SETTLE_MS=0 skips the wait, for a second site); an older commit that finishes late never overwrites a
 // newer one (--skip-if-older). A 429 is retried after the wait the server asks for.
 const latestOnly = process.argv.includes("--latest-only");
 const skipIfOlder = process.argv.includes("--skip-if-older") || latestOnly;
@@ -66,6 +66,9 @@ for (let attempt = 1; ; attempt += 1) {
   if (response.ok) {
     console.log(`deployed ${site} HTTP ${response.status} version ${response.headers.get("x-deed-version") ?? "unknown"} sha ${sha.slice(0, 12)}`);
     await verifyLive(site as Site);
+    // Then open it in Chrome as a new player would (home, a puzzle, the Service Worker).
+    const smoke = spawnSync("npx", ["tsx", "scripts/smoke-live.ts", `--url=https://${site}.deed.page/`], { stdio: "inherit" });
+    if (smoke.status !== 0) process.exit(smoke.status ?? 1);
     break;
   }
   const waitMs = response.status === 429 ? retryAfterMs(response.headers.get("retry-after"), body) : null;
@@ -96,49 +99,20 @@ async function superseded(): Promise<boolean> {
 }
 
 /**
- * Whether main has moved past this commit to one whose own run will publish. Waits for that
- * commit's checks and e2e: if they pass, leave the publish to it; if they fail, publish this
- * (older but green) commit, so staging doesn't stay behind until the next green push.
+ * Whether main has moved past this commit to one whose own ci run will publish. That run tests
+ * the newer commit and publishes it (with this one inside) if it passes; if it fails, the site
+ * stays where it is until the next green push. Waiting here for its tests would bill a runner
+ * for minutes per push, and Actions minutes ran out on a busy night. A newer commit that only
+ * touches docs gets no ci run (paths-ignore in ci.yml), so it doesn't count.
  */
 async function newerHeadWillDeploy(): Promise<boolean> {
-  const deadline = Date.now() + 10 * 60_000;
-  for (;;) {
-    const head = spawnSync("git", ["ls-remote", "origin", "refs/heads/main"], { encoding: "utf8" }).stdout.split(/\s/)[0];
-    if (!head || head === sha) return false;
-    const verdict = await testsOf(head);
-    if (verdict === "passed") {
-      console.log(`::notice title=deploy ${site}::main の先頭 ${head.slice(0, 12)} の検査が通ったので、${sha.slice(0, 12)} は出さずに、そのコミットの ci に公開を任せます。`);
-      return true;
-    }
-    if (verdict === "failed") {
-      console.log(`main の先頭 ${head.slice(0, 12)} の検査が落ちたので、${sha.slice(0, 12)} を出します。`);
-      return false;
-    }
-    if (verdict === "unknown" || Date.now() > deadline) {
-      console.log(`::notice title=deploy ${site}::main の先頭が ${head.slice(0, 12)} に進んだので、${sha.slice(0, 12)} は出さずに、そのコミットの ci に公開を任せます。`);
-      return true;
-    }
-    await sleep(30_000);
-  }
-}
-
-/** The checks and e2e jobs of a commit's ci run on main: passed, failed, still running, or unknown (no token / no run). */
-async function testsOf(commit: string): Promise<"passed" | "failed" | "running" | "unknown"> {
-  const token = process.env.GITHUB_TOKEN;
-  const repo = process.env.GITHUB_REPOSITORY;
-  if (!token || !repo) return "unknown";
-  const api = async (path: string) => {
-    const response = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
-    });
-    return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
-  };
-  const runs = (await api(`actions/runs?head_sha=${commit}&event=push&per_page=5`))?.workflow_runs as { id: number; name: string }[] | undefined;
-  const run = runs?.find((item) => item.name === "ci");
-  if (!run) return runs ? "running" : "unknown";
-  const jobs = (await api(`actions/runs/${run.id}/jobs?per_page=50`))?.jobs as Job[] | undefined;
-  if (!jobs) return "unknown";
-  return testsVerdict(jobs);
+  const head = spawnSync("git", ["ls-remote", "origin", "refs/heads/main"], { encoding: "utf8" }).stdout.split(/\s/)[0];
+  if (!head || head === sha) return false;
+  spawnSync("git", ["fetch", "--quiet", "--depth=200", "origin", "main"]);
+  const changed = spawnSync("git", ["diff", "--name-only", sha, head], { encoding: "utf8" });
+  if (changed.status === 0 && onlyDocs(changed.stdout.split("\n").filter(Boolean))) return false;
+  console.log(`::notice title=deploy ${site}::main の先頭が ${head.slice(0, 12)} に進んだので、${sha.slice(0, 12)} は出さずに、そのコミットの ci に公開を任せます。`);
+  return true;
 }
 
 /**

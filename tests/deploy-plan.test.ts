@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { promotedSha, retryAfterMs, testsVerdict, type Job } from "../scripts/deploy-plan.ts";
+import { readFileSync } from "node:fs";
+import { DOCS_ONLY, onlyDocs, promotedSha, retryAfterMs, testsVerdict, type Job } from "../scripts/deploy-plan.ts";
 
 const job = (name: string, status: string, conclusion: string | null = null): Job => ({ name, status, conclusion });
 
@@ -41,5 +42,22 @@ describe("promotedSha", () => {
   it("finds none when the plan promoted nothing", () => {
     expect(promotedSha("2026-12-06T14:08:31.2Z no change c79ef8b0a1b2\n")).toBeNull();
     expect(promotedSha("")).toBeNull();
+  });
+});
+
+describe("onlyDocs", () => {
+  it("matches the paths-ignore lists in ci.yml", () => {
+    const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+    const lists = [...workflow.matchAll(/paths-ignore: (\[.*\])/g)].map((match) => JSON.parse(match[1]!) as string[]);
+    expect(lists).toHaveLength(2);
+    for (const list of lists) expect(list).toEqual([...DOCS_ONLY]);
+  });
+
+  it("takes docs, screenshots and Claude's notes, nothing that ships", () => {
+    expect(onlyDocs(["README.md", "docs/release.md", "CLAUDE.md", ".claude/skills/visual-check/SKILL.md"])).toBe(true);
+    expect(onlyDocs(["docs/screenshots/start.png", "docs/scores-hard.png"])).toBe(true);
+    expect(onlyDocs(["docs/release-notes/x.json"])).toBe(false);
+    expect(onlyDocs(["src/App.tsx", "README.md"])).toBe(false);
+    expect(onlyDocs([])).toBe(false);
   });
 });

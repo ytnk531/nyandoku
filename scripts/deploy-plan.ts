@@ -28,3 +28,17 @@ export function retryAfterMs(retryAfterHeader: string | null, body: string): num
 export function promotedSha(log: string): string | null {
   return /(?:^|\s)promote ([0-9a-f]{12})\b/m.exec(log)?.[1] ?? null;
 }
+
+/**
+ * Paths a push may change without running ci (paths-ignore in .github/workflows/ci.yml; a test
+ * keeps the two lists the same). None of them is part of the built site.
+ */
+export const DOCS_ONLY = ["**/*.md", "docs/screenshots/**", "docs/*.png", ".claude/**"] as const;
+
+/** Whether every changed path is in DOCS_ONLY. An empty change is not docs-only. */
+export function onlyDocs(paths: readonly string[]): boolean {
+  const patterns = DOCS_ONLY.map(
+    (glob) => new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\//g, "(?:.*/)?").replace(/\*\*/g, ".*").replace(/(?<!\.)\*/g, "[^/]*")}$`),
+  );
+  return paths.length > 0 && paths.every((path) => patterns.some((pattern) => pattern.test(path)));
+}

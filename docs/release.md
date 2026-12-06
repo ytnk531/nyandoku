@@ -26,7 +26,7 @@
 | 9:40、14:40、19:40 | 0:40、5:40、10:40 |
 | 11:20、16:20、21:20 | 2:20、7:20、12:20 |
 
-ステージングの `release.json` と本番の `release.json` の git の sha が同じなら、何もしません。違うときは、そのステージングの sha をチェックアウトし、`npm run check` と e2e をもう一度通してから本番へ出します（plan → e2e を3つに分けて同時に → deploy の3段。deploy は e2e と同じ設定でビルドし直して出します）。ステージングのビルドをそのままコピーはしません。DEV や STG の印と、保存キーの違いが本番に入らないようにするためです。昇格は同時に何本走ってもかまいません。本番がもうそのコミットなら出し直さず、本番より古いコミットなら出しません（`deploy-site.ts --skip-if-older`）。順番待ちを取り消して cancelled（×印）にしないためです。先に始まってまだ走っている昇格が同じコミットを出すと決めていたら、あとの方は plan で止まり、e2e と deploy を繰り返しません（`scripts/promote.ts`、注記に先の実行の URL が出ます）。
+ステージングの `release.json` と本番の `release.json` の git の sha が同じなら、何もしません。違うときは、そのステージングの sha の `ci`（checks と e2e）が通っていることを確かめ、その sha を本番の設定でビルドし直して出します（plan → deploy の2段）。e2e はもう一度は回しません。`ci` の e2e と同じビルドの設定で（違うのは集計先だけ）、Actions の時間を倍使うだけだったためです。出したあとの Chrome での確認（下）が本番そのものを見ます。ステージングのビルドをそのままコピーはしません。DEV や STG の印と、保存キーの違いが本番に入らないようにするためです。昇格は同時に何本走ってもかまいません。本番がもうそのコミットなら出し直さず、本番より古いコミットなら出しません（`deploy-site.ts --skip-if-older`）。順番待ちを取り消して cancelled（×印）にしないためです。先に始まってまだ走っている昇格が同じコミットを出すと決めていたら、あとの方は plan で止まり、deploy を繰り返しません（`scripts/promote.ts`、注記に先の実行の URL が出ます）。
 
 ## 大きく変わる変更
 
@@ -59,21 +59,22 @@ Release-Note: 2026-12-03-cats-and-clear
 | --- | --- | --- |
 | `ci` の checks | push と pull request、Actions の「Run workflow」 | `npm run lint`、`npm run typecheck`、`npm test`、`npm run check` |
 | `ci` の e2e | push と pull request（checks と並列） | Playwright の Chromium で `npm run test:e2e` を3つに分けて同時に走らせます（`--shard`）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
-| `ci` の deploy dev | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ |
-| `ci` の deploy staging | `main` で checks と e2e が通ったあと | https://nyandoku-stg.deed.page/ |
-| `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
+| `ci` の deploy dev and staging | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ 、続けて https://nyandoku-stg.deed.page/ （1つの job で） |
+| `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違い、その `ci` が通っているときだけ、https://nyandoku.deed.page/ へ出す |
 
 Actions が止まっていた（利用上限など）あとは、止まっている間の push の `ci` は動かないまま失敗（×）で残ります。再開したあとに新しい push が無ければ、Actions の `ci` →「Run workflow」で `main` を選ぶと、先頭のコミットを検査して開発とステージングへ出します。本番はそのあと `release prod` を「Run workflow」で（または次の時刻に自動で）。
 
 同じブランチに新しい push が来たら、`main` 以外では古い `ci` を取り消します。`main` はコミットごとに `ci` が並んで走り、前の push の e2e が終わるのを待ちません。
 
-公開（deploy dev と deploy staging）は、`main` の先頭のコミットの実行だけが出します。古いコミットの実行は、先頭に任せる旨の注記を残して緑で終わります（cancelled にはしません。取り消しの×印は壊れたように見えるため）。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts` が `release.json` の sha と見比べて飛ばします）。
+`*.md`・`docs/screenshots/`・`docs/*.png`・`.claude/` だけを変えた push では `ci` は走りません（サイトに入らないため）。
 
-出したあとは毎回（開発・ステージング・本番とも）、公開先を Chrome で初めての人と同じように開きます（`scripts/smoke-live.ts`）。ホームが出る、問題が開く（遅れて読む問題パックが届く）、Service Worker が動く、スクリプトのエラー・失敗した通信・4xx/5xx が無い、を確かめ、だめならその公開の job が赤くなり、注記に中身が出ます。e2e の vite preview と deed.page では配り方（ヘッダーやパス）が違うので、そこでしか出ない壊れ方をここで拾います。別のコミットの公開と重なった場合に備え、落ちたら30秒おいて1回だけやり直します。集計は自動操作のブラウザを数えないので、この確認は数に入りません。
+公開（deploy dev and staging）は、`main` の先頭のコミットの実行だけが出します。古いコミットの実行は、先頭に任せる旨の注記を残して緑で終わります（cancelled にはしません。取り消しの×印は壊れたように見えるため）。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts` が `release.json` の sha と見比べて飛ばします）。
+
+出したあとは毎回（開発・ステージング・本番とも、`deploy-site.ts` の中で）、公開先を Chrome で初めての人と同じように開きます（`scripts/smoke-live.ts`）。ホームが出る、問題が開く（遅れて読む問題パックが届く）、Service Worker が動く、スクリプトのエラー・失敗した通信・4xx/5xx が無い、を確かめ、だめならその公開の job が赤くなり、注記に中身が出ます。e2e の vite preview と deed.page では配り方（ヘッダーやパス）が違うので、そこでしか出ない壊れ方をここで拾います。別のコミットの公開と重なった場合に備え、落ちたら30秒おいて1回だけやり直します。集計は自動操作のブラウザを数えないので、この確認は数に入りません。
 
 deed.page の無料プランは、1つのサイトにつき1時間に12回までしか公開できません。何本ものセッションが続けて push しても上限に当たらないよう、CI の公開（`deploy-site.ts --latest-only`）は次のように動きます。
 
-- 1分待ってから、`main` の先頭がまだ自分のコミットかを見る。先へ進んでいたら、先頭のコミットの checks と e2e を待つ（最長10分）。通れば公開を先頭の `ci` に任せる（その間の変更も含めて出る）。落ちたら自分を出す。
+- 1分待ってから、`main` の先頭がまだ自分のコミットかを見る。先へ進んでいたら（文書だけの変更は数えない）、公開を先頭の `ci` に任せてすぐ終わる（その間の変更も含めて出る）。先頭の検査を待つと、push のたびに runner の時間を数分ずつ使い、Actions の利用上限に当たったため。先頭が落ちたら、次に通る push まで公開先はそのまま。
 - それでも上限に当たって HTTP 429 が返ったら、サーバーが言う秒数だけ待って出し直す。待つのは合わせて20分まで。
 
 `release prod` の本番への公開も、429 なら同じように待って出し直します。

@@ -66,56 +66,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: npx tsx scripts/promote.ts
 
-  # Check the production build of that commit again, in three shards side by side like ci.
-  e2e:
-    needs: plan
-    if: needs.plan.outputs.promote == 'true'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: true
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ needs.plan.outputs.sha }}
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - uses: actions/cache@v5
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-
-      - run: npx playwright install --with-deps chromium
-
-      - if: matrix.shard == 1
-        run: npm run check
-
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
-        env:
-          VITE_NYANDOKU_ENV: production
-          # Opt-in anonymous counts (docs/stats.md). Empty until the repository variable is set.
-          VITE_STATS_SITE: ${{ vars.STATS_SITE }}
-
-      - if: failure()
-        uses: actions/upload-artifact@v5
-        with:
-          name: playwright-report-${{ matrix.shard }}
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # Build the same commit with the same settings the e2e used, and publish it.
+  # Build the staging commit for production and publish it. Its ci run already passed checks and
+  # e2e on the same build settings (promote.ts makes sure), so they don't run again here.
   deploy:
-    needs: [plan, e2e]
+    needs: plan
     if: needs.plan.outputs.promote == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -136,14 +90,8 @@ jobs:
           VITE_NYANDOKU_ENV: production
           VITE_STATS_SITE: ${{ vars.STATS_SITE }}
 
+      # After publishing it opens production in Chrome (scripts/smoke-live.ts).
       - run: npx tsx scripts/deploy-site.ts --site=nyandoku --skip-if-older
         env:
           DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
 
-      # Open production in Chrome as a new player would (scripts/smoke-live.ts).
-      - name: Check production in a browser
-        env:
-          DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
-        run: |
-          if [ -z "${DEED_PAGE_TOKEN}" ]; then exit 0; fi
-          npx tsx scripts/smoke-live.ts --url=https://nyandoku.deed.page/

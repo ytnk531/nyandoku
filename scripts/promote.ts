@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { promotedSha } from "./deploy-plan.ts";
+import { promotedSha, testsVerdict, type Job } from "./deploy-plan.ts";
 
 type ReleaseFile = { sha?: string; env?: string };
 
@@ -23,6 +23,15 @@ const gate = spawnSync("npx", ["tsx", "scripts/release-gate.ts", `--since=${prod
   stdio: "inherit",
 });
 if (gate.status !== 0) process.exit(gate.status ?? 1);
+
+// Staging only gets a commit after its ci checks and e2e passed. Production builds the same
+// commit with the same settings (only the stats site differs), so ci's result stands for it;
+// running e2e again here only spent Actions minutes. smoke-live.ts checks production after.
+const tests = await ciTestsOf(staging.sha);
+if (tests !== "passed") {
+  console.log(`::error title=本番への昇格::${staging.sha.slice(0, 12)} の ci（checks と e2e）が通ったと確かめられないので、出しません（${tests}）。`);
+  process.exit(1);
+}
 
 const earlier = await earlierRunPromoting(staging.sha);
 if (earlier) {
@@ -63,6 +72,26 @@ async function earlierRunPromoting(sha: string): Promise<string | null> {
     }
   }
   return null;
+}
+
+/** How the commit's own ci run stands (checks and e2e only), or why that can't be told. */
+async function ciTestsOf(sha: string): Promise<string> {
+  const token = process.env.GITHUB_TOKEN;
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (!token || !repo) return "GITHUB_TOKEN がありません";
+  const api = async (path: string) => {
+    const response = await fetch(`https://api.github.com/repos/${repo}/${path}`, { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" } });
+    return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
+  };
+  const runs = ((await api(`actions/runs?head_sha=${sha}&per_page=20`))?.workflow_runs ?? []) as { id: number; name: string; event: string }[];
+  // A commit can have more than one ci run (a push, then Run workflow): any that passed counts.
+  let last = "ci の実行が見つかりません";
+  for (const run of runs.filter((item) => item.name === "ci" && item.event !== "pull_request")) {
+    const jobs = ((await api(`actions/runs/${run.id}/jobs?per_page=50`))?.jobs ?? []) as Job[];
+    last = testsVerdict(jobs);
+    if (last === "passed") return last;
+  }
+  return last;
 }
 
 async function readRelease(url: string): Promise<ReleaseFile | null> {
