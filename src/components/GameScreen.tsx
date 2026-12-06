@@ -673,6 +673,29 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setStatus("煮干しが3つに戻りました。盤面はそのまま続けられます。");
   }
 
+  // リセット sits beside 戻す and cannot be undone: on a board with moves on it, the first press
+  // only asks, and a second press within a few seconds clears it.
+  const [resetArmed, setResetArmed] = useState(false);
+  const disarm = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (disarm.current !== null) window.clearTimeout(disarm.current);
+  }, []);
+  function askReset() {
+    if (disarm.current !== null) window.clearTimeout(disarm.current);
+    disarm.current = null;
+    if (resetArmed || isStartingBoard(puzzle, userRef.current)) {
+      setResetArmed(false);
+      reset();
+      return;
+    }
+    setResetArmed(true);
+    setStatus("もう一度リセットを押すと、盤面を最初に戻します。");
+    disarm.current = window.setTimeout(() => {
+      disarm.current = null;
+      setResetArmed(false);
+    }, RESET_CONFIRM_MS);
+  }
+
   function reset() {
     cancelPending();
     logPlay(playRef(puzzle), "r");
@@ -907,10 +930,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
               <RoundTool label="戻す" testId="undo" onClick={undo}>
                 <Undo2 className="h-6 w-6" />
               </RoundTool>
-              <RoundTool label="ヒント" testId="hint" pressed={hintView !== null} nudge={stuck} onClick={hint}>
+              <RoundTool label="ヒント" testId="hint" toggle pressed={hintView !== null} nudge={stuck} onClick={hint}>
                 <Lightbulb className="h-6 w-6" />
               </RoundTool>
-              <RoundTool label="リセット" testId="reset" onClick={reset}>
+              <RoundTool label={resetArmed ? "もう一度押すとリセット" : "リセット"} testId="reset" armed={resetArmed} onClick={askReset}>
                 <RotateCcw className="h-6 w-6" />
               </RoundTool>
             </div>
@@ -1034,16 +1057,37 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   );
 }
 
-function RoundTool({ label, testId, pressed = false, nudge = false, onClick, children }: { label: string; testId: string; pressed?: boolean; nudge?: boolean; onClick: () => void; children: ReactNode }) {
+function RoundTool({
+  label,
+  testId,
+  toggle = false,
+  pressed = false,
+  nudge = false,
+  armed = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  testId: string;
+  /** Only the hint button switches on and off; the others are plain buttons. */
+  toggle?: boolean;
+  pressed?: boolean;
+  nudge?: boolean;
+  /** Waiting for a second press to confirm. */
+  armed?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
       aria-label={label}
-      aria-pressed={pressed}
+      aria-pressed={toggle ? pressed : undefined}
       data-testid={testId}
       data-nudge={nudge ? "true" : undefined}
+      data-armed={armed ? "true" : undefined}
       title={label}
-      className={`relative flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#8d5e4a] shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${pressed ? "ring-2 ring-[#4bb5b3]" : ""} ${nudge ? "hint-nudge ring-2 ring-[#f2b84b]" : ""}`}
+      className={`relative flex h-14 w-14 items-center justify-center rounded-full shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${armed ? "bg-[#fff1ea] text-[#b84f33] ring-2 ring-[#b84f33]" : "bg-white text-[#8d5e4a]"} ${pressed ? "ring-2 ring-[#4bb5b3]" : ""} ${nudge ? "hint-nudge ring-2 ring-[#f2b84b]" : ""}`}
       onClick={onClick}
     >
       {children}
@@ -1195,6 +1239,8 @@ function useMatchMedia(query: string): boolean {
     () => false,
   );
 }
+
+const RESET_CONFIRM_MS = 3000;
 
 const HINT_AGAIN = "もう一度ヒントを押すと、答えのマスに枠が付きます。";
 

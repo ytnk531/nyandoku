@@ -522,3 +522,30 @@ test("ホームの手筋集で、手筋をまとめて読み返せる", async ({
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 });
+
+test("手を進めた盤のリセットは、もう一度押したときだけ盤を消す（間違えて押しても消えない）", async ({ page }) => {
+  await autoMarkOff(page);
+  const [id] = await emptyRun(page, 1);
+  const cell = page.getByTestId(id!);
+  await touchTap(page, id!, 1);
+  await expect(cell).toHaveAttribute("data-state", "mark");
+
+  const reset = page.getByTestId("reset");
+  await reset.click();
+  await expect(reset).toHaveAttribute("data-armed", "true");
+  await expect(reset).toHaveAccessibleName("もう一度押すとリセット");
+  await expect(page.getByTestId("status")).toHaveText("もう一度リセットを押すと、盤面を最初に戻します。");
+  await expect(cell).toHaveAttribute("data-state", "mark");
+  // Left alone, it calms down again and the board stays.
+  await expect(reset).not.toHaveAttribute("data-armed", "true", { timeout: 5000 });
+  await expect(cell).toHaveAttribute("data-state", "mark");
+
+  await reset.click();
+  await reset.click();
+  await expect(cell).toHaveAttribute("data-state", "empty");
+  await expect(reset).not.toHaveAttribute("data-armed", "true");
+  // 戻す and リセット are plain buttons; only ヒント switches on and off.
+  await expect(reset).not.toHaveAttribute("aria-pressed");
+  await expect(page.getByTestId("undo")).not.toHaveAttribute("aria-pressed");
+  await expect(page.getByTestId("hint")).toHaveAttribute("aria-pressed", "false");
+});
