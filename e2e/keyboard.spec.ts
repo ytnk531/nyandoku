@@ -71,3 +71,15 @@ test("遊び方は Escape でも閉じられ、次からは出ない", async ({ 
   await expect(page.getByTestId("home-screen")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("タブの題名が今いる画面を表す", async ({ page }) => {
+  await page.goto("/#/");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveTitle("にゃんどく");
+  await page.goto("/#/techniques");
+  await expect(page).toHaveTitle("手筋集 | にゃんどく");
+  await page.goto("/#/levels/intro");
+  await expect(page).toHaveTitle("入門のレベル | にゃんどく");
+  await openPuzzle(page, puzzle);
+  await expect(page).toHaveTitle(/^レベル \d+ \| にゃんどく$/);
+});

@@ -18,6 +18,7 @@ import { newTechniques, parseSeen } from "./game/technique-intro.ts";
 import { TechniqueIntro } from "./components/TechniqueIntro.tsx";
 import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
+import { screenTitle } from "./screen-title.ts";
 import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
 import { canOpen, dailySourceId, metaById, shop } from "./progress.ts";
 import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
@@ -119,6 +120,12 @@ export default function App() {
     if (demo || rulesOpen) return;
     if (unseenNotes(readItem(NOTES_KEY)).length > 0) setNotesOpen(true);
   }, [demo, rulesOpen]);
+
+  useEffect(() => {
+    document.title = screenTitle(route, (id) => metaById(id)?.step);
+    // routeKey stands for route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey]);
 
   // Clears, points and cats bought in another tab show up here too.
   useEffect(() => {
