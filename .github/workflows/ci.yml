@@ -45,14 +45,15 @@ jobs:
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then since="$BEFORE"; else since="HEAD~1"; fi
           npx tsx scripts/release-gate.ts --since="$since" --until=HEAD
 
-  # Split in two shards that run side by side (CI's 2-core runner gets nothing from a second
-  # worker). fullyParallel in playwright.config.ts splits by test, so the shards stay even.
+  # Split in three shards that run side by side (CI's 2-core runner gets nothing from a second
+  # worker). Shards take consecutive tests, and the heavy sweeps (a11y, layout) sit together, so
+  # two shards came out 2.5 and 1.5 minutes; three keep the longest one near 1.5.
   e2e:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -65,7 +66,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
       # e2e has just built dist/ for production; check its size once.
       - if: matrix.shard == 1
         run: npm run size
