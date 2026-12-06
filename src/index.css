@@ -24,6 +24,8 @@ body {
   background: #f7f2ef;
   color: #8d5e4a;
   font-family: var(--font-sans);
+  /* Japanese line breaking: no line starts with ー or a small kana (ロシアンブル／ー). */
+  line-break: strict;
 }
 
 button {
