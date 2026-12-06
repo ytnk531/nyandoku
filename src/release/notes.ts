@@ -1,3 +1,5 @@
+// Append-only: add the import at the end of the imports and the name at the end of the list.
+// .gitattributes merges this file with "union", so two sessions adding notes at once don't conflict.
 import clearNote from "../../docs/release-notes/2026-12-03-cats-and-clear.json" with { type: "json" };
 import softerCat from "../../docs/release-notes/2026-12-03-softer-cat.json" with { type: "json" };
 import spriteCat from "../../docs/release-notes/2026-12-03-sprite-cat.json" with { type: "json" };
@@ -38,7 +40,41 @@ export type ReleaseNote = {
   body: string[];
 };
 
-export const RELEASE_NOTES: readonly ReleaseNote[] = [clearNote, softerCat, spriteCat, nextTap, conflictNote, avatarsNote, ratingsNote, clearBannerNote, accessoriesNote, fiftyNote, doubleTapNote, livesNote, lookNote, clearerNote, marksNote, switchNote, thoughtfulNote, keyTechniqueNote, teachingHintNote, autoMarkNote, ultraRampNote, screensNote, dragEraseNote, techniquesNote, givenMarksNote, ladderNote, colorShapesNote, continueNote, heartbeatNote, hintNudgeNote, dailyNote, goalsNote];
+export const RELEASE_NOTES: readonly ReleaseNote[] = [
+  clearNote,
+  softerCat,
+  spriteCat,
+  nextTap,
+  conflictNote,
+  avatarsNote,
+  ratingsNote,
+  clearBannerNote,
+  accessoriesNote,
+  fiftyNote,
+  doubleTapNote,
+  livesNote,
+  lookNote,
+  clearerNote,
+  marksNote,
+  switchNote,
+  thoughtfulNote,
+  keyTechniqueNote,
+  teachingHintNote,
+  autoMarkNote,
+  ultraRampNote,
+  screensNote,
+  dragEraseNote,
+  techniquesNote,
+  givenMarksNote,
+  ladderNote,
+  colorShapesNote,
+  continueNote,
+  heartbeatNote,
+  hintNudgeNote,
+  dailyNote,
+  goalsNote,
+  // New notes go above this line, one per line (see .gitattributes).
+];
 
 export function releaseNoteIds(): string[] {
   return RELEASE_NOTES.map((note) => note.id);

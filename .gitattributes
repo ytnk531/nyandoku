@@ -1,0 +1,2 @@
+# Release notes are appended by several sessions at once; keep both sides' lines on merge.
+src/release/notes.ts merge=union
