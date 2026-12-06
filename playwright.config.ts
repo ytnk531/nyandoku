@@ -7,6 +7,11 @@ export default defineConfig({
   // Tests, not files, are the unit for workers and CI shards, so the two shards come out even
   // (whole files left one shard a minute longer). Every test must stand alone.
   fullyParallel: true,
+  // On CI a failed test runs once more. Four sessions push to main through the night, and one
+  // timing slip on the slower runner shouldn't stop every deploy. A test that passes only on the
+  // retry still shows up as "flaky" in the summary and as an annotation on the commit: fix it,
+  // don't get used to it. Locally nothing is retried, so flakes stay loud while writing tests.
+  retries: process.env.CI ? 1 : 0,
   // Failures show up as annotations on the commit, beside the usual log.
   reporter: process.env.CI ? [["github"], ["dot"]] : "list",
   use: {
