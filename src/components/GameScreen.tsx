@@ -227,6 +227,13 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // The card goes away; when focus was on it, it goes back to the ヒント button, not the page top.
+  function putHintAway() {
+    const onCard = document.activeElement?.closest("[data-testid='hint-card']") != null;
+    setHint(null);
+    if (onCard) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid='hint']")?.focus());
+  }
+
   // Escape puts the hint card away, as tapping it does (unless a dialog is open: Escape is its).
   const hintOpen = hintView !== null;
   useEffect(() => {
@@ -234,7 +241,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (document.querySelector("[role='dialog']")) return;
-      setHint(null);
+      putHintAway();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -983,7 +990,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         {report.solved ? status : hintView && !over ? (hintView.step === 1 ? `ヒント。${hintView.data.look} ${HINT_AGAIN}` : `ヒント。${hintView.data.show}`) : ""}
       </p>
       {hintView && !report.solved && !over ? (
-        <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={() => setHint(null)} />
+        <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={putHintAway} />
       ) : null}
       {report.solved ? (
         <div

@@ -122,6 +122,12 @@ test("ヒントの文が読み上げ用の欄にも入る", async ({ page }) => 
   // Escape puts the card away, like a tap on it.
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("hint-card")).toHaveCount(0);
+  // Closing the card from the card itself leaves focus on ヒント, not at the top of the page.
+  await page.getByTestId("hint").press("Enter");
+  await page.getByTestId("hint-card").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("hint-card")).toHaveCount(0);
+  await expect(page.getByTestId("hint")).toBeFocused();
 });
 
 test("画面が替わると、押したボタンが消えても読み上げとキーボードは見出しか、戻った画面ではさっき押した所から始まる", async ({ page }) => {
