@@ -91,6 +91,9 @@ function headTags(): Plugin {
 }
 
 export default defineConfig({
+  // Bundle size is held by `npm run size` (gzip budgets, scripts/size-budget.ts); vite's own
+  // 500 kB (unzipped) warning printed on every build and e2e run without saying anything new.
+  build: { chunkSizeWarningLimit: 1000 },
   resolve: { alias: { "@nyandoku/level-sample": levelSample, "@nyandoku/accessory-sheet": accessorySheet } },
   plugins: [
     headTags(),
