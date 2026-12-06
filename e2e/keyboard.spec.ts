@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { finishCelebration, givenMarksOff, openPuzzle } from "./helpers.ts";
+import { finishCelebration, givenMarksOff, levelTitle, openPuzzle } from "./helpers.ts";
+import { skipIntros } from "./seen.ts";
 
 const PUZZLES = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
 const puzzle = PUZZLES.find((item) => item.id === "normal-1")!;
@@ -115,4 +116,20 @@ test("ヒントの文が読み上げ用の欄にも入る", async ({ page }) => 
   await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "2");
   const shown = await lines.first().innerText();
   await expect(page.getByTestId("announce")).toHaveText(`ヒント。${shown}`);
+});
+
+test("画面が替わると、押したボタンが消えても読み上げとキーボードは新しい画面の見出しから始まる", async ({ page }) => {
+  await skipIntros(page);
+  await page.goto("/#/levels/intro");
+  const level = page.getByTestId("level-normal-1");
+  await level.focus();
+  await page.keyboard.press("Enter");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toContainText(levelTitle(puzzle));
+  await expect(title).toBeFocused();
+
+  await page.getByTestId("back").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("levels-screen")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "レベル一覧" })).toBeFocused();
 });

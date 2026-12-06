@@ -314,3 +314,9 @@ button {
   box-shadow: 0 0 0 2px #fffdf8;
   pointer-events: none;
 }
+
+/* A screen's heading takes focus on arrival (App.tsx focusScreenHeading) only to start the
+   reading order there; it is not a control, so it gets no ring. */
+main h1[tabindex="-1"]:focus {
+  outline: none;
+}
