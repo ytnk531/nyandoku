@@ -96,7 +96,7 @@ test("1回タップと2回タップは表の6通りで、戻すは1手", async (
   expect(scale).toBe(1);
 });
 
-test("違うねこで煮干しが減り、3回でゲームオーバー、もう一度で戻る", async ({ page }) => {
+test("違うねこで煮干しが減り、3回でゲームオーバー、続けると盤面が残り、最初からで戻る", async ({ page }) => {
   await givenMarksOff(page);
   await page.screenshot({ path: artifactShot("play-pixel7.png") });
   const wrong = wrongCells(puzzle, 3);
@@ -135,6 +135,18 @@ test("違うねこで煮干しが減り、3回でゲームオーバー、もう�
   await expectNoOverlap(page);
   await page.screenshot({ path: artifactShot("lives-game-over-pixel7.png") });
 
+  // Continue keeps the board: the wrong cats stay as ×, the lives come back.
+  await page.getByTestId("continue").click();
+  await expect(page.getByTestId("game-over")).toHaveCount(0);
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
+  for (const cell of wrong.slice(0, 2)) await expect(page.getByTestId(cell)).toHaveAttribute("data-state", "mark");
+  await page.reload();
+  await expect(page.getByTestId("board")).toBeVisible();
+  await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
+  await expect(page.getByTestId("game-over")).toHaveCount(0);
+
+  for (const cell of wrong) await touchTap(page, cell, 2);
+  await expect(page.getByTestId("game-over")).toBeVisible();
   await page.getByTestId("retry").click();
   await expect(page.getByTestId("game-over")).toHaveCount(0);
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
@@ -196,8 +208,9 @@ async function expectNoOverlap(page: Page) {
   const card = await page.getByTestId("game-over-card").boundingBox();
   const retry = await page.getByTestId("retry").boundingBox();
   const list = await page.getByTestId("to-levels").boundingBox();
-  expect(hearts && card && retry && list && viewport).toBeTruthy();
-  for (const box of [hearts!, card!, retry!, list!]) {
+  const resume = await page.getByTestId("continue").boundingBox();
+  expect(hearts && card && retry && list && resume && viewport).toBeTruthy();
+  for (const box of [hearts!, card!, retry!, list!, resume!]) {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(viewport!.height + 1);
     expect(box.x).toBeGreaterThanOrEqual(0);

@@ -45,3 +45,13 @@ export function livesIn(record: { lives?: number; mistakes?: number }): number {
   const spent = typeof record.mistakes === "number" && record.mistakes > 0 ? record.mistakes : 0;
   return Math.max(0, STARTING_LIVES - spent);
 }
+
+/**
+ * Wrong cats on this board so far. Since a game over can continue on the same board, lives
+ * refill while mistakes keep counting, so the stored count wins when it is the larger one.
+ */
+export function mistakesIn(record: { lives?: number; mistakes?: number }): number {
+  const fromLives = STARTING_LIVES - livesIn(record);
+  const stored = typeof record.mistakes === "number" && record.mistakes > 0 ? Math.floor(record.mistakes) : 0;
+  return Math.max(fromLives, stored);
+}

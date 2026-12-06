@@ -8,7 +8,7 @@ import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts";
-import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
+import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResult } from "../game/tap.ts";
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
@@ -62,7 +62,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   const [now, setNow] = useState(() => Date.now());
   const [hintsUsed, setHintsUsed] = useState(initial.hintsUsed);
   const [lives, setLives] = useState(() => livesIn(initial));
-  const [mistakes, setMistakes] = useState(() => STARTING_LIVES - livesIn(initial));
+  const [mistakes, setMistakes] = useState(() => mistakesIn(initial));
   const [shakeIndex, setShakeIndex] = useState<number | null>(null);
   const [shakeToken, setShakeToken] = useState(0);
   const [hintView, setHint] = useState<{ data: Hint; step: 1 | 2 } | null>(null);
@@ -346,7 +346,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     if (applied.lostLife) {
       livesRef.current = applied.lives;
       setLives(applied.lives);
-      setMistakes(STARTING_LIVES - applied.lives);
+      setMistakes((count) => count + 1);
       setShakeIndex(index);
       setShakeToken((token) => token + 1);
     }
@@ -542,6 +542,22 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     setStatus(step === 1 ? "ヒント：光っているところを見てみましょう。" : "ヒント：枠のマスを確かめましょう。");
   }
 
+  /**
+   * After a game over, play on from the same board: the lives come back, the mistakes stay
+   * counted (so the no-mistake bonus is still lost) and nothing on the board is undone.
+   * Wiping a long board for three slips is the loss that makes people quit.
+   */
+  function continueHere() {
+    if (livesRef.current > 0) return;
+    cancelPending();
+    logPlay(playRef(puzzle), "k");
+    livesRef.current = STARTING_LIVES;
+    setLives(STARTING_LIVES);
+    setShakeIndex(null);
+    life.touch();
+    setStatus("煮干しが3つに戻りました。盤面はそのまま続けられます。");
+  }
+
   function reset() {
     cancelPending();
     logPlay(playRef(puzzle), "r");
@@ -565,7 +581,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
   const newly = report.solved && !wasCleared ? opensOnClear(save, puzzle.id) : 0;
   const upcoming = nextMeta(puzzle.id);
   const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
-  const gained = report.solved && !wasCleared ? awardFor(puzzle, lives === STARTING_LIVES) : 0;
+  const gained = report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
   const currentRating = ratingFor(save, puzzle.id);
   const showBanner = report.solved && !playing && bannerOpen;
@@ -641,9 +657,13 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                       <div data-testid="game-over-card" className="clear-banner w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
                         <CatFace mood="worry" className="mx-auto h-16 w-16" sizes="64px" />
                         <h2 className="mt-1 text-2xl font-black whitespace-nowrap leading-none">ゲームオーバー</h2>
-                        <div className="mt-3 grid gap-2">
-                          <button type="button" data-testid="retry" className="h-10 rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={reset}>
-                            もう一度
+                        <p className="mt-1.5 text-xs font-bold text-[#8d5e4a]">盤面はそのまま残っています</p>
+                        <div className="mt-2.5 grid gap-2">
+                          <button type="button" data-testid="continue" className="h-10 rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={continueHere}>
+                            ここから続ける
+                          </button>
+                          <button type="button" data-testid="retry" className="h-10 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={reset}>
+                            最初から
                           </button>
                           <button type="button" data-testid="to-levels" className="h-10 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]" onClick={onLevels}>
                             レベル一覧へ

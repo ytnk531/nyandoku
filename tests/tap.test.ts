@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOUBLE_TAP_MS, livesIn, settleTap, STARTING_LIVES, tapResult, type TapCount } from "../src/game/tap.ts";
+import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResult, type TapCount } from "../src/game/tap.ts";
 import type { CellUser } from "../src/game/types.ts";
 
 const TABLE: Array<[CellUser, CellUser, CellUser]> = [
@@ -64,5 +64,18 @@ describe("lives", () => {
     const undone = before;
     expect(undone).toBe("empty");
     expect(settled.lives).toBe(2);
+  });
+});
+
+describe("mistakes after a continue", () => {
+  it("keeps counting mistakes when lives came back", () => {
+    expect(mistakesIn({ lives: 3, mistakes: 3 })).toBe(3);
+    expect(mistakesIn({ lives: 1, mistakes: 4 })).toBe(4);
+  });
+
+  it("falls back to lost lives for old saves", () => {
+    expect(mistakesIn({ lives: 1 })).toBe(2);
+    expect(mistakesIn({ mistakes: 1 })).toBe(1);
+    expect(mistakesIn({})).toBe(0);
   });
 });
