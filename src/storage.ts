@@ -1,9 +1,10 @@
+import type { Chapter } from "./game/chapters.ts";
 import aliasesData from "./data/puzzle-aliases.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
 import { dailyId, dailyPoints, isDailyId, streak, type DailyDay } from "./game/daily.ts";
-import { awardFor } from "./game/points.ts";
+import { awardFor, CHAPTER_CLEAR_BONUS, chapterBonusId } from "./game/points.ts";
 import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
 import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
@@ -210,6 +211,21 @@ export function recordDailyClear(save: SaveFile, day: string, elapsedMs: number,
   const points = dailyPoints(streak(save.daily, day));
   save.wallet.points += points;
   save.wallet.earnedLog.push({ puzzleId: dailyId(day), points, at: now });
+  save.updatedAt = now;
+  return points;
+}
+
+/** True once the chapter's clear bonus is in the wallet. */
+export function hasChapterBonus(save: SaveFile, chapter: Chapter): boolean {
+  return save.wallet.earnedLog.some((entry) => entry.puzzleId === chapterBonusId(chapter));
+}
+
+/** The chapter's clear bonus, once ever. Call when every level of it is cleared. Returns the points given. */
+export function recordChapterClear(save: SaveFile, chapter: Chapter, now = new Date().toISOString()): number {
+  if (hasChapterBonus(save, chapter)) return 0;
+  const points = CHAPTER_CLEAR_BONUS[chapter];
+  save.wallet.points += points;
+  save.wallet.earnedLog.push({ puzzleId: chapterBonusId(chapter), points, at: now });
   save.updatedAt = now;
   return points;
 }

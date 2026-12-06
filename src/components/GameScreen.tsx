@@ -2,7 +2,7 @@ import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-reac
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { chapterOf, nextMeta } from "../game/catalog.ts";
 import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
-import { awardFor } from "../game/points.ts";
+import { awardFor, CHAPTER_CLEAR_BONUS } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
@@ -13,7 +13,7 @@ import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResul
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
-import { isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { hasChapterBonus, isCleared, loadSave, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
@@ -80,6 +80,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const [previewMode, setPreviewMode] = useState<StrokeMode>("mark");
   const [status, setStatus] = useState(() => openingStatus(puzzle, !untouched));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
+  const [hadChapterBonus] = useState(() => {
+    const chapter = metaById(puzzle.id)?.chapter;
+    return chapter === undefined || hasChapterBonus(save, chapter);
+  });
   const [cheerFor, setCheerFor] = useState<string | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -636,9 +640,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     standing === null
       ? null
       : standing.left === 0
-        ? wasCleared
+        ? wasCleared && hadChapterBonus
           ? null
-          : `第${chapterNumber(standing.chapter)}章「${CHAPTER_LABEL[standing.chapter]}」をすべてクリアしました！`
+          : (
+              <>
+                第{chapterNumber(standing.chapter)}章「{CHAPTER_LABEL[standing.chapter]}」をすべてクリアしました！
+                {hadChapterBonus ? null : <span className="whitespace-nowrap"> ボーナス +{CHAPTER_CLEAR_BONUS[standing.chapter]}</span>}
+              </>
+            )
         : standing.left <= CHAPTER_COUNTDOWN
           ? `あと${standing.left}面で、第${chapterNumber(standing.chapter)}章「${CHAPTER_LABEL[standing.chapter]}」をすべてクリアです。`
           : null;

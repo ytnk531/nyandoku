@@ -30,5 +30,7 @@ test("章の終わりが近いと、クリアの画面で残りを数える", as
 test("章の最後の1面をクリアすると、章をクリアしたと出る", async ({ page }) => {
   const target = intro.at(-1)!;
   await clearWith(page, intro.slice(0, -1).map((meta) => meta.id), target.id);
-  await expect(page.getByTestId("chapter-goal")).toHaveText("第1章「入門」をすべてクリアしました！");
+  await expect(page.getByTestId("chapter-goal")).toHaveText("第1章「入門」をすべてクリアしました！ ボーナス +30");
+  const earned = await page.evaluate(() => (JSON.parse(localStorage.getItem("nyandoku-save-v3")!) as { wallet: { earnedLog: { puzzleId: string; points: number }[] } }).wallet.earnedLog);
+  expect(earned.filter((entry) => entry.puzzleId === "chapter-intro")).toEqual([expect.objectContaining({ points: 30 })]);
 });

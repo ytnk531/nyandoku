@@ -57,3 +57,16 @@ describe("chapter standing", () => {
     expect(chapterStanding(save, "no-such-id")).toBeNull();
   });
 });
+
+describe("chapter clear bonus", () => {
+  it("pays once per chapter", async () => {
+    const { recordChapterClear, hasChapterBonus, emptySave } = await import("../src/storage.ts");
+    const save = emptySave();
+    expect(hasChapterBonus(save, "pair")).toBe(false);
+    expect(recordChapterClear(save, "pair")).toBe(150);
+    expect(recordChapterClear(save, "pair")).toBe(0);
+    expect(save.wallet.points).toBe(150);
+    expect(hasChapterBonus(save, "pair")).toBe(true);
+    expect(hasChapterBonus(save, "intro")).toBe(false);
+  });
+});

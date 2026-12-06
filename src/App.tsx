@@ -20,9 +20,9 @@ import { readItem, writeItem } from "./local-store.ts";
 import { askPersist, readMirror } from "./persist.ts";
 import { screenTitle } from "./screen-title.ts";
 import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
-import { canOpen, dailySourceId, metaById, shop } from "./progress.ts";
+import { canOpen, chapterStanding, dailySourceId, metaById, shop } from "./progress.ts";
 import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
-import { buyAccessory, buyAvatar, ensureLegacyPacks, loadSave, openDaily, recordClear, recordDailyClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { buyAccessory, buyAvatar, ensureLegacyPacks, loadSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 // The ?demo= pages are for checking effects on staging; players never open
 // them, so they stay out of the first download.
@@ -304,6 +304,8 @@ function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Pu
       onClear={(elapsedMs, hintsUsed, mistakes) => {
         updateSave((file) => {
           recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);
+          const standing = chapterStanding(file, puzzle.id);
+          if (standing?.left === 0) recordChapterClear(file, standing.chapter);
         });
         setSave(loadSave());
       }}
