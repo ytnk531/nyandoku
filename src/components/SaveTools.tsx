@@ -4,12 +4,15 @@ import { SaveRisk } from "./SaveRisk.tsx";
 type SaveToolsProps = {
   json: string;
   onImport: (raw: string) => Promise<string | null>;
+  /** Put back the save from before the last import. */
+  onUndoImport?: () => Promise<string | null>;
 };
 
-export function SaveTools({ json, onImport }: SaveToolsProps) {
+export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
   const [mode, setMode] = useState<"idle" | "export" | "import">("idle");
   const [text, setText] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [imported, setImported] = useState(false);
 
   async function copy() {
     try {
@@ -33,7 +36,17 @@ export function SaveTools({ json, onImport }: SaveToolsProps) {
   async function load(raw: string) {
     const error = await onImport(raw);
     setMessage(error ?? "読み込みました。");
-    if (!error) setMode("idle");
+    if (!error) {
+      setMode("idle");
+      setImported(true);
+    }
+  }
+
+  async function undo() {
+    if (!onUndoImport) return;
+    const error = await onUndoImport();
+    setMessage(error ?? "読み込む前のデータに戻しました。");
+    if (!error) setImported(false);
   }
 
   return (
@@ -85,6 +98,12 @@ export function SaveTools({ json, onImport }: SaveToolsProps) {
         </div>
       ) : null}
       {message ? <p className="text-xs font-bold text-[#23735a]">{message}</p> : null}
+      {imported && onUndoImport ? (
+        // A wrong file should not cost the progress it replaced.
+        <button type="button" data-testid="save-import-undo" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => void undo()}>
+          読み込む前のデータに戻す
+        </button>
+      ) : null}
     </div>
   );
 }

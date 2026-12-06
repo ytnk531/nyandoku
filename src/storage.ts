@@ -532,13 +532,25 @@ export function updateSave(mutate: (save: SaveFile) => void): SaveFile {
   return save;
 }
 
+/** The save as it was before the last import, so a wrong file can be taken back. */
+export const BEFORE_IMPORT_KEY = `${STORAGE_KEY}-before-import`;
+
 export function replaceSave(raw: string): { save: SaveFile; error: string | null } {
   const plan = planImport(raw);
   if ("error" in plan) return { save: loadSave(), error: plan.error };
+  const current = readItem(STORAGE_KEY);
+  if (current && current !== raw) writeItem(BEFORE_IMPORT_KEY, current);
   readOnlySave = plan.readOnly;
   for (const write of plan.writes) writeItem(write.key, write.value);
   if (!plan.readOnly && plan.writes.length === 0) writeItem(STORAGE_KEY, JSON.stringify(plan.save));
   return { save: plan.save, error: null };
+}
+
+/** Put back the save from before the last import (and keep the imported one for another undo). */
+export function undoImport(): { save: SaveFile; error: string | null } {
+  const before = readItem(BEFORE_IMPORT_KEY);
+  if (!before) return { save: loadSave(), error: "戻せるデータがありません。" };
+  return replaceSave(before);
 }
 
 export function saveIsReadOnly(): boolean {

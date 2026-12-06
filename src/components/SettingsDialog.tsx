@@ -12,12 +12,13 @@ type SettingsDialogProps = {
   save: SaveFile;
   onSettings: (patch: Partial<Settings>) => void;
   onImport: (raw: string) => Promise<string | null>;
+  onUndoImport: () => Promise<string | null>;
   onRules: () => void;
   onClose: () => void;
 };
 
 /** A sheet over the current screen, so closing it leaves the player exactly where they were. */
-export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ save, onSettings, onImport, onUndoImport, onRules, onClose }: SettingsDialogProps) {
   return (
     <Sheet onClose={onClose} className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-none">
         <SheetTitle className="text-lg font-black">設定</SheetTitle>
@@ -44,7 +45,7 @@ export function SettingsDialog({ save, onSettings, onImport, onRules, onClose }:
           {STATS_SITE ? <StatsRow /> : null}
         </div>
         <SaveTrouble className="mt-3" />
-        <SaveTools json={JSON.stringify(save)} onImport={onImport} />
+        <SaveTools json={JSON.stringify(save)} onImport={onImport} onUndoImport={onUndoImport} />
         <PlayLogTools />
         <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={onClose}>
           とじる
