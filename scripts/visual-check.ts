@@ -27,7 +27,7 @@ let server: ChildProcess | null = null;
 let base = urlFlag > 0 ? process.argv[urlFlag + 1]! : "http://127.0.0.1:4320";
 if (urlFlag < 0) {
   if (!existsSync("dist/index.html")) throw new Error("dist/ がありません。先に npm run build してください。");
-  server = spawn("node_modules/.bin/vite", ["preview", "--host", "127.0.0.1", "--port", "4320", "--strictPort"], { stdio: ["ignore", "ignore", "inherit"] });
+  server = spawn("node_modules/.bin/vite", ["preview", "--host", "127.0.0.1", "--port", "4320", "--strictPort", "--bypass-lock"], { stdio: ["ignore", "ignore", "inherit"] });
   base = "http://127.0.0.1:4320";
   for (let tries = 0; ; tries += 1) {
     try {

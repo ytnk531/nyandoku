@@ -724,13 +724,13 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
           </div>
           {showClear ? null : (
             <div className="mt-3 flex items-start justify-center gap-8">
-              <RoundTool label="戻す" testId="undo" count={history.length} onClick={undo}>
+              <RoundTool label="戻す" testId="undo" onClick={undo}>
                 <Undo2 className="h-6 w-6" />
               </RoundTool>
-              <RoundTool label="ヒント" testId="hint" count={hintsUsed} pressed={hintIndex !== null} onClick={hint}>
+              <RoundTool label="ヒント" testId="hint" pressed={hintIndex !== null} onClick={hint}>
                 <Lightbulb className="h-6 w-6" />
               </RoundTool>
-              <RoundTool label="リセット" testId="reset" count={Math.max(0, STARTING_LIVES - lives)} onClick={reset}>
+              <RoundTool label="リセット" testId="reset" onClick={reset}>
                 <RotateCcw className="h-6 w-6" />
               </RoundTool>
             </div>
@@ -990,7 +990,7 @@ function LevelGrid({
   );
 }
 
-function RoundTool({ label, testId, count, pressed = false, onClick, children }: { label: string; testId: string; count: number; pressed?: boolean; onClick: () => void; children: ReactNode }) {
+function RoundTool({ label, testId, pressed = false, onClick, children }: { label: string; testId: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -1002,7 +1002,6 @@ function RoundTool({ label, testId, count, pressed = false, onClick, children }:
       onClick={onClick}
     >
       {children}
-      <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e23d3d] px-1 text-[10px] leading-none font-black text-white">{count}</span>
     </button>
   );
 }
