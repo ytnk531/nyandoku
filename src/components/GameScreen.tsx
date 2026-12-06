@@ -7,7 +7,7 @@ import { chapterOf, nextMeta } from "../game/catalog.ts";
 import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
 import { awardFor, CHAPTER_CLEAR_BONUS } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
-import { primeCheerAudio } from "../game/cheer-audio.ts";
+import { ahaChime, primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts";
@@ -448,6 +448,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       if (!found) return;
       setAha((current) => ({ index, label: found.label, token: (current?.token ?? 0) + 1 }));
       setAhaCount((count) => count + 1);
+      if (save.settings.sound) ahaChime();
       setStatus((current) => `${current} ひらめき！`);
       if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
       ahaTimer.current = window.setTimeout(() => setAha(null), 1600);

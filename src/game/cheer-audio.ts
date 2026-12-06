@@ -56,6 +56,17 @@ export function startCheer(hops: readonly number[], reduced: boolean): { stop: (
   };
 }
 
+/** A soft two-note chime for a ひらめき: higher and shorter than the clear cheer. */
+export function ahaChime(): void {
+  const ctx = audio();
+  if (!ctx || !gestured) return;
+  void ctx.resume();
+  const start = ctx.currentTime + 0.02;
+  const oscs: OscillatorNode[] = [];
+  pluck(ctx, 1318.5, start, 0.12, 0.06, oscs);
+  pluck(ctx, 1760, start + 0.09, 0.22, 0.07, oscs);
+}
+
 export function armVibration(hops: readonly number[]): void {
   if (!gestured || typeof navigator === "undefined" || !navigator.vibrate || hops.length === 0) return;
   const pattern: number[] = [];
