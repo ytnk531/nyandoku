@@ -315,7 +315,7 @@ button {
   pointer-events: none;
 }
 
-/* A screen's heading takes focus on arrival (App.tsx focusScreenHeading) only to start the
+/* A screen's heading takes focus on arrival (src/screen-focus.ts) only to start the
    reading order there; it is not a control, so it gets no ring. */
 main h1[tabindex="-1"]:focus {
   outline: none;

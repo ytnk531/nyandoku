@@ -118,7 +118,7 @@ test("ヒントの文が読み上げ用の欄にも入る", async ({ page }) => 
   await expect(page.getByTestId("announce")).toHaveText(`ヒント。${shown}`);
 });
 
-test("画面が替わると、押したボタンが消えても読み上げとキーボードは新しい画面の見出しから始まる", async ({ page }) => {
+test("画面が替わると、押したボタンが消えても読み上げとキーボードは見出しか、戻った画面ではさっき押した所から始まる", async ({ page }) => {
   await skipIntros(page);
   await page.goto("/#/levels/intro");
   const level = page.getByTestId("level-normal-1");
@@ -131,5 +131,12 @@ test("画面が替わると、押したボタンが消えても読み上げと�
   await page.getByTestId("back").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("levels-screen")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "レベル一覧" })).toBeFocused();
+  // Back on the list, focus is on the level just played, not at the top.
+  await expect(level).toBeFocused();
+
+  // A screen first seen starts at its heading.
+  await page.getByTestId("back").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "にゃんどく" })).toBeFocused();
 });

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useScreenFocus } from "./screen-focus.ts";
 import { ACCESSORY_SHEET, AccessoryDebug } from "@nyandoku/accessory-sheet";
 import { AvatarProvider } from "./components/AvatarContext.tsx";
 import { EnvBadge } from "./components/EnvBadge.tsx";
@@ -150,24 +151,7 @@ export default function App() {
   }, []);
   const [statsAnswered, setStatsAnswered] = useState(false);
 
-  // On a new screen the button that was pressed is gone, and focus would fall back to the page:
-  // a screen reader or keyboard player would start over from the top with no word of what
-  // opened. Put focus on the new screen's heading instead, unless something (a dialog, the
-  // board) already took it.
-  const shownRoute = useRef(routeKey);
-  useEffect(() => {
-    if (shownRoute.current === routeKey) return;
-    shownRoute.current = routeKey;
-    // The new screen may still be loading (a lazy chunk): look again each frame for a while.
-    let id = 0;
-    let frames = 0;
-    const look = () => {
-      if (focusScreenHeading() || (frames += 1) > 120) return;
-      id = window.requestAnimationFrame(look);
-    };
-    id = window.requestAnimationFrame(look);
-    return () => window.cancelAnimationFrame(id);
-  }, [routeKey]);
+  useScreenFocus(routeKey);
 
   useEffect(() => {
     document.title = screenTitle(route, (id) => metaById(id)?.step);
@@ -406,15 +390,4 @@ function DailyRoute({ puzzle, save, setSave, onOpenSettings }: { puzzle: Puzzle;
       onOpenSettings={onOpenSettings}
     />
   );
-}
-
-/** True once nothing is left to do: focus is somewhere already, or it is on the heading now. */
-function focusScreenHeading(): boolean {
-  const active = document.activeElement;
-  if (active && active !== document.body && active.isConnected) return true;
-  const heading = document.querySelector<HTMLElement>("main h1");
-  if (!heading) return false;
-  heading.tabIndex = -1;
-  heading.focus({ preventScroll: true });
-  return true;
 }
