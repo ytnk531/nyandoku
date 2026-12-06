@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronDown, Flame, Lightbulb, Lock, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
+import { CATALOG, loadPack, metasFor, openLevelCount, puzzleById } from "../game/catalog.ts";
 import { awardFor } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { primeCheerAudio } from "../game/cheer-audio.ts";
@@ -21,6 +21,8 @@ import { CatRoom } from "./CatRoom.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
 import { RatingBar } from "./RatingBar.tsx";
 import { SaveTools } from "./SaveTools.tsx";
+import { PlayLogTools } from "./PlayLogTools.tsx";
+import { logPlay, type PuzzleRef } from "../playlog.ts";
 import { useCatLife } from "./useCatLife.ts";
 import { useCelebration } from "./useCelebration.ts";
 import { useReducedMotion } from "./useReducedMotion.ts";
@@ -161,6 +163,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
   }, [puzzle.id]);
 
   useEffect(() => {
+    logPlay(playRef(puzzle), "o");
+  }, [puzzle]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     const close = (event: PointerEvent) => {
       const target = event.target;
@@ -214,8 +220,9 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
         : "クリアしました。準備ができたら次のレベルへ進みましょう。",
     );
+    logPlay(playRef(puzzle), "w", undefined, frozen);
     onClear(frozen, live.current.hintsUsed, live.current.mistakes);
-  }, [onClear, puzzle.difficulty, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
+  }, [puzzle, onClear, puzzle.difficulty, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
 
   function ensureTimer() {
     setRunningSince((current) => current ?? Date.now());
@@ -268,6 +275,10 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     const applied = settleTap(before, taps, livesRef.current, wrong);
     const change = { index, prev: before, next: applied.cell };
     writeCells([change]);
+    const ref = playRef(puzzle);
+    if (applied.lostLife) logPlay(ref, "l", index);
+    logPlay(ref, applied.cell === "cat" ? "c" : applied.cell === "mark" ? "x" : "e", index);
+    if (applied.lostLife && applied.lives <= 0) logPlay(ref, "g");
     remember(change, taps, applied.lostLife ? lostMessage(puzzle, index, applied.lives) : actionMessage(puzzle, index, applied.cell));
     if (applied.lostLife) {
       livesRef.current = applied.lives;
@@ -371,6 +382,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       return;
     }
     writeCells(changes);
+    for (const change of changes) logPlay(playRef(puzzle), "x", change.index);
     life.noticeMarks(changes.map((change) => change.index));
     commit(changes, `${changes.length}マスに×印を付けました。`);
   }
@@ -390,6 +402,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
     }
     cancelPending();
     life.noticeUndo();
+    if (live.current.history.length > 0) logPlay(playRef(puzzle), "u");
     setHistory((current) => {
       const last = current[current.length - 1];
       if (!last) {
@@ -421,6 +434,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
       return;
     }
     setHintsUsed((count) => count + 1);
+    logPlay(playRef(puzzle), "h", step.index);
     setHintIndex(step.index);
     life.noticeHint(step.index);
     setStatus(`ヒント：${coord(puzzle, step.index)}を確認しましょう。`);
@@ -428,6 +442,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
 
   function reset() {
     cancelPending();
+    logPlay(playRef(puzzle), "r");
     const blank = freshUser(puzzle.size);
     userRef.current = blank;
     livesRef.current = STARTING_LIVES;
@@ -813,6 +828,7 @@ export function GameScreen({ puzzle, save, resumed, onPlay, onClear, onRules, on
               <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
             </div>
             <SaveTools json={JSON.stringify(save)} onImport={onImport} />
+            <PlayLogTools />
             <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={() => setSettingsOpen(false)}>
               とじる
             </button>
@@ -839,6 +855,10 @@ function saveRating(
   mistakeCount: number | null,
   onRated: () => void,
 ) {
+  if (patch.rating) {
+    const meta = CATALOG.find((level) => level.id === puzzleId);
+    if (meta) logPlay(playRef(meta), "a", patch.rating);
+  }
   updateSave((file) => {
     const current = ratingFor(file, puzzleId);
     const rating = patch.rating ?? current?.rating;
@@ -1172,4 +1192,8 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       lives: state.lives,
     };
   });
+}
+
+function playRef(puzzle: Pick<Puzzle, "id" | "difficulty" | "level" | "size">): PuzzleRef {
+  return { id: puzzle.id, difficulty: puzzle.difficulty, level: puzzle.level, size: puzzle.size, stableId: stablePuzzleId(puzzle.id) };
 }

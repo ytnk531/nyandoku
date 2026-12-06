@@ -38,3 +38,7 @@
 Service Worker はキャッシュの入れ替えだけで、localStorage には触れません。同じ内容を IndexedDB（`<接頭辞>-mirror`）にも書き、`navigator.storage.persist()` を一度頼みます。localStorage が空で控えだけあるときは、起動時にそちらを戻します。
 
 設定の「セーブデータを書き出す / 読み込む」で、コードのコピーか JSON ファイルとして持ち出せます。別の端末や、ブラウザのデータを消したあとに戻せます。
+
+## 遊んだ記録
+
+1問ごとの遊び方は、セーブとは別のキー `<接頭辞>-playlog-v1` に残します。形は `docs/playlog.md` です。
