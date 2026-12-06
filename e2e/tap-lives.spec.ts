@@ -4,17 +4,14 @@ import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { autoMarkOff, givenMarksOff, storedPoints, touchTap } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
+import { skipIntros } from "./seen.ts";
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
 const puzzle = puzzles.find((item) => item.id === "normal-1");
 if (!puzzle) throw new Error("normal-1 is missing");
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-  });
+  await skipIntros(page);
   await page.goto("/#/play/normal-1");
   await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
@@ -153,11 +150,7 @@ test("360x640でもハートとゲームオーバーが重ならない", async (
     deviceScaleFactor: 2,
   });
   const page = await context.newPage();
-  await page.addInitScript(() => {
-    localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-  });
+  await skipIntros(page);
   await page.goto("/#/play/normal-1");
   await expect(page.getByTestId("board")).toBeVisible();
   await page.screenshot({ path: artifactShot("play-360.png") });

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
+import { skipIntros } from "./seen.ts";
 
 type Meta = { id: string; difficulty: Puzzle["difficulty"]; level: number; size: number; hash: string };
 
@@ -95,11 +96,9 @@ test("3パックの頃の保存を開いても、クリア・ポイント・ね�
   const hashOf = (id: string) => CATALOG.find((item) => item.id === id)!.hash;
   const clears = Array.from({ length: 12 }, (_, index) => `normal-${index + 1}`);
   const cleared = Object.fromEntries(clears.map((id) => [hashOf(id), { firstClearedAt: "2026-12-05T00:00:00.000Z", bestMs: 42_000 }]));
+  await skipIntros(page);
   await page.addInitScript(
     (payload) => {
-      localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-      localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
       if (!localStorage.getItem("nyandoku-save-v3")) localStorage.setItem("nyandoku-save-v3", payload);
     },
     JSON.stringify({

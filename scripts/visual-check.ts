@@ -12,6 +12,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { chromium } from "playwright";
 import { chromePath } from "../e2e/chrome.ts";
+import { skipIntros } from "../e2e/seen.ts";
 
 const VIEWPORTS = [
   { name: "phone-s", width: 360, height: 640 },
@@ -48,11 +49,7 @@ mkdirSync(OUT, { recursive: true });
 try {
   for (const viewport of VIEWPORTS) {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
-    await page.addInitScript(() => {
-      localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-      localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-    });
+    await skipIntros(page);
     const shoot = async (name: string) => {
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(400);

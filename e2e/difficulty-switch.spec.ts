@@ -1,5 +1,6 @@
 import { expect, test } from "./fixture.ts";
 import { stepOf, touchTap } from "./helpers.ts";
+import { skipIntros } from "./seen.ts";
 
 test("ホームから2タップで別の章の問題が開き、360×640でも44px以上", async ({ browser }) => {
   const context = await browser.newContext({
@@ -9,11 +10,7 @@ test("ホームから2タップで別の章の問題が開き、360×640でも44
     deviceScaleFactor: 2,
   });
   const page = await context.newPage();
-  await page.addInitScript(() => {
-    localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-  });
+  await skipIntros(page);
   await page.goto("/");
   await page.getByTestId("continue").click();
   await expect(page.getByTestId("board")).toBeVisible();

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixture.ts";
+import { skipIntros } from "./seen.ts";
 
 /**
  * Layout guard: the play screen's stacked parts (ヘッダー → にぼし → ルール → 盤面のマス) must not
@@ -44,11 +45,7 @@ for (const viewport of VIEWPORTS) {
   test(`盤面まわりが重ならない ${viewport.width}×${viewport.height}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
     const page = await context.newPage();
-    await page.addInitScript(() => {
-      localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-      localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-    });
+    await skipIntros(page);
     for (const id of PLAY) {
       await page.goto(`/#/play/${id}`);
       await page.evaluate(() => document.fonts.ready);
@@ -86,10 +83,7 @@ for (const viewport of VIEWPORTS) {
   test(`ホームとレベル一覧が画面に収まる ${viewport.width}×${viewport.height}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
     const page = await context.newPage();
-    await page.addInitScript(() => {
-      localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-    });
+    await skipIntros(page);
     await page.goto("/#/");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByTestId("home-screen")).toBeVisible();

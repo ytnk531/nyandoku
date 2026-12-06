@@ -1,4 +1,5 @@
 import { test as base, expect } from "@playwright/test";
+import { skipIntros } from "./seen.ts";
 
 /** Fail the test when the page throws, logs an error, or a puzzle chunk fails to load. */
 export const test = base.extend({
@@ -26,12 +27,8 @@ export const test = base.extend({
       if (!["document", "script", "stylesheet", "fetch", "xhr"].includes(type)) return;
       problems.push(`HTTP ${response.status()} ${response.url()}`);
     });
-    if (!testInfo.title.includes("新しくなった")) {
-      await page.addInitScript(() => localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes"));
-    }
-    if (!testInfo.title.includes("手筋")) {
-      await page.addInitScript(() => localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"])));
-    }
+    // Tests about the release-note or technique dialogs say so in their title and keep them.
+    await skipIntros(page, { rules: false, notes: !testInfo.title.includes("新しくなった"), techniques: !testInfo.title.includes("手筋") });
     await run(page);
     if (problems.length > 0) {
       await testInfo.attach("browser-problems", { body: problems.join("\n"), contentType: "text/plain" });

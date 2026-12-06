@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { openPuzzle, placeSolution } from "./helpers.ts";
+import { skipIntros } from "./seen.ts";
 
 const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
 const first = puzzles.find((puzzle) => puzzle.id === "normal-1");
@@ -21,11 +22,7 @@ for (const viewport of viewports) {
       deviceScaleFactor: 2,
     });
     const page = await context.newPage();
-    await page.addInitScript(() => {
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-      localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-      localStorage.setItem("nyandoku-rules-seen", "1");
-    });
+    await skipIntros(page);
     await openPuzzle(page, first);
     await placeSolution(page, first);
     const next = page.getByTestId("next-level");

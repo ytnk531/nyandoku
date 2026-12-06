@@ -49,6 +49,8 @@ Release-Note: 2026-12-03-cats-and-clear
 
 `Release-Note` の値は `docs/release-notes/<id>.json` のファイル名です。同じ id を `src/release/notes.ts` からアプリへ渡します。初回に開いたとき、「新しくなったこと」としてその文章を出します。
 
+ノートを足すときは、JSON を置いて `src/release/notes.ts` の末尾に足すだけです。e2e と `visual-check` は `e2e/seen.ts` の `skipIntros()` で最新のノートを既読にするので、テストの書き換えは要りません。
+
 どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。`Experience-Change` の無いコミットは止めません。
 
 ## GitHub Actions

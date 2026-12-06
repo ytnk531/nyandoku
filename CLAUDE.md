@@ -25,6 +25,8 @@
 
 - oxlint の `rules-of-hooks` は、`use` で始まる名前（引数の `use` も）を React の hook とみなす。hook でない関数や引数に `use...` という名前を付けない。
 - `npm run build` も `tsc -b` を通すので、tests や e2e の型エラーでもビルドが落ちる。
+- e2e で遊び方・新しくなったこと・手筋の紹介を出さずに始めたいときは `e2e/seen.ts` の `skipIntros(page)`。保存キーやノートの id を直書きしない。
+- `src/release/notes.ts` の JSON は `with { type: "json" }` 付きで読む。付けないと Playwright（Node）から読めない。
 - プレイヤーに見えるレベル番号と章は `src/data/ladder.json`（1本のはしご）。問題パックを作り直したら `npx tsx scripts/build-ladder.ts` を回す（古いままだと tests/ladder.test.ts が落ちる）。問題の ID（`normal-12` など）は保存データのキーなので変えない。e2e で問題の見出しを確かめるときは `helpers.ts` の `levelTitle` / `stepOf` を使う。
 
 ## コミットと公開

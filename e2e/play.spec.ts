@@ -4,6 +4,7 @@ import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { autoMarkOff, givenMarksOff, LADDER, saveWith, stepOf, touchTap } from "./helpers.ts";
 import { docShot } from "./shots.ts";
+import { skipIntros } from "./seen.ts";
 
 const PUZZLES = [
   ...JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")),
@@ -286,10 +287,8 @@ test("no horizontal scroll at 360px, including an 11×11 board", async ({ browse
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(message.text());
   });
+  await skipIntros(page);
   await page.addInitScript((payload) => {
-    localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     localStorage.setItem("nyandoku-save-v3", payload);
   }, saveWith(LADDER.slice(0, 30)));
   await page.goto("/");

@@ -4,6 +4,7 @@ import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { finishCelebration, levelTitle, placeSolution, storedPoints } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
+import { skipIntros } from "./seen.ts";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -95,11 +96,7 @@ test("360x640でも次へが画面の中にある", async ({ browser }) => {
     hasTouch: true,
   });
   const page = await context.newPage();
-  await page.addInitScript(() => {
-    localStorage.setItem("nyandoku-rules-seen", "1");
-    localStorage.setItem("nyandoku-notes-seen", "2026-12-06-color-shapes");
-    localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
-  });
+  await skipIntros(page);
   const puzzle = puzzles.find((item) => item.id === "normal-1");
   await page.goto("/#/play/normal-1");
   await expect(page.getByRole("heading", { name: levelTitle(puzzle!), exact: true })).toBeVisible();
