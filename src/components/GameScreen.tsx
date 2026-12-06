@@ -843,7 +843,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       data-testid="play-screen"
       data-side-dock={sideDock ? "true" : undefined}
       className={`mx-auto flex w-full flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${sideDock ? "" : "max-w-[560px]"} ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
-      style={sideDock ? { paddingBottom: 8, paddingRight: `calc(${SIDE_DOCK_PX + 8}px + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
+      style={sideDock ? { paddingBottom: 8, paddingRight: `calc(${SIDE_DOCK_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
     >
       <ScreenHeader
         backLabel={backLabel}
@@ -912,10 +912,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                     />
                   </div>
                   {over ? (
-                    <div data-testid="game-over" data-layout-layer className="absolute inset-0 z-10 flex [container-type:size] items-center justify-center bg-[#3d302c]/20 p-2">
-                      <div data-testid="game-over-card" className="clear-banner w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
+                    <div data-testid="game-over" data-layout-layer className="absolute inset-0 z-10 flex flex-col overflow-y-auto [container-type:size] bg-[#3d302c]/20 p-2">
+                      {/* m-auto centers the card, and when it is taller than the board (very large text) the overlay scrolls instead of cutting it. */}
+                      <div data-testid="game-over-card" className="clear-banner m-auto w-full max-w-[15rem] shrink-0 rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
                         <CatFace mood="worry" className="mx-auto h-16 w-16" sizes="64px" />
-                        <h2 className="mt-1 text-2xl font-black whitespace-nowrap leading-none">ゲームオーバー</h2>
+                        <h2 className="mt-1 text-2xl font-black leading-none [overflow-wrap:anywhere]">ゲームオーバー</h2>
                         <p className="mt-1.5 text-xs font-bold text-[#8d5e4a]">盤面はそのまま残っています</p>
                         <div className="mt-2.5 grid gap-2">
                           <button type="button" data-testid="continue" className="h-10 rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={continueHere}>
@@ -989,7 +990,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
           ref={dockRef}
           data-testid="action-dock"
           className={sideDock ? "fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-center overflow-y-auto bg-[#f7f2ef]" : "fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]"}
-          style={sideDock ? { width: `calc(${SIDE_DOCK_PX}px + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
+          style={sideDock ? { width: `calc(${SIDE_DOCK_REM}rem + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
         >
           <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {!playing && chapterLine && (newly === 0 || standing?.left === 0) ? (
@@ -1252,8 +1253,10 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
  * Floats over the header, never over the board, so the hint stays in view
  * on short screens where the area under the board is cut off.
  */
-const SIDE_DOCK_QUERY = "(orientation: landscape) and (max-height: 520px)";
-const SIDE_DOCK_PX = 340;
+// In rem, so a larger browser text size counts as a shorter window: a 800px-tall desktop window
+// with text at 200% gets the side dock, as a landscape phone does.
+const SIDE_DOCK_QUERY = "(orientation: landscape) and (max-height: 32.5rem)";
+const SIDE_DOCK_REM = 21.25;
 
 function subscribeMedia(query: string) {
   return (listener: () => void) => {

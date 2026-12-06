@@ -22,8 +22,14 @@ const VIEWPORTS = [
   { width: 844, height: 390 },
 ];
 
-/** The phone size checked again with the browser's text size at 150%. */
-const BIG_TEXT_VIEWPORT = { width: 390, height: 844 };
+/**
+ * Sizes checked again with a larger browser text size: a phone at 150%, and a desktop window at
+ * 200% (WCAG 1.4.4; on a phone 200% would be a 195px-wide screen, past the 320px WCAG reflow asks for).
+ */
+const BIG_TEXT = [
+  { width: 390, height: 844, standard: 24, label: "文字150%" },
+  { width: 1280, height: 800, standard: 32, label: "文字200%" },
+];
 
 /** Widths past the phone breakpoint (sm, 640px), where the game is one centered column. */
 const DRIFT_WIDTHS = [768, 1280, 1920];
@@ -45,16 +51,17 @@ for (const scene of SCENES) {
       found.push(...problems.map((problem) => `${viewport.width}×${viewport.height}: ${problem}`));
       await testInfo.attach(`${viewport.width}x${viewport.height}`, { body: await page.screenshot(), contentType: "image/png" });
     }
-    // A larger text setting (Chrome's font size at 150%): rem-sized parts grow while the screen
-    // stays a phone, so a row that only just fits at 16px must still wrap or shrink.
+    // A larger text setting (Chrome's font size): rem-sized parts grow while the window stays the
+    // same, so a row that only just fits at 16px must still wrap or shrink.
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 24 } });
-    await page.setViewportSize(BIG_TEXT_VIEWPORT);
-    await page.waitForTimeout(250);
-    const bigText = await layoutProblems(page);
-    if (bigText.length > 0) {
-      found.push(...bigText.map((problem) => `${BIG_TEXT_VIEWPORT.width}×${BIG_TEXT_VIEWPORT.height} 文字150%: ${problem}`));
-      await testInfo.attach("big-text", { body: await page.screenshot(), contentType: "image/png" });
+    for (const big of BIG_TEXT) {
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: big.standard } });
+      await page.setViewportSize({ width: big.width, height: big.height });
+      await page.waitForTimeout(250);
+      const bigText = await layoutProblems(page);
+      if (bigText.length === 0) continue;
+      found.push(...bigText.map((problem) => `${big.width}×${big.height} ${big.label}: ${problem}`));
+      await testInfo.attach(`big-text-${big.standard}`, { body: await page.screenshot(), contentType: "image/png" });
     }
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 } });
     // The same window height at each width, so only the width differs (the board sizes itself by height).
