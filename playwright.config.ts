@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 import { chromePath } from "./e2e/chrome.ts";
 
@@ -20,7 +21,8 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4318",
     ...devices["Pixel 7"],
     // Cloud sessions can't download Playwright's Chromium; fall back to the system Chrome there.
-    launchOptions: { executablePath: chromePath() },
+    // The same fonts locally and on CI (e2e/fonts.conf): text that fits here fits there.
+    launchOptions: { executablePath: chromePath(), env: { ...process.env, FONTCONFIG_FILE: fileURLToPath(new URL("./e2e/fonts.conf", import.meta.url)) } },
   },
   webServer: {
     command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4318 --strictPort",
