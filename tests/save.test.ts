@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import type { Puzzle } from "../src/game/types.ts";
 import { describe, expect, it } from "vitest";
 import { placeAccessory } from "../src/game/placement.ts";
 import { CATALOG } from "../src/game/catalog.ts";
@@ -118,5 +120,32 @@ describe("accessory box", () => {
     expect(box!.y + box!.h).toBeLessThanOrEqual(100.01);
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.w).toBeLessThanOrEqual(100.01);
+  });
+});
+
+describe("boards of replaced puzzles", () => {
+  it("drop an unfinished board saved on the puzzle a level had before, and keep one saved on the current puzzle", async () => {
+    const { emptySave, recordFor, stablePuzzleId } = await import("../src/storage.ts");
+    const pack = JSON.parse(readFileSync(new URL("../src/data/puzzles-ultra.json", import.meta.url), "utf8")) as Puzzle[];
+    const puzzle = pack.find((item) => item.level === 1)!;
+    const board = { puzzleId: puzzle.id, user: Array(puzzle.size * puzzle.size).fill("mark"), history: [], elapsedMs: 5, timerActive: false, hintsUsed: 0 };
+    const save = emptySave();
+    save.games[puzzle.id] = { ...board, user: [...board.user] } as never;
+    expect(recordFor(save, puzzle).user.every((cell) => cell === "empty")).toBe(true);
+    save.games[puzzle.id] = { ...board, user: [...board.user], hash: stablePuzzleId(puzzle.id) } as never;
+    expect(recordFor(save, puzzle).user.every((cell) => cell === "mark")).toBe(true);
+  });
+
+  it("count a clear of the old ultra 1–5 as a clear of the new ones", async () => {
+    const { emptySave, stablePuzzleId } = await import("../src/storage.ts");
+    const aliases = JSON.parse(readFileSync(new URL("../src/data/puzzle-aliases.json", import.meta.url), "utf8")) as Record<string, string>;
+    for (let level = 1; level <= 5; level += 1) {
+      const stable = stablePuzzleId(`ultra-${level}`);
+      const old = Object.keys(aliases).find((key) => aliases[key] === stable);
+      expect(old, `ultra-${level}`).toBeTruthy();
+      const save = emptySave();
+      save.progress.cleared[old!] = { firstClearedAt: "2026-12-01T00:00:00.000Z" };
+      expect(isCleared(save, `ultra-${level}`)).toBe(true);
+    }
   });
 });

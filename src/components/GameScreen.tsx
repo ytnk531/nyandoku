@@ -1187,6 +1187,7 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       hintsUsed: state.hintsUsed,
       mistakes: state.mistakes,
       lives: state.lives,
+      hash: stablePuzzleId(puzzle.id),
     };
   });
 }

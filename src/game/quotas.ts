@@ -29,9 +29,8 @@ export const QUOTAS: Quota[] = [
   { difficulty: "normal", size: 9, givens: 0, tier: "nested", count: 1 },
   { difficulty: "normal", size: 9, givens: 1, tier: "contra", count: 15 },
   { difficulty: "ultra", size: 10, givens: 0, tier: "nested", count: 7 },
-  { difficulty: "ultra", size: 11, givens: 0, tier: "contra", count: 9 },
-  { difficulty: "ultra", size: 11, givens: 0, tier: "nested", count: 29 },
-  { difficulty: "ultra", size: 11, givens: 0, tier: "singles", count: 5 },
+  { difficulty: "ultra", size: 11, givens: 0, tier: "contra", count: 12 },
+  { difficulty: "ultra", size: 11, givens: 0, tier: "nested", count: 31 },
 ];
 
 export function quotaTotal(): number {

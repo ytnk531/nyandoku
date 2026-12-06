@@ -49,7 +49,7 @@ try {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
     await page.addInitScript(() => {
       localStorage.setItem("nyandoku-rules-seen", "1");
-      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-auto-mark");
+      localStorage.setItem("nyandoku-notes-seen", "2026-12-06-ultra-ramp");
       localStorage.setItem("nyandoku-techniques-seen", JSON.stringify(["lock", "attack", "count-2", "count-n"]));
     });
     await page.goto(base);

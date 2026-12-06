@@ -55,6 +55,8 @@ export type GameRecord = {
   mistakes?: number;
   /** Hearts left on this board. Missing saves start from 3, minus any stored mistakes. */
   lives?: number;
+  /** Stable ID of the puzzle this board was played on. Older boards have none. */
+  hash?: string;
 };
 
 export type ClearEntry = {
@@ -432,14 +434,21 @@ export function resetStoredGame(puzzle: Puzzle): void {
       hintsUsed: 0,
       mistakes: 0,
       lives: STARTING_LIVES,
+      hash: stablePuzzleId(puzzle.id),
     };
     save.lastPuzzleId = puzzle.id;
   });
 }
 
-export function recordFor(save: SaveFile, puzzle: Puzzle): GameRecord {
+/** Stable IDs of puzzles that replaced an older puzzle under the same level ID. */
+const REPLACEMENTS = new Set(Object.values(ALIASES));
+
+export function recordFor(save: SaveFile, puzzle: Puzzle, metas: readonly PuzzleMeta[] = CATALOG): GameRecord {
   const existing = save.games[puzzle.id];
-  if (existing && existing.user.length === puzzle.size * puzzle.size) return existing;
+  const stable = stablePuzzleId(puzzle.id, metas);
+  // A board saved on the puzzle this level had before is not this puzzle's board.
+  const samePuzzle = existing?.hash ? existing.hash === stable : !REPLACEMENTS.has(stable);
+  if (existing && samePuzzle && existing.user.length === puzzle.size * puzzle.size) return existing;
   return {
     puzzleId: puzzle.id,
     custom: puzzle.id.startsWith("random-") ? puzzle : undefined,
