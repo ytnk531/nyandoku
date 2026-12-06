@@ -17,7 +17,7 @@ export function TechniqueIntro({ techniques, onClose }: { techniques: readonly I
         <p className="text-xs font-black tracking-[0.14em] text-[#94621a]">新しい手筋：{lesson.name}</p>
         <SheetTitle className="mt-1 text-lg font-black text-[#3d302c]">{lesson.title}</SheetTitle>
         <LessonBoard lesson={lesson} />
-        <div className="mt-3 max-h-[30vh] space-y-1.5 overflow-y-auto text-sm leading-6 text-[#7a635c]">
+        <div className="mt-3 space-y-1.5 text-sm leading-6 text-[#7a635c]">
           {lesson.body.map((line) => (
             <p key={line}>{line}</p>
           ))}

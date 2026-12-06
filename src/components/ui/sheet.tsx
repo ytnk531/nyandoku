@@ -36,6 +36,8 @@ export function Sheet({ onClose, children, className, overlayClassName, ...rest 
         <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 flex items-end justify-center bg-[#3d302c]/35 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:items-center", overlayClassName)}>
           <DialogPrimitive.Content
             aria-describedby={undefined}
+            // In the tab order: on a short screen the sheet scrolls, and keyboard players scroll it with the arrow keys.
+            tabIndex={0}
             onPointerDownOutside={(event) => event.preventDefault()}
             onInteractOutside={(event) => event.preventDefault()}
             // Focus the sheet itself, not its first button: screen readers start at the title,

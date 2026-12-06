@@ -27,12 +27,20 @@ for (const scene of SCENES) {
     });
     // page.evaluate is not subject to the page's CSP, unlike a <script> tag.
     await page.evaluate(AXE_SOURCE);
-    const violations = await page.evaluate(async () => {
-      const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: Violation[] }> } }).axe;
-      const result = await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] });
-      return result.violations.map((item) => ({ id: item.id, help: item.help, nodes: item.nodes.slice(0, 3).map((node) => ({ target: node.target, failureSummary: node.failureSummary })) }));
-    });
-    const report = violations.map((item) => `${item.id}: ${item.help}\n${item.nodes.map((node) => `  ${node.target.join(" ")} — ${node.failureSummary ?? ""}`).join("\n")}`);
+    const report = await axeReport(page);
+    // Again on a phone on its side: sheets then scroll, and the play screen moves its buttons.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(250);
+    report.push(...(await axeReport(page)).map((line) => `844×390: ${line}`));
     expect(report, report.join("\n")).toEqual([]);
   });
+}
+
+async function axeReport(page: import("@playwright/test").Page): Promise<string[]> {
+  const violations = await page.evaluate(async () => {
+    const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: Violation[] }> } }).axe;
+    const result = await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] });
+    return result.violations.map((item) => ({ id: item.id, help: item.help, nodes: item.nodes.slice(0, 3).map((node) => ({ target: node.target, failureSummary: node.failureSummary })) }));
+  });
+  return violations.map((item) => `${item.id}: ${item.help}\n${item.nodes.map((node) => `  ${node.target.join(" ")} — ${node.failureSummary ?? ""}`).join("\n")}`);
 }

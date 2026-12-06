@@ -18,7 +18,7 @@ export function StatsConsent({ onDone }: { onDone: (yes: boolean) => void }) {
   return (
     <Sheet onClose={() => answer(false)} data-testid="stats-consent">
       <SheetTitle className="text-lg font-black">遊び方の集計に協力しませんか？</SheetTitle>
-      <ul className="mt-2 max-h-[55vh] space-y-1.5 overflow-y-auto text-sm leading-6 text-[#7a635c]">
+      <ul className="mt-2 space-y-1.5 text-sm leading-6 text-[#7a635c]">
         {STATS_LINES.map((line) => (
           <li key={line}>{line}</li>
         ))}
