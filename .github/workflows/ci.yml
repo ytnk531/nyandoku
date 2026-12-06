@@ -9,8 +9,9 @@ permissions:
 
 # A newer push to the same branch makes the older run pointless. On main every commit gets
 # its own run, side by side, so several pushes in a row don't queue behind each other's e2e.
-# Only the deploy jobs take turns (their own concurrency), and an older commit that finishes
-# late doesn't overwrite a newer one (deploy-site.ts --skip-if-older).
+# Only the deploy jobs take turns (their own concurrency). deed.page allows 12 publishes per site
+# per hour, so a deploy waits a minute and leaves the publish to the newest commit on main, and
+# retries after a 429 (deploy-site.ts --latest-only).
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -69,6 +70,8 @@ jobs:
     needs: [checks, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes.
+    timeout-minutes: 30
     concurrency:
       group: deploy-nyandoku-dev
       cancel-in-progress: false
@@ -88,13 +91,15 @@ jobs:
           fi
           npm ci
           npm run build:dev
-          npx tsx scripts/deploy-site.ts --site=nyandoku-dev --skip-if-older
+          npx tsx scripts/deploy-site.ts --site=nyandoku-dev --latest-only
 
   deploy-staging:
     name: deploy staging
     needs: [checks, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes.
+    timeout-minutes: 30
     concurrency:
       group: deploy-nyandoku-stg
       cancel-in-progress: false
@@ -114,4 +119,4 @@ jobs:
           fi
           npm ci
           npm run build:stg
-          npx tsx scripts/deploy-site.ts --site=nyandoku-stg --skip-if-older
+          npx tsx scripts/deploy-site.ts --site=nyandoku-stg --latest-only

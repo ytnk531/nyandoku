@@ -21,14 +21,18 @@ if (!token) {
 
 const sha = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim() || "unknown";
 
-// main's CI runs side by side, so an older commit can finish after a newer one has gone out.
-// With --skip-if-older, don't put the site back to an older commit.
-if (process.argv.includes("--skip-if-older")) {
-  const deployed = await deployedSha(site);
-  if (deployed && deployed !== sha && isAncestor(sha, deployed)) {
-    console.log(`::notice title=deploy ${site}::${deployed.slice(0, 12)} の方が新しいので、${sha.slice(0, 12)} は出さずに終えます。`);
-    process.exit(0);
-  }
+// deed.page's Free plan takes at most 12 publishes per site per hour, and several sessions push
+// to main in a row. So a CI deploy (--latest-only) waits a moment for newer pushes, then leaves the
+// publish to the newest commit's own run; an older commit that finishes late never overwrites a
+// newer one (--skip-if-older). A 429 is retried after the wait the server asks for.
+const latestOnly = process.argv.includes("--latest-only");
+const skipIfOlder = process.argv.includes("--skip-if-older") || latestOnly;
+const settleMs = latestOnly ? Number(process.env.DEPLOY_SETTLE_MS ?? 60_000) : 0;
+const MAX_WAIT_MS = 20 * 60_000;
+
+if (settleMs > 0) {
+  console.log(`waiting ${Math.round(settleMs / 1000)}s for newer pushes to main`);
+  await sleep(settleMs);
 }
 const env = site === "nyandoku-dev" ? "development" : site === "nyandoku-stg" ? "staging" : "production";
 writeFileSync(
@@ -44,23 +48,69 @@ if (packed.stdout.length > 4 * 1024 * 1024) {
   throw new Error(`archive is ${packed.stdout.length} bytes, over the 4MB cap`);
 }
 
-const response = await fetch(`https://deed.page/v1/sites/${site}`, {
-  method: "PUT",
-  headers: {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/gzip",
-    "X-Client": "nyandoku",
-  },
-  body: packed.stdout,
-});
-const body = await response.text();
-const safe = body.replace(/deed_tok_[A-Za-z0-9_-]+/g, "[redacted]");
-if (!response.ok) {
-  console.error(`deploy failed: HTTP ${response.status}`);
-  console.error(safe.slice(0, 400));
-  process.exit(1);
+const started = Date.now();
+for (let attempt = 1; ; attempt += 1) {
+  if (await superseded()) process.exit(0);
+  const response = await fetch(`https://deed.page/v1/sites/${site}`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/gzip",
+      "X-Client": "nyandoku",
+    },
+    body: packed.stdout,
+  });
+  const body = await response.text();
+  const safe = body.replace(/deed_tok_[A-Za-z0-9_-]+/g, "[redacted]");
+  if (response.ok) {
+    console.log(`deployed ${site} HTTP ${response.status} version ${response.headers.get("x-deed-version") ?? "unknown"} sha ${sha.slice(0, 12)}`);
+    break;
+  }
+  const waitMs = response.status === 429 ? retryAfterMs(response, body) : null;
+  if (waitMs === null || Date.now() - started + waitMs > MAX_WAIT_MS) {
+    console.error(`deploy failed: HTTP ${response.status}`);
+    console.error(safe.slice(0, 400));
+    process.exit(1);
+  }
+  console.log(`::notice title=deploy ${site}::公開の回数の上限（1時間に12回）に当たったので、${Math.round(waitMs / 1000)} 秒待ってからもう一度出します（${attempt} 回目）。`);
+  await sleep(waitMs);
 }
-console.log(`deployed ${site} HTTP ${response.status} version ${response.headers.get("x-deed-version") ?? "unknown"} sha ${sha.slice(0, 12)}`);
+
+/** Whether this commit should leave the publish to a newer one. */
+async function superseded(): Promise<boolean> {
+  if (latestOnly) {
+    const head = spawnSync("git", ["ls-remote", "origin", "refs/heads/main"], { encoding: "utf8" }).stdout.split(/\s/)[0];
+    if (head && head !== sha) {
+      console.log(`::notice title=deploy ${site}::main の先頭が ${head.slice(0, 12)} に進んだので、${sha.slice(0, 12)} は出さずに、そのコミットの ci に公開を任せます。`);
+      return true;
+    }
+  }
+  if (skipIfOlder) {
+    const deployed = await deployedSha(site as Site);
+    if (deployed && deployed !== sha && isAncestor(sha, deployed)) {
+      console.log(`::notice title=deploy ${site}::${deployed.slice(0, 12)} の方が新しいので、${sha.slice(0, 12)} は出さずに終えます。`);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The wait a 429 asks for: the Retry-After header, else the JSON body's retry_after, in ms. */
+function retryAfterMs(response: Response, body: string): number {
+  const header = Number(response.headers.get("retry-after"));
+  if (Number.isFinite(header) && header > 0) return header * 1000 + 5_000;
+  try {
+    const seconds = Number((JSON.parse(body) as { retry_after?: number }).retry_after);
+    if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000 + 5_000;
+  } catch {
+    // not JSON
+  }
+  return 5 * 60_000;
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 async function deployedSha(name: Site): Promise<string | null> {
   try {

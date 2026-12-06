@@ -67,27 +67,10 @@ Release-Note: 2026-12-03-cats-and-clear
 
 公開（deploy dev と deploy staging）だけは、サイトごとに1つずつ順番に走ります。順番待ちの公開があるところへさらに新しいコミットの公開が来たら、待っていた方は取り消され（その `ci` は cancelled と出ます）、新しい方が出ます。新しい方は古い方を含むので、取りこぼしはありません。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts --skip-if-older` が `release.json` の sha と見比べて飛ばします）。
 
-## 本番に出す（手動）
+deed.page の無料プランは、1つのサイトにつき1時間に12回までしか公開できません。何本ものセッションが続けて push しても上限に当たらないよう、CI の公開（`deploy-site.ts --latest-only`）は次のように動きます。
 
-開発のテーマがひと区切りついて品質を確かめたら、次の時刻を待たずに本番へ出します。人でも Claude のセッションでも同じ手順です。
+- 1分待ってから、`main` の先頭がまだ自分のコミットかを見る。先へ進んでいたら公開せず、先頭のコミットの `ci` に任せる（その間の変更も含めて出る）。
+- それでも上限に当たって HTTP 429 が返ったら、サーバーが言う秒数だけ待って出し直す。待つのは合わせて20分まで。
+- 先頭のコミットの `ci` が赤だと、ステージングは直前に出た版のまま止まります。直して push すれば出ます。
 
-1. 出したいコミットを `main` に push し、そのコミットの `ci` が緑で終わるのを待つ。deploy staging まで終わると、ステージングの `release.json` がそのコミットになる。後から来たコミットに公開を譲って cancelled になったときは、その後のコミットの `ci` が緑になれば、そちらが自分の変更を含んで出ています。
-2. `release prod` を手で起動する。
-   - ブラウザ: https://github.com/ytnk531/nyandoku/actions/workflows/release.yml の「Run workflow」→ `main`。
-   - コマンド: `gh api -X POST repos/ytnk531/nyandoku/actions/workflows/release.yml/dispatches -f ref=main`
-3. 終わるのを待って結果を見る。
-   - `gh api "repos/ytnk531/nyandoku/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[0] | {status, conclusion, html_url}'`
-   - 緑なら https://nyandoku.deed.page/ がそのコミットです。ジョブのログの `promote <sha>` で、どのコミットを出したか分かります。`no change` なら、本番はもうステージングと同じでした。
-4. 赤なら、ログで止まった段を見る。`release-gate.ts` で止まったら、体験の変わるコミットに `Release-Note` が足りません（上の「大きく変わる変更」）。check か e2e で止まったら、直して 1 からやり直します。
-
-`release prod` が出すのは、そのときステージングに載っているコミットです。`main` の先頭ではありません。ステージングへの公開が終わる前に起動すると、ひとつ前のコミットが出ます。クラウドのセッションからは `*.deed.page` に届かないので、公開の確認は Actions の結果で行います。
-
-## 所有者がやること
-
-履歴は SHA-1 です。GitHub のリポジトリも SHA-1 のままにしてください。SHA-256 で作り直すと、この履歴は push できません。ハッシュアルゴリズムは作成後に変えられません。https://github.com/ytnk531/nyandoku は Private、SHA-1、デフォルトブランチ `main` です。
-
-deed.page へ出すには、サイト所有者のトークンが要ります。トークンはリポジトリに置きません。`DEED_PAGE_TOKEN` は https://github.com/ytnk531/nyandoku/settings/secrets/actions に入っています。入れ直すときは「New repository secret」で同じ名前を上書きします。トークンは一度しか表示されないので、失うと今の URL を更新できません。
-
-トークンが無いあいだ、開発・ステージング・本番の公開ジョブは失敗せず、緑のまま通知を出して飛ばします。入ったあとの `main` への push から、開発とステージングは自動で出ます。
-
-本番は上の時刻に、ステージングと違うときだけ昇格します。手動で出すときは「Actions」の `release prod` から「Run workflow」です。
+`release prod` の本番への公開も、429 なら同じように待って出し直します。
