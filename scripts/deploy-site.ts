@@ -64,6 +64,7 @@ for (let attempt = 1; ; attempt += 1) {
   const safe = body.replace(/deed_tok_[A-Za-z0-9_-]+/g, "[redacted]");
   if (response.ok) {
     console.log(`deployed ${site} HTTP ${response.status} version ${response.headers.get("x-deed-version") ?? "unknown"} sha ${sha.slice(0, 12)}`);
+    await verifyLive(site as Site);
     break;
   }
   const waitMs = response.status === 429 ? retryAfterMs(response, body) : null;
@@ -138,6 +139,41 @@ async function testsOf(commit: string): Promise<"passed" | "failed" | "running" 
   return tests.every((job) => job.status === "completed") ? "passed" : "running";
 }
 
+/**
+ * Check from outside that the site now serves this build: release.json has this sha, and the
+ * page and the scripts it loads answer 200. Cloud sessions can't reach *.deed.page, so this log
+ * line is how they know a publish really went live.
+ */
+async function verifyLive(name: Site) {
+  const origin = `https://${name}.deed.page`;
+  const deadline = Date.now() + 90_000;
+  let live: string | null = null;
+  while (Date.now() < deadline) {
+    live = await deployedSha(name);
+    if (live === sha) break;
+    await sleep(5_000);
+  }
+  if (live !== sha) {
+    console.error(`::error title=deploy ${name}::公開のあと90秒たっても ${origin}/release.json が ${live?.slice(0, 12) ?? "読めない"} のままで、${sha.slice(0, 12)} になりません。`);
+    process.exit(1);
+  }
+  const page = await fetch(`${origin}/?verify=${sha.slice(0, 8)}`, { cache: "no-store" });
+  const html = page.ok ? await page.text() : "";
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((match) => match[1]!);
+  const broken: string[] = [];
+  if (!page.ok) broken.push(`/ HTTP ${page.status}`);
+  if (page.ok && assets.length === 0) broken.push("/ に assets のスクリプトがありません");
+  for (const path of assets) {
+    const asset = await fetch(`${origin}${path}`, { method: "HEAD", cache: "no-store" });
+    if (!asset.ok) broken.push(`${path} HTTP ${asset.status}`);
+  }
+  if (broken.length > 0) {
+    console.error(`::error title=deploy ${name}::${origin} の公開は sha ${sha.slice(0, 12)} になったが、読めないものがあります: ${broken.join(", ")}`);
+    process.exit(1);
+  }
+  console.log(`verified ${origin}: release.json ${sha.slice(0, 12)}, page and ${assets.length} assets 200`);
+}
+
 /** The wait a 429 asks for: the Retry-After header, else the JSON body's retry_after, in ms. */
 function retryAfterMs(response: Response, body: string): number {
   const header = Number(response.headers.get("retry-after"));
@@ -157,7 +193,7 @@ function sleep(ms: number) {
 
 async function deployedSha(name: Site): Promise<string | null> {
   try {
-    const response = await fetch(`https://${name}.deed.page/release.json`, { cache: "no-store" });
+    const response = await fetch(`https://${name}.deed.page/release.json?t=${Date.now()}`, { cache: "no-store" });
     if (!response.ok) return null;
     const release = (await response.json()) as { sha?: string };
     return release.sha ?? null;
