@@ -208,11 +208,34 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   // the home-screen app beside the browser) may play the same puzzle: a tab only writes when
   // it has a move of its own or is the one in front, and it takes over what another tab wrote.
   const synced = useRef<string | null>(null);
+  /** Takes over a board another tab saved since our last sync. True when it did. */
+  const adoptRef = useRef<() => boolean>(() => false);
+  const adoptedAt = useRef(0);
+  const actedAt = useRef(0);
+  useEffect(() => {
+    const acted = () => {
+      actedAt.current = performance.now();
+    };
+    window.addEventListener("pointerdown", acted, true);
+    window.addEventListener("keydown", acted, true);
+    return () => {
+      window.removeEventListener("pointerdown", acted, true);
+      window.removeEventListener("keydown", acted, true);
+    };
+  }, []);
 
   useEffect(() => {
     const persist = () => {
       const mine = boardSignature(live.current);
-      if (mine === synced.current && document.visibilityState === "hidden") return;
+      // A tab in the background that took over another tab's board has nothing of its own to
+      // save until the player touches it again.
+      if (document.visibilityState === "hidden" && adoptedAt.current > actedAt.current) return;
+      if (mine === synced.current) {
+        // No move of our own since the last sync: if another tab saved meanwhile, take its
+        // board instead of writing ours back over it.
+        if (adoptRef.current()) return;
+        if (document.visibilityState === "hidden") return;
+      }
       writeRecord(puzzle, live.current);
       synced.current = mine;
     };
@@ -227,7 +250,9 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   useEffect(() => {
     if (!runningSince) return;
     const id = window.setInterval(() => {
-      if (document.visibilityState === "hidden") return;
+      // Only the tab in use keeps the clock saved. Two tabs writing whole saves at once
+      // would race, and the last write would drop the other tab's moves.
+      if (document.visibilityState === "hidden" || !document.hasFocus() || adoptRef.current()) return;
       writeRecord(puzzle, live.current);
       synced.current = boardSignature(live.current);
     }, 5000);
@@ -239,25 +264,32 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       const record = recordFor(loadSave(), puzzle);
       const stored = { user: record.user, history: record.history, lives: livesIn(record), hintsUsed: record.hintsUsed };
       const theirs = boardSignature(stored);
-      if (theirs === synced.current || theirs === boardSignature(live.current)) return;
+      if (synced.current === null || theirs === synced.current) return false;
+      if (theirs === boardSignature(live.current)) {
+        synced.current = theirs;
+        return false;
+      }
       cancelPending();
       drag.current = null;
       setPreview(new Set());
       synced.current = theirs;
+      adoptedAt.current = performance.now();
       userRef.current = record.user;
       livesRef.current = stored.lives;
       const running = record.timerActive && document.visibilityState === "visible" ? Date.now() : null;
-      live.current = { ...live.current, ...stored, elapsedMs: record.elapsedMs, runningSince: running, mistakes: STARTING_LIVES - stored.lives };
+      live.current = { ...live.current, ...stored, elapsedMs: record.elapsedMs, runningSince: running, mistakes: mistakesIn(record) };
       setUser(record.user);
       setHistory(record.history);
       setHintsUsed(record.hintsUsed);
       setLives(stored.lives);
-      setMistakes(STARTING_LIVES - stored.lives);
+      setMistakes(mistakesIn(record));
       setElapsedMs(record.elapsedMs);
       setRunningSince(running);
       setHint(null);
       setStatus("別の画面で進めた盤面に合わせました。");
+      return true;
     };
+    adoptRef.current = adopt;
     const onStorage = (event: StorageEvent) => {
       if (event.key === STORAGE_KEY || event.key === null) adopt();
     };

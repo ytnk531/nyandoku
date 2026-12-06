@@ -21,6 +21,14 @@ test("同じ問題を2つのタブで開いても、後ろのタブが新しい�
   await page.getByTestId(first!).click();
   await expect(page.getByTestId(first!)).toHaveAttribute("data-state", "mark");
 
+  // The first tab goes to the background, as when the player switches from the home-screen app
+  // to the browser. (Headless pages all report themselves visible and focused.)
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.hasFocus = () => false;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
   const other = await context.newPage();
   await skipIntros(other);
   await other.goto(`/#/play/${PUZZLE}`);
@@ -31,8 +39,9 @@ test("同じ問題を2つのタブで開いても、後ろのタブが新しい�
   // The first tab takes over the move made in the other one.
   await expect(page.getByTestId(second!)).toHaveAttribute("data-state", "mark");
 
-  // Past the first tab's periodic save, the other tab still opens with both moves.
+  // Past the first tab's periodic save and its own pagehide save, the other tab still opens with both moves.
   await page.waitForTimeout(6000);
+  await page.close({ runBeforeUnload: true });
   await other.reload();
   await expect(other.getByTestId("board")).toBeVisible();
   await expect(other.getByTestId(first!)).toHaveAttribute("data-state", "mark");
