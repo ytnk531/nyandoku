@@ -14,13 +14,19 @@ const SITE_URL = "https://nyandoku.deed.page/";
 const DESCRIPTION = "行・列・色エリアにねこを1匹ずつ。斜めにもふれない、スマホ向けのロジックパズル。";
 
 /** Origins the page may talk to besides itself: only the optional feedback endpoint. */
+// The host (deed.page, behind Cloudflare) injects Cloudflare Web Analytics
+// into every page. Keep it working as it did before the policy existed.
+const HOST_ANALYTICS_SCRIPT = "https://static.cloudflareinsights.com";
+const HOST_ANALYTICS_BEACON = "https://cloudflareinsights.com";
+
 function connectSources(): string {
+  const base = `'self' ${HOST_ANALYTICS_BEACON}`;
   const endpoint = process.env.VITE_FEEDBACK_ENDPOINT?.trim();
-  if (!endpoint) return "'self'";
+  if (!endpoint) return base;
   try {
-    return `'self' ${new URL(endpoint).origin}`;
+    return `${base} ${new URL(endpoint).origin}`;
   } catch {
-    return "'self'";
+    return base;
   }
 }
 
@@ -32,7 +38,7 @@ function connectSources(): string {
 function headTags(): Plugin {
   const csp = [
     "default-src 'self'",
-    "script-src 'self'",
+    `script-src 'self' ${HOST_ANALYTICS_SCRIPT}`,
     // Radix's scroll lock injects a <style> element.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
