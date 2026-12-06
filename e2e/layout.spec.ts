@@ -126,7 +126,6 @@ for (const viewport of VIEWPORTS) {
     });
     await page.goto("/#/");
     await page.getByRole("button", { name: "スキップ" }).click();
-    await page.getByTestId("notes-close").click();
     await page.evaluate(() => document.fonts.ready);
     const notice = await page.getByTestId("save-trouble").boundingBox();
     expect(notice, "保存できない注意が出ていない").toBeTruthy();

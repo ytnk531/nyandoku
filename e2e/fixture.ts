@@ -19,15 +19,35 @@ export const test = base.extend({
     // is not a broken asset.
     let load = 0;
     const loadOf = new WeakMap<object, number>();
+    // Which document made each request: the old page can still start one (an idle prefetch)
+    // after the reload has been asked for, and that one is cancelled when the new page commits.
+    let committed = 0;
+    let navigating = false;
+    const committedOf = new WeakMap<object, number>();
+    const oldPage = new WeakSet<object>();
+    page.on("framenavigated", (frame) => {
+      if (frame !== page.mainFrame()) return;
+      committed += 1;
+      navigating = false;
+    });
     page.on("request", (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) load += 1;
+      const navigation = request.isNavigationRequest() && request.frame() === page.mainFrame();
+      if (navigation) {
+        load += 1;
+        navigating = true;
+      } else if (navigating) {
+        // Asked for between the reload and the new page: the old page made it.
+        oldPage.add(request);
+      }
       loadOf.set(request, load);
+      committedOf.set(request, committed);
     });
     page.on("requestfailed", (request) => {
       const reason = request.failure()?.errorText ?? "failed";
       if (offline && /ERR_|INTERNET_DISCONNECTED|Failed/i.test(reason)) return;
       if (reason === "net::ERR_ABORTED") {
         if ((loadOf.get(request) ?? load) < load) return;
+        if (!request.isNavigationRequest() && (oldPage.has(request) || (committedOf.get(request) ?? committed) < committed)) return;
         // An image whose load the browser cancels (the <img> left) is not a broken asset, nor is
         // the favicon, which the browser fetches on its own and drops when the page reloads.
         if (request.resourceType() === "image" || new URL(request.url()).pathname === "/favicon.png") return;

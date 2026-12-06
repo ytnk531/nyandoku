@@ -45,7 +45,6 @@ export const SCENES: Scene[] = [
       });
       await page.goto("/#/");
       await page.getByRole("button", { name: "スキップ" }).click();
-      await page.getByTestId("notes-close").click();
       await expect(page.getByTestId("save-trouble")).toBeVisible();
     },
   },

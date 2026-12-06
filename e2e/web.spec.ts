@@ -14,8 +14,8 @@ test("サイトのデータを拒否するブラウザでも遊び始められ�
   await expect(page.getByTestId("crash-screen")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "スキップ" }).click();
-  // Nothing is remembered, so the "what's new" note follows the rule guide.
-  await page.getByTestId("notes-close").click();
+  // A first visit: no "what's new" notes about older versions after the rule guide.
+  await expect(page.getByTestId("notes-close")).toHaveCount(0);
   // The player hears that progress stays in this tab, and where to write it out.
   await expect(page.getByTestId("save-trouble")).toContainText("保存できません");
   await page.getByTestId("continue").click();
