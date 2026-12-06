@@ -58,18 +58,20 @@ Release-Note: 2026-12-03-cats-and-clear
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
 | `ci` の checks | push と pull request | `npm run lint`、`npm run typecheck`、`npm test`、`npm run check` |
-| `ci` の e2e | push と pull request（checks と並列） | Playwright の Chromium で `npm run test:e2e`。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残します |
+| `ci` の e2e | push と pull request（checks と並列） | Playwright の Chromium で `npm run test:e2e` を2つに分けて同時に走らせます（`--shard`）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます |
 | `ci` の deploy dev | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ |
 | `ci` の deploy staging | `main` で checks と e2e が通ったあと | https://nyandoku-stg.deed.page/ |
 | `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違うときだけ、検査をもう一度通して https://nyandoku.deed.page/ へ出す |
 
-同じブランチに新しい push が来たら、`main` 以外では古い `ci` を取り消します。`main` はすべての実行を残します。
+同じブランチに新しい push が来たら、`main` 以外では古い `ci` を取り消します。`main` はコミットごとに `ci` が並んで走り、前の push の e2e が終わるのを待ちません。
+
+公開（deploy dev と deploy staging）だけは、サイトごとに1つずつ順番に走ります。順番待ちの公開があるところへさらに新しいコミットの公開が来たら、待っていた方は取り消され（その `ci` は cancelled と出ます）、新しい方が出ます。新しい方は古い方を含むので、取りこぼしはありません。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts --skip-if-older` が `release.json` の sha と見比べて飛ばします）。
 
 ## 本番に出す（手動）
 
 開発のテーマがひと区切りついて品質を確かめたら、次の時刻を待たずに本番へ出します。人でも Claude のセッションでも同じ手順です。
 
-1. 出したいコミットを `main` に push し、そのコミットの `ci` が緑で終わるのを待つ。deploy staging まで終わると、ステージングの `release.json` がそのコミットになる。
+1. 出したいコミットを `main` に push し、そのコミットの `ci` が緑で終わるのを待つ。deploy staging まで終わると、ステージングの `release.json` がそのコミットになる。後から来たコミットに公開を譲って cancelled になったときは、その後のコミットの `ci` が緑になれば、そちらが自分の変更を含んで出ています。
 2. `release prod` を手で起動する。
    - ブラウザ: https://github.com/ytnk531/nyandoku/actions/workflows/release.yml の「Run workflow」→ `main`。
    - コマンド: `gh api -X POST repos/ytnk531/nyandoku/actions/workflows/release.yml/dispatches -f ref=main`

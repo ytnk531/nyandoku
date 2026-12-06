@@ -4,6 +4,8 @@ import { chromePath } from "./e2e/chrome.ts";
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
+  // Failures show up as annotations on the commit, beside the usual log.
+  reporter: process.env.CI ? [["github"], ["dot"]] : "list",
   use: {
     baseURL: "http://127.0.0.1:4318",
     ...devices["Pixel 7"],
