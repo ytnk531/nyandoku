@@ -51,3 +51,12 @@ export function useCanInstall(): boolean {
     () => false,
   );
 }
+
+/**
+ * iPhone and iPad Safari never fire beforeinstallprompt; adding to the home screen goes
+ * through the share sheet. True there, when the page is not already opened from the home screen.
+ */
+export function isIosBrowserTab(nav: Navigator & { standalone?: boolean } = navigator): boolean {
+  const ios = /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
+  return ios && nav.standalone !== true;
+}

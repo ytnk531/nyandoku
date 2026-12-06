@@ -1,4 +1,4 @@
-import { InstallButton } from "./InstallButton.tsx";
+import { InstallButton, IosInstallHint } from "./InstallButton.tsx";
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ahaFor } from "../game/aha.ts";
@@ -915,6 +915,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                 className="h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]"
               />
             ) : null}
+            {daily && !playing ? <IosInstallHint text="共有ボタンの「ホーム画面に追加」で、明日もすぐ開けます。" /> : null}
             <div className="flex gap-2">
               {daily ? (
                 <button type="button" data-testid="clear-to-home" className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white" onClick={onLevels}>

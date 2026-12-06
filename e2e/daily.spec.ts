@@ -70,3 +70,23 @@ test("ブラウザがインストールを勧められるとき、今日の1問�
   await expect.poll(() => page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);
   await expect(install).toHaveCount(0);
 });
+
+test.describe("iPhone の Safari", () => {
+  test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+
+  test("今日の1問のクリア後に、共有ボタンからホーム画面に置く案内が出る", async ({ page }) => {
+    await skipIntros(page);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/#/daily");
+    await expect(page.getByRole("heading", { name: "今日の1問" })).toBeVisible();
+    const day = await page.evaluate(() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    });
+    await expect(page.getByTestId("ios-install-hint")).toHaveCount(0);
+    await placeSolution(page, dailyPuzzle(day, all.find((p) => p.id === pickSource(day, LADDER.slice(0, 5)))!));
+    await finishCelebration(page);
+    await expect(page.getByTestId("ios-install-hint")).toContainText("ホーム画面に追加");
+    await page.screenshot({ path: artifactShot("daily-ios-hint.png") });
+  });
+});
