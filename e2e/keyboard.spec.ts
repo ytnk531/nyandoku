@@ -105,10 +105,14 @@ test("ヒントの文が読み上げ用の欄にも入る", async ({ page }) => 
   await openPuzzle(page, puzzle);
   await expect(page.getByTestId("announce")).toHaveText("");
   await page.getByTestId("hint").click();
-  const text = await page.getByTestId("hint-card").innerText();
-  await expect(page.getByTestId("announce")).toHaveText(`ヒント。${text.trim().replace("\n", " ")}`);
+  const lines = page.getByTestId("hint-card").locator("span.block");
+  const look = await lines.first().innerText();
+  const again = await lines.nth(1).innerText();
+  await expect(page.getByTestId("announce")).toHaveText(`ヒント。${look} ${again}`);
+  // The card's name is its visible text, so a screen reader on the card hears the same.
+  await expect(page.getByTestId("hint-card")).toHaveAccessibleName(`ヒント。 ${look} ${again} タップで閉じます。`);
   await page.getByTestId("hint").click();
   await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "2");
-  const shown = await page.getByTestId("hint-card").innerText();
-  await expect(page.getByTestId("announce")).toHaveText(`ヒント。${shown.trim()}`);
+  const shown = await lines.first().innerText();
+  await expect(page.getByTestId("announce")).toHaveText(`ヒント。${shown}`);
 });

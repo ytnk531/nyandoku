@@ -771,6 +771,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       <ScreenHeader
         backLabel={backLabel}
         onBack={onBack}
+        covered={hintView !== null && !report.solved && !over}
         right={
           <button
             type="button"
@@ -794,7 +795,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         </h1>
       </ScreenHeader>
 
-      <div className={`mx-auto mt-2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideDock ? "hidden" : "flex"}`} data-testid="lives" data-lives={lives}>
+      <div className={`mx-auto mt-2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideDock ? "hidden" : "flex"} ${hintView !== null && !report.solved && !over ? "invisible" : ""}`} data-testid="lives" data-lives={lives}>
         {Array.from({ length: STARTING_LIVES }, (_, index) => {
           const filled = index < lives;
           const dropped = !filled && index === lives && shakeToken > 0;
@@ -1180,14 +1181,16 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
         type="button"
         data-testid="hint-card"
         data-hint-step={String(step)}
-        aria-label={`ヒント。${text}。タップで閉じます。`}
         onClick={onClose}
         className="pointer-events-auto flex w-full max-w-[30rem] items-start gap-2 rounded-2xl bg-[#fff4d6] px-3 py-2 text-left shadow-[0_8px_20px_rgba(120,80,60,0.16)] ring-1 ring-[#f0dca8]"
       >
         <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#c98a2b]" aria-hidden="true" />
+        {/* The visible text is the button's name (WCAG 2.5.3), with what a tap does after it. */}
         <span className="min-w-0 flex-1">
+          <span className="sr-only">ヒント。</span>
           <span className="block text-[13px] leading-5 font-bold text-[#6b4a3a]">{text}</span>
           {step === 1 ? <span className="mt-0.5 block text-[11px] leading-4 font-bold text-[#7f5a3f]">{HINT_AGAIN}</span> : null}
+          <span className="sr-only">タップで閉じます。</span>
         </span>
       </button>
     </div>

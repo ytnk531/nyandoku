@@ -5,9 +5,11 @@ import type { ReactNode } from "react";
  * The bar at the top of the levels and play screens. The back button says where it goes
  * ("ホーム" or "レベル一覧"), so the arrow never surprises the player.
  */
-export function ScreenHeader({ backLabel, onBack, children, right }: { backLabel: string; onBack: () => void; children: ReactNode; right?: ReactNode }) {
+export function ScreenHeader({ backLabel, onBack, children, right, covered = false }: { backLabel: string; onBack: () => void; children: ReactNode; right?: ReactNode; covered?: boolean }) {
   return (
-    <header data-testid="screen-header" className="grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2">
+    // `covered`: a card floats over the bar (the play screen's hint), so hide it rather than
+    // let its edges peek out around the card.
+    <header data-testid="screen-header" className={`${covered ? "invisible" : ""} grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2`}>
       <button
         type="button"
         data-testid="back"

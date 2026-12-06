@@ -134,6 +134,23 @@ export const SCENES: Scene[] = [
     },
   },
   {
+    name: "ヒント 見る所",
+    open: async (page) => {
+      await visit(page, `/#/play/${largest.id}`, EVERYTHING_OPEN);
+      await page.getByTestId("hint").click();
+      await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "1");
+    },
+  },
+  {
+    name: "ヒント 答えのマス",
+    open: async (page) => {
+      await visit(page, `/#/play/${largest.id}`, EVERYTHING_OPEN);
+      await page.getByTestId("hint").click();
+      await page.getByTestId("hint").click();
+      await expect(page.getByTestId("hint-card")).toHaveAttribute("data-hint-step", "2");
+    },
+  },
+  {
     name: "ゲームオーバー",
     open: async (page) => {
       await visit(page, `/#/play/${first.id}`);
