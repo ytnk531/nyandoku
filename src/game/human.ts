@@ -199,6 +199,29 @@ export function humanMovesAt(puzzle: Puzzle, cats: readonly number[], marks: rea
 }
 
 /**
+ * The hardest technique needed to reach the next cat from a board with only these cats on it
+ * (the player's × are left out: finding them is part of the work). "trial" when reasoning
+ * alone gets stuck; null when the board is solved or broken. A cat placed when this is attack or
+ * harder broke through a spot where singles and locks had run out: the game calls it a ひらめき.
+ */
+export function breakthroughAt(puzzle: Puzzle, cats: readonly number[]): HumanTechnique | "trial" | null {
+  const board = makeBoard(puzzle);
+  const state = new Uint8Array(puzzle.regions.length);
+  for (const cat of cats) place(board, state, cat);
+  let hardest: HumanTechnique | null = null;
+  for (let guard = 0; guard < state.length * 2; guard += 1) {
+    if (isSolved(board, state) || isBroken(board, state)) return null;
+    const found = nextMoves(board, state, REASONED);
+    const move = found[0];
+    if (!move) return "trial";
+    if (hardest === null || HUMAN_TIER[move.technique] > HUMAN_TIER[hardest]) hardest = move.technique;
+    if (move.cats.length > 0) return hardest;
+    for (const cell of move.marks) state[cell] = OUT;
+  }
+  return hardest;
+}
+
+/**
  * Places a person would look at for each technique, at the board state before a move.
  * single: lines and colors without a cat. lock: colors without a cat. attack: open cells.
  * count[k]: colors that fit in k lines and lines that hold k colors or fewer, the narrow ones a

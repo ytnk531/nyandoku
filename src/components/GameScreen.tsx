@@ -1,5 +1,6 @@
 import { Lightbulb, List, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { ahaFor } from "../game/aha.ts";
 import { chapterOf, nextMeta } from "../game/catalog.ts";
 import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
 import { awardFor, CHAPTER_CLEAR_BONUS } from "../game/points.ts";
@@ -75,6 +76,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const [mistakes, setMistakes] = useState(() => mistakesIn(initial));
   const [shakeIndex, setShakeIndex] = useState<number | null>(null);
   const [shakeToken, setShakeToken] = useState(0);
+  const [aha, setAha] = useState<{ index: number; label: string; token: number } | null>(null);
+  const ahaTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
+    },
+    [],
+  );
   const [hintView, setHint] = useState<{ data: Hint; step: 1 | 2 } | null>(null);
   const [preview, setPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [previewMode, setPreviewMode] = useState<StrokeMode>("mark");
@@ -384,6 +393,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   }
 
   function settle(index: number, before: CellUser, taps: 1 | 2) {
+    const prior = userRef.current;
     const placed = tapResult(before, taps);
     const wrong = placed === "cat" && puzzle.solution[Math.floor(index / puzzle.size)] !== index % puzzle.size;
     const applied = settleTap(before, taps, livesRef.current, wrong);
@@ -402,6 +412,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       setShakeIndex(index);
       setShakeToken((token) => token + 1);
     }
+    if (applied.cell === "cat" && !applied.lostLife) noticeAha(prior, index);
     if (applied.cell === "cat") {
       primeCheerAudio();
       life.noticeCat(index, placedCats(puzzle, userRef.current));
@@ -411,6 +422,19 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     } else {
       life.touch();
     }
+  }
+
+  /** After the tap is drawn, see whether this cat broke through a hard spot (game/aha.ts). */
+  function noticeAha(prior: readonly CellUser[], index: number) {
+    window.setTimeout(() => {
+      if (userRef.current[index] !== "cat") return;
+      const found = ahaFor(puzzle, prior, index);
+      if (!found) return;
+      setAha((current) => ({ index, label: found.label, token: (current?.token ?? 0) + 1 }));
+      setStatus((current) => `${current} ひらめき！`);
+      if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
+      ahaTimer.current = window.setTimeout(() => setAha(null), 1600);
+    }, 0);
   }
 
   function tapCell(index: number) {
@@ -768,6 +792,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                       cheer={playing ? { smiled, hopping } : null}
                       shakeIndex={shakeIndex}
                       shakeToken={shakeToken}
+                      aha={aha}
                       onPointerDown={onPointerDown}
                       onPointerMove={onPointerMove}
                       onPointerUp={onPointerUp}

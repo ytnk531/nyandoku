@@ -21,6 +21,8 @@ type BoardProps = {
   moods?: ReadonlyMap<number, CatLook & { replay?: number }> | null;
   shakeIndex?: number | null;
   shakeToken?: number;
+  /** A ひらめき badge over the cat just placed; `token` restarts it. */
+  aha?: { index: number; label: string; token: number } | null;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
@@ -35,7 +37,7 @@ type BoardProps = {
 /** How long after a pointer gesture a click still belongs to it (and is not a separate press). */
 const POINTER_CLICK_MS = 600;
 
-export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, aha = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
@@ -165,10 +167,24 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
               {conflict ? <SweatDrop /> : null}
               {hinted && hint?.becomes === "mark" && state === "empty" ? <MarkX className="opacity-50" /> : null}
             </span>
+            {aha && aha.index === index ? <AhaBadge key={aha.token} label={aha.label} col={col} last={puzzle.size - 1} /> : null}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/** Floats up from the cell and fades. Kept inside the board at the left and right edges. */
+function AhaBadge({ label, col, last }: { label: string; col: number; last: number }) {
+  const side = col === 0 ? "left-0" : col === last ? "right-0" : "left-1/2 -translate-x-1/2";
+  return (
+    <span aria-hidden data-testid="aha" className={`pointer-events-none absolute bottom-[78%] z-20 ${side}`}>
+      <span className="aha-pop flex flex-col items-center rounded-full bg-[#fffdf8] px-2 py-0.5 leading-none whitespace-nowrap shadow-[0_4px_12px_rgba(61,48,44,0.18)] ring-1 ring-[#f0c76a]">
+        <span className="text-[12px] font-black text-[#b7791f]">ひらめき！</span>
+        {label ? <span className="mt-0.5 text-[9px] font-bold text-[#8d5e4a]">{label}</span> : null}
+      </span>
+    </span>
   );
 }
 
