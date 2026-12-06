@@ -146,4 +146,4 @@ jobs:
           DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
         run: |
           if [ -z "${DEED_PAGE_TOKEN}" ]; then exit 0; fi
-          npx tsx scripts/smoke-live.ts --url=https://nyandoku.deed.page/ || (sleep 30 && npx tsx scripts/smoke-live.ts --url=https://nyandoku.deed.page/)
+          npx tsx scripts/smoke-live.ts --url=https://nyandoku.deed.page/
