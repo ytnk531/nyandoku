@@ -37,6 +37,12 @@ test("本番のビルドに共有用のタグと CSP が入る", async ({ page }
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 });
 
+test("ブラウザの自動ダークテーマで盤の色が塗り替えられないよう、明るい配色だけと伝える", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute("content", "only light");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light only");
+});
+
 test.describe("Safari では", () => {
   test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
 

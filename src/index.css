@@ -13,6 +13,9 @@ body,
 
 html {
   background: #f7f2ef;
+  /* Light only (also the color-scheme meta in index.html): an automatic dark theme would repaint
+     the board, whose colors are the puzzle. */
+  color-scheme: only light;
 }
 
 body {
