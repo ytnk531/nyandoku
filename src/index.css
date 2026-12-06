@@ -280,3 +280,18 @@ button {
     transform: none;
   }
 }
+
+/* Keyboard focus on the board: a dark ring inside the cell, so neighbors never cover it. */
+[data-cell="true"]:focus-visible {
+  outline: none;
+}
+[data-cell="true"]:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  border: 3px solid #3d302c;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px #fffdf8;
+  pointer-events: none;
+}

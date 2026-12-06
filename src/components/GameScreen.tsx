@@ -164,6 +164,21 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
 
   useEffect(() => () => cancelPending(), []);
 
+  // Ctrl+Z / ⌘Z takes back the last move, like the 戻す button.
+  const undoRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      if (document.querySelector("[role='dialog']")) return;
+      event.preventDefault();
+      undoRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // Turning "固定ネコのまわりに×" on or off from settings redraws a board nobody has touched yet.
   useEffect(() => {
     if (live.current.history.length > 0 || !isStartingBoard(puzzle, userRef.current)) return;
@@ -314,6 +329,21 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     pendingTap.current = { index, before, at: now, timer };
   }
 
+  /** A press from the keyboard or a screen reader. `taps: 2` places or lifts a cat at once. */
+  function keyTap(index: number, taps: 1 | 2) {
+    if (taps === 1) {
+      tapCell(index);
+      return;
+    }
+    if (report.solved || livesRef.current <= 0) return;
+    if (puzzle.givens.includes(index)) {
+      setStatus("固定ネコは動かせません。");
+      return;
+    }
+    cancelPending();
+    settle(index, userRef.current[index] ?? "empty", 2);
+  }
+
   function canPaint(index: number, mode: StrokeMode): boolean {
     if (report.solved || puzzle.givens.includes(index)) return false;
     const cell = userRef.current[index] ?? "empty";
@@ -410,6 +440,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
     finishDrag(event, false);
   }
 
+  undoRef.current = undo;
   function undo() {
     if (livesRef.current <= 0) {
       setStatus("ゲームオーバーです。");
@@ -547,6 +578,7 @@ export function GameScreen({ puzzle, save, backLabel, onBack, onLevels, onNext, 
                       onPointerMove={onPointerMove}
                       onPointerUp={onPointerUp}
                       onPointerCancel={onPointerCancel}
+                      onKeyTap={keyTap}
                     />
                   </div>
                   {over ? (

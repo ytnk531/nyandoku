@@ -1,0 +1,46 @@
+import { readFileSync } from "node:fs";
+import type { Puzzle } from "../src/game/types.ts";
+import { expect, test } from "./fixture.ts";
+import { finishCelebration, givenMarksOff, openPuzzle } from "./helpers.ts";
+
+const PUZZLES = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
+const puzzle = PUZZLES.find((item) => item.id === "normal-1")!;
+
+test("キーボードだけで×とネコを置き、戻して、最後まで解ける", async ({ page }) => {
+  await openPuzzle(page, puzzle);
+  await givenMarksOff(page);
+  const board = page.getByTestId("board");
+  await expect(board).toHaveAttribute("aria-label", /矢印キー/);
+
+  // Tab enters the board once: only one cell is in the tab order.
+  await expect(board.locator("[data-cell='true'][tabindex='0']")).toHaveCount(1);
+
+  const start = puzzle.givens.includes(0) ? 1 : 0;
+  const first = page.locator(`[data-index='${start}']`);
+  await first.focus();
+  await page.keyboard.press("Enter");
+  await expect(first).toHaveAttribute("data-state", "mark");
+  await expect(first).toHaveAttribute("aria-label", /のエリア、×$/);
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(first).toHaveAttribute("data-state", "empty");
+
+  // Walk to each solution cell with the arrow keys and place the cat with C.
+  let at = start;
+  for (let row = 0; row < puzzle.size; row += 1) {
+    const target = row * puzzle.size + puzzle.solution[row]!;
+    if (puzzle.givens.includes(target)) continue;
+    const [fromRow, fromCol] = [Math.floor(at / puzzle.size), at % puzzle.size];
+    const [toRow, toCol] = [row, puzzle.solution[row]!];
+    for (let step = fromRow; step < toRow; step += 1) await page.keyboard.press("ArrowDown");
+    for (let step = fromRow; step > toRow; step -= 1) await page.keyboard.press("ArrowUp");
+    for (let step = fromCol; step < toCol; step += 1) await page.keyboard.press("ArrowRight");
+    for (let step = fromCol; step > toCol; step -= 1) await page.keyboard.press("ArrowLeft");
+    const cell = page.locator(`[data-index='${target}']`);
+    await expect(cell).toBeFocused();
+    await page.keyboard.press("c");
+    await expect(cell).toHaveAttribute("data-state", "cat");
+    at = target;
+  }
+  await finishCelebration(page);
+});

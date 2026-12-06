@@ -1,4 +1,4 @@
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { CatLook } from "../game/cat-mood.ts";
 import { paintFor } from "../game/palette.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
@@ -25,27 +25,102 @@ type BoardProps = {
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  /**
+   * A press that did not come from a pointer: Enter or Space on a focused cell, or a
+   * screen reader's activate. One press acts like one tap; `taps: 2` places or lifts a cat.
+   */
+  onKeyTap?: (index: number, taps: 1 | 2) => void;
 };
 
-export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: BoardProps) {
+/** How long after a pointer gesture a click still belongs to it (and is not a separate press). */
+const POINTER_CLICK_MS = 600;
+
+export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", cheer = null, moods = null, shakeIndex = null, shakeToken = 0, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
   const radius = puzzle.size >= 10 ? 6 : 9;
   const targets = new Set(hint?.targets ?? []);
   const focus = hint && hint.focus.length > 0 ? new Set(hint.focus) : null;
+  // Roving focus: Tab enters the board once, arrow keys move between cells.
+  const [focusCell, setFocusCell] = useState(0);
+  const lastPointerAt = useRef(Number.NEGATIVE_INFINITY);
+  const cellCount = puzzle.size * puzzle.size;
+  const tabCell = focusCell < cellCount ? focusCell : 0;
+
+  function cellOf(target: EventTarget): number | null {
+    const element = (target as HTMLElement).closest?.("[data-cell='true']");
+    const value = element?.getAttribute("data-index");
+    return value === null || value === undefined ? null : Number(value);
+  }
+
+  function moveFocus(board: HTMLElement, index: number) {
+    setFocusCell(index);
+    board.querySelector<HTMLElement>(`[data-index='${index}']`)?.focus();
+  }
+
+  function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const index = cellOf(event.target);
+    if (index === null) return;
+    const row = Math.floor(index / puzzle.size);
+    const col = index % puzzle.size;
+    const last = puzzle.size - 1;
+    const moves: Record<string, [number, number]> = {
+      ArrowUp: [Math.max(0, row - 1), col],
+      ArrowDown: [Math.min(last, row + 1), col],
+      ArrowLeft: [row, Math.max(0, col - 1)],
+      ArrowRight: [row, Math.min(last, col + 1)],
+      Home: [row, 0],
+      End: [row, last],
+    };
+    const move = moves[event.key];
+    if (move) {
+      event.preventDefault();
+      moveFocus(event.currentTarget, move[0] * puzzle.size + move[1]);
+      return;
+    }
+    // A held key repeats: one press must stay one tap.
+    if ((event.key === "Enter" || event.key === " ") && event.repeat) {
+      event.preventDefault();
+      return;
+    }
+    if ((event.key === "c" || event.key === "C") && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      onKeyTap?.(index, 2);
+    }
+  }
+
+  function onClick(event: ReactMouseEvent<HTMLDivElement>) {
+    // Pointer taps are handled on pointerup. A click with no pointer behind it is a key
+    // press or an assistive technology's activate.
+    if (event.detail !== 0 || performance.now() - lastPointerAt.current < POINTER_CLICK_MS) return;
+    const index = cellOf(event.target);
+    if (index === null) return;
+    setFocusCell(index);
+    onKeyTap?.(index, 1);
+  }
 
   return (
     <div
       data-testid="board"
+      role="group"
+      aria-label={`${puzzle.size}×${puzzle.size}の盤面。矢印キーで移動、Enter で×、すばやく2回か C でネコ`}
       className="grid w-full touch-none select-none"
       style={{
         gridTemplateColumns: `repeat(${puzzle.size}, minmax(0, 1fr))`,
         gap,
       }}
-      onPointerDown={onPointerDown}
+      onPointerDown={(event) => {
+        lastPointerAt.current = performance.now();
+        onPointerDown(event);
+      }}
       onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
+      onPointerUp={(event) => {
+        lastPointerAt.current = performance.now();
+        onPointerUp(event);
+      }}
+      onKeyDown={onKeyDown}
+      onClick={onClick}
       onPointerCancel={onPointerCancel}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -73,7 +148,9 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
             data-hint-focus={focus?.has(index) ? "true" : "false"}
             data-conflict={conflict ? "true" : "false"}
             data-color={paints[region]?.color ?? ""}
-            aria-label={cellLabel(row, col, state)}
+            tabIndex={index === tabCell ? 0 : -1}
+            onFocus={() => setFocusCell(index)}
+            aria-label={cellLabel(row, col, paints[region]?.name, state)}
             className={`relative flex aspect-square min-h-0 min-w-0 items-center justify-center transition-[opacity,filter] duration-200 ${hinted ? "hint-pulse" : ""} ${shakeIndex === index ? "cell-shake" : ""}`}
             data-shake={shakeIndex === index ? String(shakeToken) : "0"}
             style={{
@@ -160,7 +237,7 @@ function catLook(
   return { mood: look?.mood ?? "calm", lookX: look?.lookX ?? 0, lookY: look?.lookY ?? 0, replay: look?.replay ?? 0 };
 }
 
-function cellLabel(row: number, col: number, state: VisualState): string {
+function cellLabel(row: number, col: number, color: string | undefined, state: VisualState): string {
   const mark = state === "given" ? "固定ネコ" : state === "cat" ? "ネコ" : state === "mark" ? "×" : "空き";
-  return `${row + 1}行目、${col + 1}列目、${mark}`;
+  return `${row + 1}行目、${col + 1}列目、${color ? `${color}のエリア、` : ""}${mark}`;
 }
