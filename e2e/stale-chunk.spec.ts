@@ -33,7 +33,7 @@ test("問題データがずっと読めないときは、読み込み直しを�
   await page.goto("/#/play/normal-1");
   const failed = page.getByTestId("load-failed");
   await expect(failed).toBeVisible();
-  await expect(failed).toContainText("問題を読み込めませんでした");
+  await expect(failed.getByRole("heading", { level: 1, name: "問題を読み込めませんでした" })).toBeVisible();
   await page.waitForTimeout(1000);
   expect(loads.length).toBeLessThanOrEqual(2);
   await failed.getByRole("button", { name: "ホームへ" }).click();

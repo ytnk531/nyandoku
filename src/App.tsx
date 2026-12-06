@@ -275,7 +275,7 @@ export default function App() {
         />
       ) : !playing && loadFailed ? (
         <main role="alert" data-testid="load-failed" className="mx-auto flex max-w-sm flex-col items-center gap-4 px-6 py-16 text-center">
-          <p className="text-base font-black text-[#3d302c]">問題を読み込めませんでした</p>
+          <h1 className="text-base font-black text-[#3d302c]">問題を読み込めませんでした</h1>
           <p className="text-sm leading-6 font-bold text-[#7a635c]">電波の届くところで読み込み直してください。クリアの記録と途中の盤面は端末に残っています。</p>
           <button type="button" className="h-11 rounded-full bg-[#3d302c] px-6 text-sm font-black text-white" onClick={() => window.location.reload()}>
             読み込み直す
@@ -285,7 +285,9 @@ export default function App() {
           </button>
         </main>
       ) : !playing ? (
-        <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">問題を読み込んでいます。</main>
+        <main className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">
+          <h1>問題を読み込んでいます。</h1>
+        </main>
       ) : isDailyId(playing.id) ? (
         <DailyRoute puzzle={playing} save={save} setSave={setSave} onOpenSettings={() => setSettingsOpen(true)} />
       ) : (
