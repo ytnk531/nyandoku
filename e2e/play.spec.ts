@@ -32,7 +32,7 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
   await expect(page.getByTestId("home-screen")).toBeVisible();
   await expect(page.getByTestId("env-badge")).toHaveCount(0);
   await expect(page.getByTestId("continue")).toContainText("はじめる");
-  await expect(page.getByTestId("continue-level")).toHaveText("レベル 1・入門");
+  await expect(page.getByTestId("continue-level")).toHaveText("レベル 1・第1章");
   await expect(page.getByTestId("home-chapter-intro")).toHaveAttribute("data-locked", "false");
   await expect(page.getByTestId("home-chapter-group")).toHaveAttribute("data-locked", "true");
 
@@ -47,7 +47,7 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
   // Continue goes straight to the puzzle, and its back button says it returns home.
   await page.getByTestId("continue").click();
   await expect(page.getByTestId("play-screen")).toBeVisible();
-  await expect(page.getByTestId("difficulty-label")).toHaveText("入門");
+  await expect(page.getByTestId("difficulty-label")).toHaveText("第1章");
   await expect(page.getByRole("heading", { name: "レベル 1" })).toBeVisible();
   await expect(page.getByTestId("back")).toHaveText("ホーム");
   await expect(page.getByTestId("board")).toBeVisible();
@@ -63,7 +63,7 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
   await expect(page.getByTestId("continue")).toContainText("つづきから");
-  await expect(page.getByTestId("continue-level")).toHaveText("レベル 2・入門");
+  await expect(page.getByTestId("continue-level")).toHaveText("レベル 2・第1章");
 
   // Picked from the level list, back says it returns to the list.
   const hardStep = stepOf(hard.id);

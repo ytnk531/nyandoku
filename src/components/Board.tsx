@@ -180,7 +180,7 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
               {conflict ? <SweatDrop /> : null}
               {hinted && hint?.becomes === "mark" && state === "empty" ? <MarkX className="opacity-50" /> : null}
             </span>
-            {aha && aha.index === index ? <AhaBadge key={aha.token} label={aha.label} col={col} last={puzzle.size - 1} /> : null}
+            {aha && aha.index === index ? <AhaBadge key={aha.token} col={col} last={puzzle.size - 1} /> : null}
           </button>
         );
       })}
@@ -188,14 +188,16 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
   );
 }
 
-/** Floats up from the cell and fades. Kept inside the board at the left and right edges. */
-function AhaBadge({ label, col, last }: { label: string; col: number; last: number }) {
+/**
+ * Floats up from the cell and fades. Kept inside the board at the left and right edges. It does
+ * not name the technique: a name shown unasked feels like being handed a hint.
+ */
+function AhaBadge({ col, last }: { col: number; last: number }) {
   const side = col === 0 ? "left-0" : col === last ? "right-0" : "left-1/2 -translate-x-1/2";
   return (
     <span aria-hidden data-testid="aha" className={`pointer-events-none absolute bottom-[78%] z-20 ${side}`}>
       <span className="aha-pop flex flex-col items-center rounded-full bg-[#fffdf8] px-2 py-0.5 leading-none whitespace-nowrap shadow-[0_4px_12px_rgba(61,48,44,0.18)] ring-1 ring-[#f0c76a]">
         <span className="text-[12px] font-black text-[#96610f]">ひらめき！</span>
-        {label ? <span className="mt-0.5 text-[9px] font-bold text-[#8d5e4a]">{label}</span> : null}
       </span>
     </span>
   );

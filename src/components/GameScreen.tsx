@@ -1243,9 +1243,10 @@ function stepOf(puzzle: Puzzle): number {
   return metaById(puzzle.id)?.step ?? puzzle.level;
 }
 
+/** Only the chapter's number while playing: its name says which technique the level needs, which would give the find away. */
 function chapterLabel(puzzle: Puzzle): string {
   const chapter = chapterOf(puzzle.id);
-  return chapter ? CHAPTER_LABEL[chapter] : "";
+  return chapter ? `第${chapterNumber(chapter)}章` : "";
 }
 
 function levelTitle(puzzle: Puzzle): string {

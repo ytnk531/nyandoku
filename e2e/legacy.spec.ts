@@ -28,7 +28,7 @@ test("今の保存形式のクリアは新しい版を開いても残る", async
   );
   await page.goto("/");
   // The old save's clear carries over: home offers the next level, the list marks level 1.
-  await expect(page.getByTestId("continue-level")).toHaveText("レベル 2・入門");
+  await expect(page.getByTestId("continue-level")).toHaveText("レベル 2・第1章");
   await page.getByTestId("home-chapter-intro").click();
   await expect(page.getByTestId("level-normal-1")).toContainText("クリア済み");
   const stored = await page.evaluate(() => ({
@@ -120,7 +120,7 @@ test("3パックの頃の保存を開いても、クリア・ポイント・ね�
   await expect(page.getByTestId("paw-points")).toHaveText("777");
   await expect(page.getByTestId("continue")).toContainText("つづきから");
   const step13 = LADDER.findIndex((entry) => entry.id === "normal-13") + 1;
-  await expect(page.getByTestId("continue-level")).toHaveText(`レベル ${step13}・色ふさぎ`);
+  await expect(page.getByTestId("continue-level")).toHaveText(`レベル ${step13}・第2章`);
   await expect(page.getByTestId("chapter-progress-intro")).toHaveText("5/10");
 
   // The old rule had normal 1–20 open after 12 clears: all of them stay open on the ladder.

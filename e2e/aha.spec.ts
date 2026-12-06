@@ -21,7 +21,7 @@ test("色ふさぎが要る所で正しくネコを置くと、ひらめき！�
   await touchTap(page, `cell-${row}-${col}`, 2);
   const aha = page.getByTestId(`cell-${row}-${col}`).getByTestId("aha");
   await expect(aha).toBeVisible();
-  await expect(aha).toContainText("色ふさぎ");
+  await expect(aha).toHaveText("ひらめき！");
   await page.screenshot({ path: artifactShot("aha.png") });
   await expect(aha).toHaveCount(0, { timeout: 4000 });
 });

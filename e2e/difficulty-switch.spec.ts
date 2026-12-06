@@ -35,7 +35,7 @@ test("ホームから2タップで別の章の問題が開き、360×640でも44
   expect(levelBox?.width ?? 0).toBeGreaterThanOrEqual(44);
   await page.getByTestId("level-hard-1").click();
   await expect(page.getByRole("heading", { name: `レベル ${stepOf("hard-1")}`, exact: true })).toBeVisible();
-  await expect(page.getByTestId("difficulty-label")).toHaveText("入門");
+  await expect(page.getByTestId("difficulty-label")).toHaveText("第1章");
 
   // Back to the list, over to another chapter and back: the mark made earlier is still on the board.
   await page.getByTestId("back").click();

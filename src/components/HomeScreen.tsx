@@ -50,7 +50,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-black leading-tight">{target.fresh ? "はじめる" : "つづきから"}</span>
             <span className="block text-sm font-bold opacity-90" data-testid="continue-level">
-              レベル {target.meta.step}・{progress ? `ねこ ${progress.placed}/${progress.total}匹まで` : CHAPTER_LABEL[target.meta.chapter]}
+              レベル {target.meta.step}・{progress ? `ねこ ${progress.placed}/${progress.total}匹まで` : `第${chapterNumber(target.meta.chapter)}章`}
             </span>
           </span>
         </button>
