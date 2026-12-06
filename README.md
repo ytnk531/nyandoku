@@ -74,6 +74,8 @@ npm run visual-check  # 全画面・全ダイアログを5サイズで撮って 
 npm run docs:images  # README と docs の画像（docs/screenshots/、docs/scores-*.png）を撮り直す
 ```
 
+スマホの縦・横、PC、大きい文字、読み上げ、キーボードで遊べるように何を守り、どの検査で見ているかは `docs/accessibility.md` にまとめています。
+
 e2e と `npm run check` が撮る画像は `.artifacts/`（git の対象外）に出ます。ふだんの実行で `docs/` は変わりません。Playwright の Chromium が入っていない環境では `/usr/bin/google-chrome` を使います。別のブラウザは `CHROME_PATH` で指定します。
 
 `npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、3つに分けた `e2e` を並べて走らせ、3つ目は先に lint・typecheck・test・check も回します。公開はこの流れからだけ行います（手元から出すコマンドはありません）。
