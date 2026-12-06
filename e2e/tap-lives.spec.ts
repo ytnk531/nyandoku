@@ -140,6 +140,8 @@ test("違うねこで煮干しが減り、3回でゲームオーバー、続け�
   await expect(page.getByTestId("game-over")).toHaveCount(0);
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");
   for (const cell of wrong.slice(0, 2)) await expect(page.getByTestId(cell)).toHaveAttribute("data-state", "mark");
+  // Having just run out of lives here, the hint is pointed at right away.
+  await expect(page.getByTestId("hint")).toHaveAttribute("data-nudge", "true");
   await page.reload();
   await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "3");

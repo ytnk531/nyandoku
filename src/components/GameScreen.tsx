@@ -124,6 +124,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const rightCats = rightCatCount(puzzle, cats);
   // Game time of the last new right cat (or a hint, or the start): how long the player has gone without progress.
   // `longest` is the longest such stretch that ended in a right cat this visit: the hardest hunt, sent with the clear.
+  /** Right cats on the board when the player chose ここから続ける; null when not just continued. */
+  const [continuedAt, setContinuedAt] = useState<number | null>(null);
   const [progress, setProgress] = useState(() => ({ count: rightCats, at: initial.elapsedMs, longest: 0 }));
   if (rightCats !== progress.count) {
     const found = rightCats > progress.count;
@@ -665,6 +667,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     }
     const data = hintView?.step === 1 ? hintView.data : buildHint(puzzle, userRef.current, { letters: save.settings.regionLetters });
     hintedSinceCat.current = true;
+    setContinuedAt(null);
     if (!data) {
       setStatus("正解のネコはすべて配置されています。");
       return;
@@ -692,6 +695,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setShakeIndex(null);
     life.touch();
     setStatus("煮干しが3つに戻りました。盤面はそのまま続けられます。");
+    setContinuedAt(rightCatCount(puzzle, placedCats(puzzle, userRef.current)));
   }
 
   // リセット sits beside 戻す and cannot be undone: on a board with moves on it, the first press
@@ -729,6 +733,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setRunningSince(null);
     setHintsUsed(0);
     setProgress({ count: rightCatCount(puzzle, placedCats(puzzle, blank)), at: 0, longest: 0 });
+    setContinuedAt(null);
     setLives(STARTING_LIVES);
     setMistakes(0);
     setAhaCount(0);
@@ -769,11 +774,16 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   // How long a stall means stuck depends on how hard the next cat is to find from the right cats.
   const rightKey = cats.filter((cell) => puzzle.solution[Math.floor(cell / puzzle.size)] === cell % puzzle.size).sort((a, b) => a - b).join(",");
   const nudgeAfter = useMemo(() => nudgeAfterMs(puzzle, rightKey === "" ? [] : rightKey.split(",").map(Number)), [puzzle, rightKey]);
-  const stuck = !report.solved && !over && hintView === null && runningSince !== null && shown - progress.at > nudgeAfter;
+  // Right after ここから続ける the player has just run out of lives on this board: point at the
+  // hint at once, until the next right cat or hint.
+  const afterOver = continuedAt !== null && continuedAt === rightCats;
+  const stuck = !report.solved && !over && hintView === null && (afterOver || (runningSince !== null && shown - progress.at > nudgeAfter));
   useEffect(() => {
     if (!stuck) return;
     logPlay(playRef(puzzle), "n");
-    setStatus("行き詰まったら、ヒントで次の一手を照らせます。");
+    setStatus(afterOver ? "煮干しが3つに戻りました。迷ったら、ヒントで次の一手を照らせます。" : "行き詰まったら、ヒントで次の一手を照らせます。");
+    // afterOver only picks the words when stuck turns on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stuck, puzzle]);
   const currentRating = ratingFor(save, puzzle.id);
   const showBanner = report.solved && !playing && bannerOpen;
