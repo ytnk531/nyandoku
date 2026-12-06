@@ -1,9 +1,9 @@
 import { BookOpen, CalendarDays, Check, ChevronRight, Lightbulb, Lock, Play, Settings as Gear } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CHAPTER_LABEL, chapterNumber, type Chapter } from "../game/chapters.ts";
 import { dayKey, streak } from "../game/daily.ts";
 import { CHAPTERS, continueTarget, progressFor } from "../progress.ts";
-import { boardProgress, type SaveFile } from "../storage.ts";
+import { AWAY_DAYS, boardProgress, daysAway, type SaveFile } from "../storage.ts";
 import { CatFace, PawPrint } from "./CatFace.tsx";
 import { useSaveKept } from "../save-health.ts";
 import { SaveTrouble } from "./SaveTrouble.tsx";
@@ -27,6 +27,8 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
   const today = dayKey(new Date());
   const dailyDone = Boolean(save.daily[today]?.clearedAt);
   const days = streak(save.daily, today);
+  // Back after a few days away: today's puzzle is the gentle way back in, before the ladder.
+  const [away] = useState(() => daysAway(save, new Date()) >= AWAY_DAYS);
   const kept = useSaveKept();
   return (
     <main data-testid="home-screen" className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
@@ -67,7 +69,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
         <span className="min-w-0 flex-1">
           <span className="block text-base leading-tight font-black">今日の1問</span>
           <span className="block text-xs font-bold" data-testid="daily-note">
-            {dailyDone ? `クリア済み・連続${days}日` : days > 0 ? `連続${days}日・今日の分がまだです` : "毎日かわる、ひと息つける1問"}
+            {dailyDone ? `クリア済み・連続${days}日` : days > 0 ? `連続${days}日・今日の分がまだです` : away ? "おかえりなさい。まずはこの1問でひと息" : "毎日かわる、ひと息つける1問"}
           </span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 opacity-60" aria-hidden="true" />

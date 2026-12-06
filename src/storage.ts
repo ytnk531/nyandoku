@@ -68,6 +68,18 @@ export type GameRecord = {
   catsTotal?: number;
 };
 
+/** Whole days since the last clear (ladder or today's puzzle); 0 for a save with no clears. */
+export function daysAway(save: SaveFile, now: Date): number {
+  const times = [...Object.values(save.progress.cleared).map((entry) => entry.firstClearedAt), ...Object.values(save.daily).map((day) => day.clearedAt)]
+    .map((at) => (at ? Date.parse(at) : Number.NaN))
+    .filter((at) => Number.isFinite(at));
+  if (times.length === 0) return 0;
+  return Math.max(0, Math.floor((now.getTime() - Math.max(...times)) / 86400000));
+}
+
+/** Days away after which home welcomes the player back. */
+export const AWAY_DAYS = 3;
+
 /** How far an unfinished board got, for home's continue button: cats placed of cats to place. Null when unknown or untouched. */
 export function boardProgress(save: SaveFile, meta: { id: string; hash: string }): { placed: number; total: number } | null {
   const game = save.games[meta.id];

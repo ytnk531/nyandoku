@@ -70,3 +70,15 @@ describe("chapter clear bonus", () => {
     expect(hasChapterBonus(save, "intro")).toBe(false);
   });
 });
+
+describe("days away", () => {
+  it("counts whole days since the newest clear", async () => {
+    const { daysAway, emptySave } = await import("../src/storage.ts");
+    const save = emptySave();
+    const now = new Date("2026-12-10T12:00:00Z");
+    expect(daysAway(save, now)).toBe(0);
+    save.progress.cleared.a = { firstClearedAt: "2026-12-01T12:00:00Z" };
+    save.daily["2026-12-06"] = { source: "normal-1", clearedAt: "2026-12-06T13:00:00Z" };
+    expect(daysAway(save, now)).toBe(3);
+  });
+});
