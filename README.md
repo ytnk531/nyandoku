@@ -55,7 +55,8 @@ npm run dev
 開発サーバーは <http://127.0.0.1:4317> です。
 
 ```bash
-npm run verify    # CI と同じ一式: lint → typecheck → test → check → e2e
+npm run verify    # CI と同じ一式: lint → typecheck → test → check → e2e → size
+npm run prepush   # push の前に（1〜3分）。lint・警告の上限・型・test・check・リリースノートと、変更に関わる e2e
 npm run lint      # oxlint のエラーだけ。警告も見るなら npm run lint:warnings
 npm run typecheck # src、scripts、tests、e2e の型
 npm test          # ルール・唯一解・ヒント経路
@@ -63,17 +64,18 @@ npm run check     # 難しさ・楽しさ・解きごたえが並びの条件を
 npx tsx scripts/human-report.ts  # 人の手筋の順で150問を解き直し、docs/human-techniques.md に書く
 npm run test:e2e  # 公開前の確認。ビルドしてから Pixel 7 サイズで通し、通信エラーとオフラインも見る
 NYANDOKU_E2E_ALL=1 npm run test:e2e  # 150問すべてに答えを置いてクリアまで進む
-npm run deploy    # test:e2e が通ってから公開する
 npm run generate  # 問題パックを確認する。50問の採用済みパックならすぐ終わる
 npm run generate -- --size 9 --tier lock --count 50 --seed 123
 npm run build     # 問題を確認してから dist/ に静的ファイルを出力
 npm run preview   # ビルド結果を同じポートで確認
+npm run size      # ビルド済みの dist の大きさ（gzip）を上限と比べる
+npm run visual-check  # 全画面・全ダイアログを5サイズで撮って .visual-check/ に出す（目で見る用）
 npm run docs:images  # README と docs の画像（docs/screenshots/、docs/scores-*.png）を撮り直す
 ```
 
 e2e と `npm run check` が撮る画像は `.artifacts/`（git の対象外）に出ます。ふだんの実行で `docs/` は変わりません。Playwright の Chromium が入っていない環境では `/usr/bin/google-chrome` を使います。別のブラウザは `CHROME_PATH` で指定します。
 
-`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、lint・typecheck・test・check の `checks` と、`e2e` の2つを並べて走らせます。
+`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、lint・typecheck・test・check の `checks` と、3つに分けた `e2e` を並べて走らせます。公開はこの流れからだけ行います（手元から出すコマンドはありません）。
 
 ## 公開
 
