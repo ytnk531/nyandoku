@@ -31,7 +31,7 @@ export const LESSON_COLORS: Record<string, string> = {
 
 export const LESSONS: Record<IntroTechnique, Lesson> = {
   lock: {
-    name: "ロック",
+    name: "1列そろい",
     title: "色が1つの行にそろったら",
     body: [
       "ピンクのエリアで置けるマスが、ぜんぶ同じ行にあります。ピンクのねこはこの行のどこかに入ります。",
@@ -42,7 +42,7 @@ export const LESSONS: Record<IntroTechnique, Lesson> = {
     marks: ["1,0", "1,4"],
   },
   attack: {
-    name: "攻撃",
+    name: "色ふさぎ",
     title: "置くと色をふさぐマス",
     body: [
       "ピンクのエリアは3マスです。×のマスにねこを置くと、同じ行・列と斜めも含めたまわりで、ピンクの3マスがすべてふさがります。",

@@ -12,7 +12,7 @@ const NAMES: Record<Difficulty, string> = { normal: "通常", hard: "ハード",
 const TIERS = ["singles", "lock", "contra", "nested"] as const;
 const TIER_NAME: Record<(typeof TIERS)[number], string> = {
   singles: "単独",
-  lock: "ロック",
+  lock: "1列そろい",
   contra: "一手の仮定",
   nested: "二段の仮定",
 };

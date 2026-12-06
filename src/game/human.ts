@@ -39,9 +39,9 @@ export const HUMAN_TIER: Record<HumanTechnique, number> = {
 
 export const HUMAN_LABEL: Record<HumanTechnique, string> = {
   memo: "メモ",
-  single: "単独",
-  lock: "ロック",
-  attack: "攻撃",
+  single: "残り1マス",
+  lock: "1列そろい",
+  attack: "色ふさぎ",
   "count-2": "2色の数え上げ",
   "count-n": "3色以上の数え上げ",
   "short-trial": "短い仮置き",

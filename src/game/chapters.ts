@@ -10,7 +10,7 @@ export type Chapter = (typeof CHAPTERS)[number];
 /** Full name, for home and the play screen. */
 export const CHAPTER_LABEL: Record<Chapter, string> = {
   intro: "入門",
-  attack: "攻撃",
+  attack: "色ふさぎ",
   pair: "2色の数え上げ",
   group: "3色以上の数え上げ",
 };
@@ -18,13 +18,13 @@ export const CHAPTER_LABEL: Record<Chapter, string> = {
 /** Fits a quarter of a phone-width tab bar. */
 export const CHAPTER_SHORT: Record<Chapter, string> = {
   intro: "入門",
-  attack: "攻撃",
+  attack: "色ふさぎ",
   pair: "2色",
   group: "3色以上",
 };
 
 export const CHAPTER_NOTE: Record<Chapter, string> = {
-  intro: "ルールに慣れる・ロック",
+  intro: "ルールに慣れる・1列そろい",
   attack: "置くと色をふさぐマス",
   pair: "2色が2行に収まったら",
   group: "N色がN行に収まったら",

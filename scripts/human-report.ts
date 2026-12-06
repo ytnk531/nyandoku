@@ -7,7 +7,7 @@ import type { Difficulty, Puzzle } from "../src/game/types.ts";
 // Re-solves the pack with the human-order solver and writes docs/human-techniques.md.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const NAMES: Record<Difficulty, string> = { normal: "通常", hard: "ハード", ultra: "超難問" };
-const TIER_NAME: Record<string, string> = { singles: "単独", lock: "ロック", contra: "一手の仮定", nested: "二段の仮定" };
+const TIER_NAME: Record<string, string> = { singles: "単独", lock: "1列そろい", contra: "一手の仮定", nested: "二段の仮定" };
 const scores = JSON.parse(readFileSync(resolve(root, "src/data/level-scores.json"), "utf8")) as Record<string, { tier: string }>;
 const ORDER = (Object.keys(HUMAN_TIER) as HumanTechnique[]).filter((t) => t !== "memo");
 
@@ -17,14 +17,14 @@ const out = (line = "") => lines.push(line);
 out("# 人の手筋で解き直した結果");
 out();
 out("`npx tsx scripts/human-report.ts` が書き出す。`src/game/human.ts` の解き手で、今の150問を解き直した。");
-out("この解き手は人が使う順に手を探す。メモ、単独、ロック、攻撃、2色の数え上げ、3色以上の数え上げ、短い仮置き、長い仮置き、仮置きの中の仮置きの順。");
+out("この解き手は人が使う順に手を探す。メモ、単独、1列そろい、色ふさぎ、2色の数え上げ、3色以上の数え上げ、短い仮置き、長い仮置き、仮置きの中の仮置きの順。");
 out("難しさと楽しさの点数（`src/game/human-score.ts`）と `npm run check` は、この解き手を使う。「今の段」の列は、ポイントに使う `deduce.ts` の段。");
 out();
 out("## 手筋の意味");
 out();
 out("| 手筋 | 中身 |");
 out("| --- | --- |");
-out("| 攻撃 | そのマスに置くと、どこかの行・列・色の候補を全部ふさぐ。だから×。2マスやL字の領域の両脇が消える形も、ここに入る |");
+out("| 色ふさぎ | そのマスに置くと、どこかの行・列・色の候補を全部ふさぐ。だから×。2マスやL字の領域の両脇が消える形も、ここに入る |");
 out("| 2色の数え上げ | 2色の候補が2行（2列）に収まる。その2行の別の色は×。2行の候補が2色に収まるときも同じ |");
 out("| 3色以上の数え上げ | 同じことを3〜5色で |");
 out(`| 短い仮置き | 置いてみて、単独とロックだけで、ねこ2匹以内のうちに矛盾する |`);

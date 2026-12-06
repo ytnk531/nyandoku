@@ -9,7 +9,7 @@ export const SAMPLE_LEVELS = true;
 
 const TIER_LABEL: Record<Tier, string> = {
   singles: "単独",
-  lock: "ロック",
+  lock: "1列そろい",
   contra: "仮定",
   nested: "二段",
   unsolved: "未解決",
