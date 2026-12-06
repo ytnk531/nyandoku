@@ -2,12 +2,15 @@ import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { CHAPTERS } from "../src/game/chapters.ts";
+import { newTechniques } from "../src/game/technique-intro.ts";
 import { finishCelebration, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
+import type { Skip } from "./seen.ts";
 
 /**
  * Every screen and dialog of the game, each opened from a fresh page. Shared by the layout
  * sweep (overlap at every size) and the accessibility sweep (axe). A new screen or dialog only
- * needs a line here.
+ * needs a line here, and `covers` names it: tests/scenes.test.ts fails while a route in
+ * src/nav.ts or a dialog in src/components (a file that uses ui/sheet) has no scene.
  */
 const PUZZLES = (["normal", "hard", "ultra"] as const).flatMap(
   (pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[],
@@ -17,13 +20,20 @@ const first = byId(LADDER[0]!);
 const largest = LADDER.map(byId).reduce((big, puzzle) => (puzzle.size > big.size ? puzzle : big));
 const EVERYTHING_OPEN = saveWith(LADDER);
 
-export type Scene = { name: string; open: (page: Page) => Promise<void>; keepNotes?: boolean };
+export type Scene = {
+  name: string;
+  open: (page: Page) => Promise<void>;
+  /** Routes ("route:home") and dialog components ("RuleGuide") this scene shows. */
+  covers?: string[];
+  /** Which first-run dialogs count as already seen; all of them unless set. */
+  skip?: Skip;
+};
 
 export const SCENES: Scene[] = [
-  { name: "ホーム", open: (page) => visit(page, "/#/") },
+  { name: "ホーム", covers: ["route:home"], open: (page) => visit(page, "/#/") },
   {
     name: "ホーム 保存できないブラウザ",
-    keepNotes: true,
+    skip: { notes: false },
     open: async (page) => {
       await page.addInitScript(() => {
         Object.defineProperty(window, "localStorage", {
@@ -39,12 +49,12 @@ export const SCENES: Scene[] = [
       await expect(page.getByTestId("save-trouble")).toBeVisible();
     },
   },
-  ...CHAPTERS.map((chapter) => ({ name: `レベル一覧 ${chapter}`, open: (page: Page) => visit(page, `/#/levels/${chapter}`, EVERYTHING_OPEN) })),
-  { name: "手筋集", open: (page) => visit(page, "/#/techniques") },
-  { name: "今日の1問", open: (page) => visit(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
-  { name: "プレイ 最初の問題", open: (page) => visit(page, `/#/play/${first.id}`) },
+  ...CHAPTERS.map((chapter) => ({ name: `レベル一覧 ${chapter}`, covers: ["route:levels"], open: (page: Page) => visit(page, `/#/levels/${chapter}`, EVERYTHING_OPEN) })),
+  { name: "手筋集", covers: ["route:techniques"], open: (page) => visit(page, "/#/techniques") },
+  { name: "今日の1問", covers: ["route:daily"], open: (page) => visit(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
+  { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visit(page, `/#/play/${first.id}`) },
   { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visit(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
-  { name: "設定", open: (page) => fromHome(page, "settings") },
+  { name: "設定", covers: ["SettingsDialog"], open: (page) => fromHome(page, "settings") },
   {
     name: "設定 Safari",
     open: async (page) => {
@@ -55,8 +65,8 @@ export const SCENES: Scene[] = [
       await expect(page.getByTestId("save-risk")).toBeVisible();
     },
   },
-  { name: "遊び方", open: (page) => fromHome(page, "rules") },
-  { name: "ねこ部屋", open: (page) => fromHome(page, "cat-room-open") },
+  { name: "遊び方", covers: ["RuleGuide"], open: (page) => fromHome(page, "rules") },
+  { name: "ねこ部屋", covers: ["CatRoom"], open: (page) => fromHome(page, "cat-room-open") },
   {
     name: "ねこ部屋 小物",
     open: async (page) => {
@@ -65,8 +75,8 @@ export const SCENES: Scene[] = [
     },
   },
   {
-    name: "新しくなったこと",
-    keepNotes: true,
+    name: "新しくなったこと", covers: ["WhatsNew"],
+    skip: { notes: false },
     open: async (page) => {
       await visit(page, "/#/");
       await expect(page.getByTestId("notes-close")).toBeVisible();
@@ -99,6 +109,28 @@ export const SCENES: Scene[] = [
       await placeSolution(page, byId(last));
       await finishCelebration(page);
       await expect(page.getByTestId("chapter-goal")).toBeVisible();
+    },
+  },
+  {
+    name: "手筋の紹介",
+    covers: ["TechniqueIntro"],
+    skip: { techniques: false },
+    open: async (page) => {
+      // The first puzzle that brings a technique with a lesson.
+      const id = LADDER.find((puzzleId) => newTechniques(byId(puzzleId), []).length > 0)!;
+      await visit(page, `/#/play/${id}`, EVERYTHING_OPEN);
+      await expect(page.getByTestId("technique-intro")).toBeVisible();
+    },
+  },
+  {
+    name: "集計のおたずね",
+    covers: ["StatsConsent"],
+    open: async (page) => {
+      // Asked only when the build has a stats site (playwright.config.ts gives the e2e build one),
+      // after a few clears, and never in an automated browser: this page plays a person.
+      await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
+      await visit(page, "/#/", saveWith(LADDER.slice(0, 10)));
+      await expect(page.getByTestId("stats-consent")).toBeVisible();
     },
   },
   {

@@ -15,7 +15,7 @@ type Violation = { id: string; help: string; nodes: { target: string[]; failureS
 
 for (const scene of SCENES) {
   test(`アクセシビリティの違反が無い ${scene.name}`, async ({ page }) => {
-    await skipIntros(page, { notes: !scene.keepNotes });
+    await skipIntros(page, scene.skip);
     await scene.open(page);
     await page.evaluate(() => document.fonts.ready);
     // Entrance animations fade in: jump finite ones to their end so colors are final.

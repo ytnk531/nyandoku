@@ -25,5 +25,9 @@ export default defineConfig({
     url: "http://127.0.0.1:4318",
     reuseExistingServer: false,
     timeout: 180_000,
+    // A stats site, so the settings row and the consent question are on screen in e2e as in
+    // production. Nothing is ever sent: the app counts nothing from an automated browser, and
+    // .invalid never resolves. A release build keeps its real site.
+    env: { VITE_STATS_SITE: process.env.VITE_STATS_SITE || "https://stats.invalid" },
   },
 });

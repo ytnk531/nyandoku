@@ -8,7 +8,7 @@ export const LATEST_NOTE_ID = RELEASE_NOTES.at(-1)!.id;
 /** Every technique that has a first-time lesson. Seen them all, and no lesson dialog blocks the board. */
 export const ALL_INTRO_TECHNIQUES: readonly string[] = INTRO_TECHNIQUES;
 
-type Skip = { rules?: boolean; notes?: boolean; techniques?: boolean };
+export type Skip = { rules?: boolean; notes?: boolean; techniques?: boolean };
 
 /** The localStorage entries that mark the first-run dialogs as already seen. */
 export function seenEntries({ rules = true, notes = true, techniques = true }: Skip = {}): Record<string, string> {

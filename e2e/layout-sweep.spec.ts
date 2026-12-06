@@ -22,7 +22,7 @@ for (const scene of SCENES) {
   test(`重なり・はみ出しが無い ${scene.name}`, async ({ page }, testInfo) => {
     // Open the scene once at the narrowest size, then widen the same page step by step.
     await page.setViewportSize(VIEWPORTS[0]!);
-    await skipIntros(page, { notes: !scene.keepNotes });
+    await skipIntros(page, scene.skip);
     await scene.open(page);
     await page.evaluate(() => document.fonts.ready);
     const found: string[] = [];
