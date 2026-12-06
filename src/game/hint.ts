@@ -1,4 +1,4 @@
-import { humanMovesAt, type HumanMove, type HumanTechnique, type MoveWhy } from "./human.ts";
+import { HUMAN_LABEL, humanMovesAt, type HumanMove, type HumanTechnique, type MoveWhy } from "./human.ts";
 import { paintFor } from "./palette.ts";
 import type { CellUser, Puzzle } from "./types.ts";
 
@@ -95,8 +95,14 @@ export function buildHint(puzzle: Puzzle, user: readonly CellUser[]): Hint | nul
     focus: [...new Set([...focusCells(puzzle, move.why), ...targets])],
     lookFocus: move.why ? focusCells(puzzle, subjectOnly(move.why)) : targets,
     look: words.look,
-    show: words.show,
+    show: `${words.show}${named(move.technique)}`,
   };
+}
+
+/** The technique's name after the reason, so a hint teaches the same words as 手筋集 and ひらめき. */
+function named(technique: HumanTechnique): string {
+  if (technique === "memo" || technique === "single") return "";
+  return `（${HUMAN_LABEL[technique]}）`;
 }
 
 /** Prefer the move that changes the most cells within the cheapest technique. */

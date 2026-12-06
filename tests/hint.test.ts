@@ -38,6 +38,13 @@ describe("hints", () => {
     expect(hint.look).not.toBe(hint.show);
   });
 
+  it("name the technique after the reason, in the same words as 手筋集", () => {
+    const puzzle = packs.find((p) => p.id === "normal-6")!;
+    const hint = buildHint(puzzle, Array(puzzle.size * puzzle.size).fill("empty"))!;
+    expect(hint.technique).toBe("lock");
+    expect(hint.show.endsWith("（1列そろい）")).toBe(true);
+  });
+
   it("fix mistakes first", () => {
     const puzzle = packs[0]!;
     const size = puzzle.size;
