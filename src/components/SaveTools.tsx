@@ -11,15 +11,15 @@ type SaveToolsProps = {
 export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
   const [mode, setMode] = useState<"idle" | "export" | "import">("idle");
   const [text, setText] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [imported, setImported] = useState(false);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(json);
-      setMessage("コピーしました。");
+      setMessage({ text: "コピーしました。", failed: false });
     } catch {
-      setMessage("コードを選んでコピーしてください。");
+      setMessage({ text: "コードを選んでコピーしてください。", failed: true });
     }
   }
 
@@ -35,7 +35,7 @@ export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
 
   async function load(raw: string) {
     const error = await onImport(raw);
-    setMessage(error ?? "読み込みました。");
+    setMessage(error ? { text: error, failed: true } : { text: "読み込みました。", failed: false });
     if (!error) {
       setMode("idle");
       setImported(true);
@@ -45,7 +45,7 @@ export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
   async function undo() {
     if (!onUndoImport) return;
     const error = await onUndoImport();
-    setMessage(error ?? "読み込む前のデータに戻しました。");
+    setMessage(error ? { text: error, failed: true } : { text: "読み込む前のデータに戻しました。", failed: false });
     if (!error) setImported(false);
   }
 
@@ -98,7 +98,14 @@ export function SaveTools({ json, onImport, onUndoImport }: SaveToolsProps) {
           </button>
         </div>
       ) : null}
-      {message ? <p className="text-xs font-bold text-[#23735a]">{message}</p> : null}
+      {/* Always in the page, so the result of a copy or an import is read out. A failure is red, not the green of success. */}
+      <div role="status">
+        {message ? (
+          <p data-testid="save-message" data-failed={message.failed} className={`text-xs font-bold ${message.failed ? "text-[#a33a4d]" : "text-[#23735a]"}`}>
+            {message.text}
+          </p>
+        ) : null}
+      </div>
       {imported && onUndoImport ? (
         // A wrong file should not cost the progress it replaced.
         <button type="button" data-testid="save-import-undo" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => void undo()}>
