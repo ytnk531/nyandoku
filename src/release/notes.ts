@@ -45,6 +45,7 @@ import ladderOrientationNote from "../../docs/release-notes/2026-12-07-ladder-or
 import hintNearNote from "../../docs/release-notes/2026-12-07-hint-near.json" with { type: "json" };
 import redoNote from "../../docs/release-notes/2026-12-07-redo.json" with { type: "json" };
 import wrongCatNote from "../../docs/release-notes/2026-12-07-wrong-cat.json" with { type: "json" };
+import resetConfirmNote from "../../docs/release-notes/2026-12-07-reset-confirm.json" with { type: "json" };
 import noTechniqueNamesNote from "../../docs/release-notes/2026-12-07-no-technique-names.json" with { type: "json" };
 import shorterIntroNote from "../../docs/release-notes/2026-12-07-shorter-intro.json" with { type: "json" };
 
@@ -103,6 +104,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   noTechniqueNamesNote,
   shorterIntroNote,
   wrongCatNote,
+  resetConfirmNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

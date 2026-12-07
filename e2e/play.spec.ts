@@ -526,7 +526,7 @@ test("ホームの手筋集で、手筋をまとめて読み返せる", async ({
   await expect(page.getByTestId("home-screen")).toBeVisible();
 });
 
-test("手を進めた盤のリセットは、もう一度押したときだけ盤を消す（間違えて押しても消えない）", async ({ page }) => {
+test("手を進めた盤のリセットは、確かめてから盤を消す（やめる・Escape では消えない）", async ({ page }) => {
   await autoMarkOff(page);
   const [id] = await emptyRun(page, 1);
   const cell = page.getByTestId(id!);
@@ -534,19 +534,27 @@ test("手を進めた盤のリセットは、もう一度押したときだけ�
   await expect(cell).toHaveAttribute("data-state", "mark");
 
   const reset = page.getByTestId("reset");
+  const dialog = page.getByRole("dialog", { name: "盤面をリセットしますか？" });
   await reset.click();
-  await expect(reset).toHaveAttribute("data-armed", "true");
-  await expect(reset).toHaveAccessibleName("もう一度押すとリセット");
-  await expect(page.getByTestId("status")).toHaveText("もう一度リセットを押すと、盤面を最初に戻します。");
+  await expect(dialog).toBeVisible();
+  await page.getByTestId("reset-cancel").click();
+  await expect(dialog).toHaveCount(0);
   await expect(cell).toHaveAttribute("data-state", "mark");
-  // Left alone, it calms down again and the board stays.
-  await expect(reset).not.toHaveAttribute("data-armed", "true", { timeout: 5000 });
+  await expect(reset).toBeFocused();
+
+  await reset.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await expect(cell).toHaveAttribute("data-state", "mark");
 
   await reset.click();
-  await reset.click();
+  await page.getByTestId("reset-confirm-yes").click();
+  await expect(dialog).toHaveCount(0);
   await expect(cell).toHaveAttribute("data-state", "empty");
-  await expect(reset).not.toHaveAttribute("data-armed", "true");
+  // An untouched board has nothing to lose: no question.
+  await reset.click();
+  await expect(dialog).toHaveCount(0);
   // 戻す and リセット are plain buttons; only ヒント switches on and off.
   await expect(reset).not.toHaveAttribute("aria-pressed");
   await expect(page.getByTestId("undo")).not.toHaveAttribute("aria-pressed");

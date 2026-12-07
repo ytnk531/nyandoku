@@ -117,6 +117,18 @@ export const SCENES: Scene[] = [
   { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visitPlay(page, `/#/play/${first.id}`) },
   { name: `プレイ いちばん大きい盤 ${largest.size}×${largest.size}`, open: (page) => visitPlay(page, `/#/play/${largest.id}`, EVERYTHING_OPEN) },
   { name: "プレイ 色に文字", open: (page) => visitPlay(page, `/#/play/${largest.id}`, saveWith(LADDER, { settings: { regionLetters: true } })) },
+  {
+    name: "プレイ リセットの確認",
+    covers: ["ResetConfirm"],
+    open: async (page) => {
+      await visitPlay(page, `/#/play/${first.id}`);
+      await page.locator("[data-cell='true'][data-state='empty']").first().click();
+      await expect(page.locator("[data-cell='true'][data-state='mark']").first()).toBeVisible();
+      await page.waitForTimeout(400);
+      await page.getByTestId("reset").click();
+      await expect(page.getByTestId("reset-confirm")).toBeVisible();
+    },
+  },
   { name: "設定", covers: ["SettingsDialog"], open: (page) => fromHome(page, "settings") },
   {
     name: "設定 書き出し",

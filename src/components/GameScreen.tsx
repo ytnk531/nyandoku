@@ -18,6 +18,7 @@ import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
 import { clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
+import { ResetConfirm } from "./ResetConfirm.tsx";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
@@ -762,27 +763,16 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setContinuedAt(rightCatCount(puzzle, placedCats(puzzle, userRef.current)));
   }
 
-  // リセット sits beside 戻す and cannot be undone: on a board with moves on it, the first press
-  // only asks, and a second press within a few seconds clears it.
-  const [resetArmed, setResetArmed] = useState(false);
-  const disarm = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (disarm.current !== null) window.clearTimeout(disarm.current);
-  }, []);
+  // リセット sits beside 戻す and cannot be undone: on a board with moves on it, it asks first
+  // (ResetConfirm). An untouched board has nothing to lose and resets at once.
+  const [confirmReset, setConfirmReset] = useState(false);
   function askReset() {
-    if (disarm.current !== null) window.clearTimeout(disarm.current);
-    disarm.current = null;
-    if (resetArmed || isStartingBoard(puzzle, userRef.current)) {
-      setResetArmed(false);
+    if (isStartingBoard(puzzle, userRef.current)) {
       reset();
       return;
     }
-    setResetArmed(true);
-    setStatus("もう一度リセットを押すと、盤面を最初に戻します。");
-    disarm.current = window.setTimeout(() => {
-      disarm.current = null;
-      setResetArmed(false);
-    }, RESET_CONFIRM_MS);
+    cancelPending();
+    setConfirmReset(true);
   }
 
   function reset() {
@@ -1048,7 +1038,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
               <RoundTool label="ヒント" testId="hint" toggle pressed={hintView !== null} nudge={stuck} onClick={hint}>
                 <Lightbulb className="h-6 w-6" />
               </RoundTool>
-              <RoundTool label={resetArmed ? "もう一度押すとリセット" : "リセット"} testId="reset" armed={resetArmed} onClick={askReset}>
+              <RoundTool label="リセット" testId="reset" onClick={askReset}>
                 <RotateCcw className="h-6 w-6" />
               </RoundTool>
             </div>
@@ -1065,6 +1055,15 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       <p className="sr-only" aria-live="polite" data-testid="announce">
         {report.solved ? status : hintView && !over ? (hintView.step === 1 ? `ヒント。${hintView.data.look} ${HINT_AGAIN}` : `ヒント。${hintView.data.show}`) : ""}
       </p>
+      {confirmReset ? (
+        <ResetConfirm
+          onCancel={() => setConfirmReset(false)}
+          onReset={() => {
+            setConfirmReset(false);
+            reset();
+          }}
+        />
+      ) : null}
       {hintView && !report.solved && !over ? (
         <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={putHintAway} />
       ) : null}
@@ -1178,7 +1177,6 @@ function RoundTool({
   toggle = false,
   pressed = false,
   nudge = false,
-  armed = false,
   idle = false,
   onClick,
   children,
@@ -1189,8 +1187,6 @@ function RoundTool({
   toggle?: boolean;
   pressed?: boolean;
   nudge?: boolean;
-  /** Waiting for a second press to confirm. */
-  armed?: boolean;
   /** Nothing to do right now (進む with no move taken back). Still focusable, so focus is not lost. */
   idle?: boolean;
   onClick: () => void;
@@ -1203,10 +1199,9 @@ function RoundTool({
       aria-pressed={toggle ? pressed : undefined}
       data-testid={testId}
       data-nudge={nudge ? "true" : undefined}
-      data-armed={armed ? "true" : undefined}
       aria-disabled={idle ? true : undefined}
       title={label}
-      className={`relative flex h-14 w-14 items-center justify-center rounded-full shadow-[0_6px_16px_rgba(120,80,60,0.12)] ${armed ? "bg-[#fff1ea] text-[#b84f33] ring-2 ring-[#b84f33]" : "bg-white text-[#8d5e4a]"} ${pressed ? "ring-2 ring-[#4bb5b3]" : ""} ${nudge ? "hint-nudge ring-2 ring-[#f2b84b]" : ""} ${idle ? "opacity-40 shadow-none" : ""}`}
+      className={`relative flex h-14 w-14 items-center justify-center rounded-full shadow-[0_6px_16px_rgba(120,80,60,0.12)] bg-white text-[#8d5e4a] ${pressed ? "ring-2 ring-[#4bb5b3]" : ""} ${nudge ? "hint-nudge ring-2 ring-[#f2b84b]" : ""} ${idle ? "opacity-40 shadow-none" : ""}`}
       onClick={onClick}
     >
       {children}
@@ -1369,7 +1364,6 @@ function useMatchMedia(query: string): boolean {
   );
 }
 
-const RESET_CONFIRM_MS = 3000;
 
 const HINT_AGAIN = "もう一度ヒントを押すと、答えのマスに枠が付きます。";
 
