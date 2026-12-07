@@ -145,6 +145,9 @@ function pushOnto(base: EntryState, baseRoute: Route, route: Route) {
 export function seedHistory(chapterOf: (id: string) => Chapter | null) {
   chapterLookup = chapterOf;
   installHistory();
+  // Debug pages (#/debug/…, e.g. the accessory contact sheet) are not app screens: leave
+  // their address alone instead of turning it into the home screen.
+  if (window.location.hash.startsWith("#/debug/")) return;
   const state = readState();
   if (state) {
     // Reloaded with a sheet open: the sheet is gone, so the entry is the screen's own now.
