@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 62">
+  <!-- Units: the cat sprite is 200 wide. The top edge hugs the chin like the collars. -->
+  <g stroke="#24170f" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M10 10 Q75 46 140 10 Q138 20 128 28 Q102 48 75 59 Q48 48 22 28 Q12 20 10 10 Z" fill="#5fa357"/>
+    <path d="M128 12 Q138 2 147 6 Q146 15 136 17 Z" fill="#5fa357"/>
+    <path d="M131 16 Q140 20 145 28 Q136 30 129 22 Z" fill="#5fa357"/>
+    <path d="M75 46 Q62 40 44 32" fill="none" stroke="#3f7a3a" stroke-width="2.4"/>
+    <path d="M75 46 Q88 40 106 32" fill="none" stroke="#3f7a3a" stroke-width="2.4"/>
+  </g>
+  <g fill="#f4f8ec">
+    <circle cx="52" cy="31" r="2.8"/><circle cx="75" cy="38" r="2.8"/><circle cx="98" cy="31" r="2.8"/>
+    <circle cx="64" cy="47" r="2.6"/><circle cx="86" cy="47" r="2.6"/><circle cx="75" cy="54" r="2.2"/>
+    <circle cx="32" cy="24" r="2.4"/><circle cx="118" cy="24" r="2.4"/>
+  </g>
+</svg>

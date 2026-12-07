@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { describe, expect, it } from "vitest";
-import { placeAccessory } from "../src/game/placement.ts";
+import { OVERFLOW, placeAccessory } from "../src/game/placement.ts";
 import { CATALOG } from "../src/game/catalog.ts";
 import { awardFor } from "../src/game/points.ts";
 import { buyAccessory, buyAvatar, isCleared, migrateSave, planLoad, recordClear, recordRating, SCHEMA_VERSION, type SaveFile } from "../src/storage.ts";
@@ -114,10 +114,13 @@ describe("save", () => {
 });
 
 describe("accessory box", () => {
-  it("keeps the straw hat inside the sprite", () => {
+  // Keeping it inside the sprite squeezed the hat to three quarters. It may rise into the room every cat container leaves.
+  it("lets the straw hat rise above the ears, within the room around the sprite", () => {
     const box = placeAccessory("straw-hat", "hachiware", "normal");
+    const room = OVERFLOW * 100;
     expect(box).toBeTruthy();
-    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y).toBeLessThan(0);
+    expect(box!.y).toBeGreaterThanOrEqual(-room - 0.01);
     expect(box!.y + box!.h).toBeLessThanOrEqual(100.01);
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.w).toBeLessThanOrEqual(100.01);

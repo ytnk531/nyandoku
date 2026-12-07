@@ -194,6 +194,17 @@ export const SCENES: Scene[] = [
     },
   },
   {
+    // Hat over the ears and collar under the chin reach past the cat: the preview must leave them room.
+    name: "ねこ部屋 小物 着けている",
+    open: async (page) => {
+      const accessories = { owned: ["straw-hat", "collar-blue-heart", "glasses"], equipped: { head: "straw-hat", face: "glasses", neck: "collar-blue-heart" } };
+      await visit(page, "/#/", saveWith(LADDER.slice(0, 3), { accessories }));
+      await page.getByTestId("cat-room-open").click();
+      await page.getByTestId("tab-style").click();
+      await expect(page.locator("[data-testid='style-preview'] [data-testid='accessory']")).toHaveCount(3);
+    },
+  },
+  {
     name: "新しくなったこと", covers: ["WhatsNew"],
     skip: { notes: false },
     open: async (page) => {

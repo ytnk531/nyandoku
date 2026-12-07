@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 56">
+  <!-- Units: the cat sprite is 200 wide. Lens centers are 72 apart, the eye span, so each lens rings an eye. -->
+  <g fill="none" stroke="#24170f" stroke-width="4.6">
+    <circle cx="34" cy="28" r="21"/>
+    <circle cx="106" cy="28" r="21"/>
+  </g>
+  <g fill="none" stroke="#24170f" stroke-width="4.2" stroke-linecap="round">
+    <path d="M55 25 Q70 17 85 25"/>
+    <path d="M13 24 L3 20"/>
+    <path d="M127 24 L137 20"/>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.8">
+    <path d="M22 18 Q26 13 32 12"/>
+    <path d="M94 18 Q98 13 104 12"/>
+  </g>
+</svg>

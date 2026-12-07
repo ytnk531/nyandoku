@@ -22,6 +22,8 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
   const [tab, setTab] = useState<"cats" | "style">("cats");
   const [pending, setPending] = useState<Pending | null>(null);
   const points = save.wallet.points;
+  // Tapping an item you don't have yet puts it on the preview cat, so you see it before spending points.
+  const trying = pending?.kind === "item" ? (ACCESSORIES.find((item) => item.id === pending.id) ?? null) : null;
 
   function ask(next: Pending) {
     setPending(next);
@@ -99,8 +101,9 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
         </div>
       ) : (
         <div className="mt-3">
-          <div data-testid="style-preview" className="mx-auto flex h-28 w-28 items-center justify-center overflow-hidden">
-            <CatFace className="h-28 w-28" sizes="112px" />
+          {/* Hats rise above the ears and collars hang under the chin (placement OVERFLOW): leave that room, never clip it. */}
+          <div data-testid="style-preview" data-trying={trying?.id} className="mx-auto flex h-36 w-36 items-center justify-center">
+            <CatFace className="h-28 w-28" sizes="112px" equipped={trying ? { ...save.accessories.equipped, [trying.slot]: trying.id } : undefined} />
           </div>
           <div data-testid="item-grid" className="mt-2 grid grid-cols-5 gap-1.5">
             {ACCESSORIES.map((item) => {
@@ -123,7 +126,7 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
                     ask({ kind: "item", id: item.id, name: item.name, price: item.price });
                   }}
                 >
-                  <img src={accessorySrc(item.id)} alt="" className={`h-9 w-9 object-contain ${owned ? "" : "brightness-0 opacity-70"}`} />
+                  <img src={accessorySrc(item.id)} alt="" className="h-9 w-full max-w-12 object-contain" />
                   <span className="text-[9px] font-bold text-[#6f5a53]">{SLOT_LABEL[item.slot]}</span>
                   <span className="text-[10px] font-black leading-tight">{owned ? (equipped ? "装備" : item.name) : item.price}</span>
                 </button>
@@ -135,6 +138,7 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
       </div>
       {pending ? (
         <div data-testid="avatar-confirm" className="mt-2 shrink-0 rounded-3xl bg-white p-3 shadow-[0_8px_24px_rgba(61,48,44,0.12)] ring-1 ring-[#f0e4dc]">
+          {pending.kind === "item" ? <p className="mb-1 text-xs font-bold text-[#6f5a53]">上のねこで試着中です。</p> : null}
           {points >= pending.price ? (
             <p className="text-sm font-black">{pending.name}を {pending.price} にくきゅうで解放します。</p>
           ) : (

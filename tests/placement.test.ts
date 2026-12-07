@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CAT_SPRITES } from "../src/components/cat-sprites.ts";
 import { ACCESSORIES } from "../src/game/accessories.ts";
 import { CATS } from "../src/game/avatars.ts";
-import { accessoryFit, anchorsFor, missingAnchors, placeAccessory } from "../src/game/placement.ts";
+import { OVERFLOW, accessoryFit, anchorsFor, missingAnchors, placeAccessory } from "../src/game/placement.ts";
 
-/** Geometry is checked in sprite pixels. A few pixels is the slack. */
+/** Geometry is checked in sprite pixels. A few pixels is the slack. What the art covers is in accessory-fit.test.ts. */
 const SPRITE = 128;
 const SLACK_PX = 4;
 
@@ -30,8 +30,9 @@ describe("accessory anchors", () => {
     expect(placeAccessory("not-real", "hachiware", "normal")).toBeNull();
   });
 
-  it("pins each item to its anchor and keeps it inside the cell", () => {
+  it("pins each item to its anchor at full size, within the room around the sprite", () => {
     const slack = (SLACK_PX / SPRITE) * 100;
+    const room = OVERFLOW * 100;
     for (const cat of CATS) {
       for (const sprite of CAT_SPRITES) {
         const anchors = anchorsFor(cat.id, sprite)!;
@@ -39,22 +40,17 @@ describe("accessory anchors", () => {
           const box = placeAccessory(item.id, cat.id, sprite);
           const label = `${cat.id} ${sprite} ${item.id}`;
           expect(box, label).not.toBeNull();
-          expect(box!.x, label).toBeGreaterThanOrEqual(-0.01);
-          expect(box!.y, label).toBeGreaterThanOrEqual(-0.01);
-          expect(box!.x + box!.w, label).toBeLessThanOrEqual(100.05);
-          expect(box!.y + box!.h, label).toBeLessThanOrEqual(100.05);
+          expect(box!.x, label).toBeGreaterThanOrEqual(-room - 0.01);
+          expect(box!.y, label).toBeGreaterThanOrEqual(-room - 0.01);
+          expect(box!.x + box!.w, label).toBeLessThanOrEqual(100 + room + 0.01);
+          expect(box!.y + box!.h, label).toBeLessThanOrEqual(100 + room + 0.01);
           const fit = accessoryFit(item.id)!;
-          if (fit.anchor === "headTop") {
-            expect(Math.abs(box!.y + box!.h - anchors.headTop.y * 100), label).toBeLessThanOrEqual(slack);
-          }
-          if (fit.anchor === "eyeCenter") {
-            expect(Math.abs(box!.x + box!.w / 2 - anchors.eyeCenter.x * 100), label).toBeLessThanOrEqual(slack);
-            expect(Math.abs(box!.y + box!.h / 2 - anchors.eyeCenter.y * 100), label).toBeLessThanOrEqual(slack);
-          }
-          if (fit.anchor === "neck") {
-            expect(Math.abs(box!.y - anchors.neck.y * 100), label).toBeLessThanOrEqual(slack);
-            expect(box!.y, label).toBeGreaterThan(anchors.eyeCenter.y * 100 + (8 / SPRITE) * 100);
-          }
+          const point = fit.anchor === "headTop" ? anchors.headTop : fit.anchor === "eyeCenter" ? anchors.eyeCenter : anchors.neck;
+          const span = fit.anchor === "headTop" ? anchors.headWidth : fit.anchor === "eyeCenter" ? anchors.eyeSpan : anchors.neckWidth;
+          // A straw hat once shrank to three quarters to fit the cell; art is never squeezed now.
+          expect(box!.w, label).toBeCloseTo(span * fit.widthScale * 100, 1);
+          expect(Math.abs(box!.y + box!.h * fit.pin - (point.y + (fit.drop ?? 0) * span) * 100), label).toBeLessThanOrEqual(slack);
+          expect(Math.abs(box!.x + box!.w / 2 - (point.x + (fit.shift ?? 0) * span) * 100), label).toBeLessThanOrEqual(slack);
         }
       }
     }

@@ -25,13 +25,19 @@ test.afterAll(() => {
 });
 
 test("アクセサリーのコンタクトシートが基準と一致する", async ({ browser }) => {
-  const page = await browser.newPage({ viewport: { width: 980, height: 800 }, deviceScaleFactor: 1 });
+  // Twice the size, one baseline per cat: a moved collar is a big share of one cat's image, where it was lost in
+  // the 1% slack of a single sheet for all seven. These images are also what a reviewer looks at
+  // (docs/accessory-review.md; tests/accessory-review.test.ts wants a row for each baseline).
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 });
   await page.goto("http://127.0.0.1:4319/#/debug/accessories");
-  const sheet = page.getByTestId("accessory-sheet");
-  await expect(sheet).toBeVisible();
+  await expect(page.getByTestId("accessory-sheet")).toBeVisible();
   await expect(page.getByTestId("accessory-cell")).toHaveCount(7 * 6 * 11);
-  await expect(sheet).toHaveScreenshot("accessory-contact.png", { maxDiffPixelRatio: 0.01 });
-  await page.screenshot({ path: artifactShot("accessories-sheet-page.png"), fullPage: true });
+  await page.evaluate(() => document.fonts.ready);
+  for (const section of await page.locator("section[data-cat]").all()) {
+    const cat = await section.getAttribute("data-cat");
+    await section.screenshot({ path: artifactShot(`accessories-${cat}.png`), scale: "device" });
+    await expect(section, `${cat}`).toHaveScreenshot(`accessory-${cat}.png`, { scale: "device", maxDiffPixelRatio: 0.002 });
+  }
   await page.close();
 });
 

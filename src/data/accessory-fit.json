@@ -1,12 +1,12 @@
 {
-  "glasses": { "anchor": "eyeCenter", "origin": "center", "widthScale": 1.72 },
-  "straw-hat": { "anchor": "headTop", "origin": "bottom", "widthScale": 0.96 },
-  "santa-hat": { "anchor": "headTop", "origin": "bottom", "widthScale": 0.82, "shift": -0.04 },
-  "crown": { "anchor": "headTop", "origin": "bottom", "widthScale": 0.5 },
-  "flower-crown": { "anchor": "headTop", "origin": "bottom", "widthScale": 0.86 },
-  "ribbon-pink": { "anchor": "headTop", "origin": "bottom", "widthScale": 0.46, "shift": 0.3 },
-  "collar-red-bell": { "anchor": "neck", "origin": "top", "widthScale": 1 },
-  "collar-blue-heart": { "anchor": "neck", "origin": "top", "widthScale": 1 },
-  "bandana-green": { "anchor": "neck", "origin": "top", "widthScale": 1.05 },
-  "bowtie-navy": { "anchor": "neck", "origin": "top", "widthScale": 0.62 }
+  "glasses": { "anchor": "eyeCenter", "pin": 0.5, "widthScale": 1.944 },
+  "straw-hat": { "anchor": "headTop", "pin": 0.84, "widthScale": 1.03, "drop": 0.1 },
+  "santa-hat": { "anchor": "headTop", "pin": 0.84, "widthScale": 0.95, "shift": -0.04, "drop": 0.11 },
+  "crown": { "anchor": "headTop", "pin": 0.95, "widthScale": 0.5, "drop": 0.07 },
+  "flower-crown": { "anchor": "headTop", "pin": 0.6, "widthScale": 1.0, "drop": 0.1 },
+  "ribbon-pink": { "anchor": "headTop", "pin": 0.6, "widthScale": 0.45, "shift": 0.28, "drop": 0.03 },
+  "collar-red-bell": { "anchor": "neck", "pin": 0.49, "widthScale": 1.16 },
+  "collar-blue-heart": { "anchor": "neck", "pin": 0.49, "widthScale": 1.16 },
+  "bandana-green": { "anchor": "neck", "pin": 0.47, "widthScale": 1.24 },
+  "bowtie-navy": { "anchor": "neck", "pin": 0.35, "widthScale": 0.58 }
 }

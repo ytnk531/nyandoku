@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 64">
+  <!-- Units: the cat sprite is 200 wide. The band hugs the chin; its middle meets the chin's bottom. -->
+  <g stroke="#24170f" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M5 8 Q70 44 135 8 Q138 15 133 22 Q70 58 7 22 Q2 15 5 8 Z" fill="#e0453f"/>
+    <path d="M14 15 Q70 46 126 15" fill="none" stroke="#f58f86" stroke-width="2.6" opacity="0.9"/>
+    <circle cx="70" cy="39" r="4.2" fill="#f2c14e"/>
+    <circle cx="70" cy="50" r="10" fill="#f6c845"/>
+    <path d="M61 48 H79" fill="none" stroke-width="2.4"/>
+    <path d="M70 53 V58" fill="none" stroke-width="2.6"/>
+  </g>
+  <circle cx="70" cy="54" r="2.2" fill="#24170f"/>
+  <path d="M64 45 Q66.5 42 70 41.5" fill="none" stroke="#fff6cf" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

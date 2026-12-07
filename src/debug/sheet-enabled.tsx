@@ -16,7 +16,7 @@ const MOOD: Record<CatSpriteName, CatMood> = {
   surprised: "startle",
 };
 
-/** Every cat, expression, and accessory on one page. Dev and staging only. */
+/** Every cat, expression, and accessory on one page. Dev and staging only. e2e/accessory-sheet.spec.ts snapshots it. */
 export function AccessoryDebug(): ReactNode {
   const columns = [...ACCESSORIES.map((item) => item.id), "combo"];
   return (
@@ -25,7 +25,7 @@ export function AccessoryDebug(): ReactNode {
       {CATS.map((cat) => (
         <section key={cat.id} className="mb-4" data-cat={cat.id}>
           <h2 className="mb-1 text-xs font-black">{cat.name}</h2>
-          <div className="grid gap-1" style={{ gridTemplateColumns: `4.5rem repeat(${columns.length}, 4.5rem)` }}>
+          <div className="grid gap-1" style={{ gridTemplateColumns: `4rem repeat(${columns.length}, 6rem)` }}>
             <div />
             {columns.map((id) => (
               <div key={id} className="truncate text-center text-[10px] font-bold text-[#7a635c]">
@@ -47,8 +47,9 @@ function Row({ cat, sprite, columns }: { cat: string; sprite: CatSpriteName; col
     <>
       <div className="flex items-center text-[10px] font-bold text-[#7a635c]">{sprite}</div>
       {columns.map((id) => (
-        <div key={id} className="relative h-[4.5rem] w-[4.5rem] overflow-hidden" data-testid="accessory-cell" data-cat={cat} data-sprite={sprite} data-item={id}>
-          <CatFace mood={MOOD[sprite]} avatar={cat} equipped={worn(id)} sizes="72px" className="h-full w-full" />
+        // Not clipped: the cat takes 70% so hats and collars have the OVERFLOW room every real screen gives them.
+        <div key={id} className="relative flex h-24 w-24 items-center justify-center bg-white" data-testid="accessory-cell" data-cat={cat} data-sprite={sprite} data-item={id}>
+          <CatFace mood={MOOD[sprite]} avatar={cat} equipped={worn(id)} sizes="72px" className="h-[70%] w-[70%]" />
         </div>
       ))}
     </>

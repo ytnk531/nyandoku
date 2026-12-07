@@ -15,38 +15,40 @@ const root = resolve(import.meta.dirname, "..");
 const SIZE = 128;
 
 export type Anchor = {
-  /** Top of the skull, between the ears. Hats sit with their bottom edge here. */
+  /** Top of the skull, between the ears (from the outline, not the eyes, so closed eyes don't move hats). */
   headTop: { x: number; y: number };
-  /** Skull width at that line, as a fraction of the sprite. */
+  /** Head width an eighth of the sprite below that line, across the ear bases. */
   headWidth: number;
   /** Midpoint between the eyes. Glasses are centered here. */
   eyeCenter: { x: number; y: number };
   /** Distance from the left eye center to the right eye center. */
   eyeSpan: number;
-  /** Top of the collar, just under the chin. */
+  /** Bottom of the chin, in the middle. Collars hug the jaw from here, so they never reach the mouth. */
   neck: { x: number; y: number };
+  /** Jaw width a tenth of the sprite above the chin. */
   neckWidth: number;
 };
 
-type Rgba = { data: Buffer; width: number; height: number };
+export type Rgba = { data: Buffer; width: number; height: number };
 
-function spritePath(cat: string, name: CatSpriteName): string {
+export function spritePath(cat: string, name: CatSpriteName): string {
   return cat === "hachiware"
     ? resolve(root, `public/cats/cat-${name}-${SIZE}.webp`)
     : resolve(root, `public/cats/${cat}/cat-${name}-${SIZE}.webp`);
 }
 
-async function load(path: string): Promise<Rgba> {
+export async function load(path: string): Promise<Rgba> {
   const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
 }
 
-function pixel(image: Rgba, x: number, y: number): [number, number, number, number] {
+export function pixel(image: Rgba, x: number, y: number): [number, number, number, number] {
   const i = (y * image.width + x) * 4;
   return [image.data[i]!, image.data[i + 1]!, image.data[i + 2]!, image.data[i + 3]!];
 }
 
-export function measure(image: Rgba): Anchor {
+/** Eyes are null when they could not be found (a closed eye on black fur): main() then borrows the open-eyed sprite's. */
+export function measure(image: Rgba): Anchor & { eyesFound: boolean } {
   const { width, height } = image;
   const minX: number[] = Array(height).fill(width);
   const maxX: number[] = Array(height).fill(-1);
@@ -76,6 +78,7 @@ export function measure(image: Rgba): Anchor {
       eyeSpan: 0.34,
       neck: { x: 0.5, y: 0.86 },
       neckWidth: 0.46,
+      eyesFound: false,
     };
   }
 
@@ -86,16 +89,34 @@ export function measure(image: Rgba): Anchor {
   const eyeY = eyes?.y ?? top + faceH * 0.42;
   const eyeSpan = eyes?.span ?? (right - left) * 0.38;
 
-  // The brim sits just above the eyes, so a hat covers the ears and not the face.
-  const headY = clampInt(Math.round(eyeY - faceH * 0.12), top + 1, Math.round(eyeY) - 2);
-  const headSpan = Math.max(8, maxX[headY]! - minX[headY]! + 1);
-  const headX = (minX[headY]! + maxX[headY]!) / 2;
+  // First solid run in the middle column: the forehead between the ears. A sleep bubble above is too short to count.
+  const centerX = Math.round(midX);
+  let headY = top;
+  for (let y = top; y < bottom - 10; y += 1) {
+    let solid = 0;
+    for (let k = 0; k < 10; k += 1) if (pixel(image, centerX, y + k)[3] >= 40) solid += 1;
+    if (solid === 10) {
+      headY = y;
+      break;
+    }
+  }
+  const earY = clampInt(Math.round(headY + height / 8), top + 1, bottom - 1);
+  const headSpan = Math.max(8, maxX[earY]! - minX[earY]! + 1);
+  const headX = (minX[earY]! + maxX[earY]!) / 2;
 
-  // Collar width follows the jaw, and the band starts below the mouth.
-  const jawY = clampInt(Math.round(top + faceH * 0.7), top + 1, bottom - 1);
-  const neckY = clampInt(jawY + Math.round(faceH * 0.08), jawY, bottom - 1);
-  const neckSpan = Math.max(8, (maxX[jawY]! - minX[jawY]! + 1) * 0.7);
+  // The sprites are heads without a body: a collar goes under the chin, never across the mouth.
+  const chinX = Math.round(midX);
+  let chinY = bottom;
+  for (let y = bottom; y > top; y -= 1) {
+    if (pixel(image, chinX, y)[3] >= 40) {
+      chinY = y;
+      break;
+    }
+  }
+  const jawY = clampInt(Math.round(chinY - height * 0.1), top + 1, chinY - 1);
+  const neckSpan = Math.max(8, maxX[jawY]! - minX[jawY]! + 1);
   const neckX = (minX[jawY]! + maxX[jawY]!) / 2;
+  const neckY = chinY + 1;
 
   const round = (value: number) => Math.round(value * 1000) / 1000;
   return {
@@ -105,91 +126,80 @@ export function measure(image: Rgba): Anchor {
     eyeSpan: round(eyeSpan / width),
     neck: { x: round(neckX / width), y: round(neckY / height) },
     neckWidth: round(neckSpan / width),
+    eyesFound: eyes != null,
   };
 }
 
-function findEyes(
-  image: Rgba,
-  top: number,
-  bottom: number,
-  left: number,
-  right: number,
-  midX: number,
-): { x: number; y: number; span: number } | null {
+/**
+ * Open eyes only. Each eye has a white catchlight with dark pupil on all four sides, which fur and whiskers
+ * never do; the colored iris pixels around it give the center. Closed eyes are not searched: main() uses the
+ * open-eyed sprite of the same cat, since every expression is drawn on the same head.
+ */
+function findEyes(image: Rgba, top: number, bottom: number, left: number, right: number, midX: number): { x: number; y: number; span: number } | null {
   const faceH = bottom - top + 1;
-  const y0 = top + Math.round(faceH * 0.26);
-  const y1 = top + Math.round(faceH * 0.52);
-  const leftXs: number[] = [];
-  const leftYs: number[] = [];
-  const rightXs: number[] = [];
-  const rightYs: number[] = [];
-  for (let y = y0; y <= y1; y += 1) {
-    for (let x = left; x <= right; x += 1) {
-      const [r, g, b, a] = pixel(image, x, y);
-      if (!isIris(r, g, b, a)) continue;
-      if (x < midX - 3) {
-        leftXs.push(x);
-        leftYs.push(y);
-      } else if (x > midX + 3) {
-        rightXs.push(x);
-        rightYs.push(y);
+  const y0 = top + Math.round(faceH * 0.36);
+  const y1 = top + Math.round(faceH * 0.72);
+  const eyes: { x: number; y: number }[] = [];
+  for (const side of [-1, 1]) {
+    const seeds: { x: number; y: number }[] = [];
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = left + 6; x <= right - 6; x += 1) {
+        if (Math.sign(x - midX) !== side || Math.abs(x - midX) < 4) continue;
+        if (luma(image, x, y) < 215) continue;
+        const dark = (dx: number, dy: number) => [1, 2, 3, 4, 5].some((k) => luma(image, x + dx * k, y + dy * k) < 50);
+        if (dark(-1, 0) && dark(1, 0) && dark(0, -1) && dark(0, 1)) seeds.push({ x, y });
       }
     }
+    if (seeds.length === 0) return null;
+    let center = { x: mean(seeds.map((p) => p.x)), y: mean(seeds.map((p) => p.y)) };
+    // The catchlight sits off-center; two passes over the iris ring find the middle of the eye.
+    for (const radius of [13, 11]) {
+      const ring = irisAround(image, center, radius);
+      if (ring.length < 20) return null;
+      center = { x: mean(ring.map((p) => p.x)), y: mean(ring.map((p) => p.y)) };
+    }
+    eyes.push(center);
   }
-  if (leftXs.length < 6 || rightXs.length < 6) return findClosedEyes(image, y0, y1, left, right, midX);
-  const lx = median(leftXs);
-  const ly = median(leftYs);
-  const rx = median(rightXs);
-  const ry = median(rightYs);
-  const span = rx - lx;
+  const [l, r] = eyes as [{ x: number; y: number }, { x: number; y: number }];
+  const span = r.x - l.x;
   const faceW = right - left;
-  if (span < faceW * 0.22 || span > faceW * 0.62) return findClosedEyes(image, y0, y1, left, right, midX);
-  return { x: (lx + rx) / 2, y: (ly + ry) / 2, span };
+  if (span < faceW * 0.22 || span > faceW * 0.62) return null;
+  return { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2, span };
 }
 
-/** Yellow, green, or blue iris. Pink ears and the nose are not eyes. */
+function irisAround(image: Rgba, center: { x: number; y: number }, radius: number): { x: number; y: number }[] {
+  const found: { x: number; y: number }[] = [];
+  for (let y = Math.round(center.y - radius); y <= center.y + radius; y += 1) {
+    for (let x = Math.round(center.x - radius); x <= center.x + radius; x += 1) {
+      if ((x - center.x) ** 2 + (y - center.y) ** 2 > radius * radius) continue;
+      if (x < 0 || y < 0 || x >= image.width || y >= image.height) continue;
+      const [r, g, b, a] = pixel(image, x, y);
+      if (isIris(r, g, b, a)) found.push({ x, y });
+    }
+  }
+  return found;
+}
+
+/** Yellow, green, or blue iris. Gray fur, pink ears, and the nose are not eyes. */
 function isIris(r: number, g: number, b: number, a: number): boolean {
   if (a < 180) return false;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  if (max - min < 40) return false;
-  const luma = 0.3 * r + 0.59 * g + 0.11 * b;
-  if (luma < 50 || luma > 230) return false;
+  if (Math.max(r, g, b) - Math.min(r, g, b) < 60) return false;
+  const value = 0.3 * r + 0.59 * g + 0.11 * b;
+  if (value < 60 || value > 230) return false;
   const pink = r > 160 && r > g + 25 && r > b + 25 && g < 170;
   return !pink;
 }
 
-/** A closed eye is a short dark stroke on each side, not the whole dark face. */
-function findClosedEyes(image: Rgba, y0: number, y1: number, left: number, right: number, midX: number): { x: number; y: number; span: number } | null {
-  const leftXs: number[] = [];
-  const leftYs: number[] = [];
-  const rightXs: number[] = [];
-  const rightYs: number[] = [];
-  for (let y = y0; y <= y1; y += 1) {
-    for (let x = left + 4; x <= right - 4; x += 1) {
-      const [r, g, b, a] = pixel(image, x, y);
-      if (a < 180) continue;
-      const luma = 0.3 * r + 0.59 * g + 0.11 * b;
-      if (luma > 70) continue;
-      const neighbors = [pixel(image, x - 2, y), pixel(image, x + 2, y)];
-      const lighter = neighbors.some((sample) => 0.3 * sample[0] + 0.59 * sample[1] + 0.11 * sample[2] > luma + 40);
-      if (!lighter) continue;
-      if (x < midX - 3) {
-        leftXs.push(x);
-        leftYs.push(y);
-      } else if (x > midX + 3) {
-        rightXs.push(x);
-        rightYs.push(y);
-      }
-    }
-  }
-  if (leftXs.length < 4 || rightXs.length < 4) return null;
-  const lx = median(leftXs);
-  const rx = median(rightXs);
-  const span = rx - lx;
-  const faceW = right - left;
-  if (span < faceW * 0.2 || span > faceW * 0.7) return null;
-  return { x: (lx + rx) / 2, y: (median(leftYs) + median(rightYs)) / 2, span };
+function luma(image: Rgba, x: number, y: number): number {
+  if (x < 0 || y < 0 || x >= image.width || y >= image.height) return 255;
+  const [r, g, b, a] = pixel(image, x, y);
+  // Outside the cat counts as light, so the dark outline next to it never looks like a pupil.
+  if (a < 128) return 255;
+  return 0.3 * r + 0.59 * g + 0.11 * b;
+}
+
+function mean(values: number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 function clampInt(value: number, min: number, max: number): number {
@@ -198,17 +208,18 @@ function clampInt(value: number, min: number, max: number): number {
   return value;
 }
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)]!;
-}
-
 async function main() {
   const anchors: Record<string, Anchor> = {};
   for (const cat of CATS) {
+    // Every expression of a cat is drawn on the same head, so an eye that can't be found uses the open-eyed one's place.
+    // Glasses stay put when the cat blinks, sleeps, or smiles with its eyes shut.
+    const open = measure(await load(spritePath(cat.id, "normal")));
+    if (!open.eyesFound) throw new Error(`${cat.id}: no open eyes in the normal sprite`);
     for (const name of CAT_SPRITES) {
-      const image = await load(spritePath(cat.id, name));
-      anchors[`${cat.id}:${name}`] = measure(image);
+      const { eyesFound: _found, ...found } = measure(await load(spritePath(cat.id, name)));
+      found.eyeCenter = open.eyeCenter;
+      found.eyeSpan = open.eyeSpan;
+      anchors[`${cat.id}:${name}`] = found;
     }
   }
   const out = resolve(root, "src/data/cat-anchors.json");

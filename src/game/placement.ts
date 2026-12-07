@@ -11,7 +11,9 @@ export type Anchors = {
   headWidth: number;
   eyeCenter: { x: number; y: number };
   eyeSpan: number;
+  /** Bottom of the chin, in the middle. Collars hug the jaw from here. */
   neck: { x: number; y: number };
+  /** Jaw width a little above the chin. */
   neckWidth: number;
 };
 
@@ -20,11 +22,20 @@ export type AnchorName = "headTop" | "eyeCenter" | "neck";
 /** Which point of the accessory art meets the anchor, and how wide it is relative to that anchor. */
 export type AccessoryFit = {
   anchor: AnchorName;
-  origin: "bottom" | "center" | "top";
+  /** Height in the art, from 0 (top edge) to 1 (bottom edge), that sits on the anchor. A hat's brim, a collar's band. */
+  pin: number;
   widthScale: number;
   /** Horizontal shift as a fraction of the anchor's width. Positive is to the right. */
   shift?: number;
+  /** Vertical shift as a fraction of the anchor's width. Positive is down. */
+  drop?: number;
 };
+
+/**
+ * How far art may reach past the sprite, as a fraction of it. A hat rises above the ears and a collar
+ * hangs under the chin; every place that draws a cat leaves this much room around the sprite.
+ */
+export const OVERFLOW = 0.16;
 
 export type PlacedBox = { x: number; y: number; w: number; h: number };
 
@@ -62,26 +73,25 @@ export function placeAccessory(id: string, avatar: string, sprite: string): Plac
   return { x: box.x * 100, y: box.y * 100, w: box.w * 100, h: box.h * 100 };
 }
 
-/** Fractions of the sprite, from 0 to 1. Shrinks around the anchor so the art stays inside the cell. */
+/** Fractions of the sprite. Shrinks around the anchor so the art stays within OVERFLOW of the sprite. */
 export function placeOnAnchors(fit: AccessoryFit, aspect: number, anchors: Anchors): PlacedBox {
   const point = fit.anchor === "headTop" ? anchors.headTop : fit.anchor === "eyeCenter" ? anchors.eyeCenter : anchors.neck;
   const span = fit.anchor === "headTop" ? anchors.headWidth : fit.anchor === "eyeCenter" ? anchors.eyeSpan : anchors.neckWidth;
+  const lo = -OVERFLOW;
+  const hi = 1 + OVERFLOW;
   let w = Math.max(0.02, span * fit.widthScale);
   let h = w * aspect;
-  const pinX = clamp(point.x + (fit.shift ?? 0) * span, 0, 1);
-  const pinY = clamp(point.y, 0, 1);
+  const pinX = clamp(point.x + (fit.shift ?? 0) * span, lo, hi);
+  const pinY = clamp(point.y + (fit.drop ?? 0) * span, lo, hi);
+  const pin = clamp(fit.pin, 0, 1);
   let scale = 1;
-  if (w > 1) scale = Math.min(scale, 1 / w);
-  if (h > 1) scale = Math.min(scale, 1 / h);
-  const roomY = fit.origin === "bottom" ? pinY : fit.origin === "top" ? 1 - pinY : Math.min(pinY, 1 - pinY) * 2;
-  if (h > 0 && roomY > 0) scale = Math.min(scale, roomY / h);
-  const roomX = Math.min(pinX, 1 - pinX) * 2;
-  if (w > 0 && roomX > 0) scale = Math.min(scale, roomX / w);
+  // Room above and below the pin, and to each side of it.
+  if (pin > 0) scale = Math.min(scale, (pinY - lo) / (h * pin));
+  if (pin < 1) scale = Math.min(scale, (hi - pinY) / (h * (1 - pin)));
+  scale = Math.min(scale, (Math.min(pinX - lo, hi - pinX) * 2) / w);
   w *= scale;
   h *= scale;
-  const x = clamp(pinX - w / 2, 0, Math.max(0, 1 - w));
-  const y = clamp(fit.origin === "bottom" ? pinY - h : fit.origin === "top" ? pinY : pinY - h / 2, 0, Math.max(0, 1 - h));
-  return { x, y, w, h };
+  return { x: pinX - w / 2, y: pinY - h * pin, w, h };
 }
 
 export function avatarIds(): AvatarId[] {

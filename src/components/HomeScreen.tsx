@@ -33,8 +33,9 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
   return (
     <main data-testid="home-screen" className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
       <div className="flex flex-col items-center">
-        {/* The save notice takes the room of a smaller cat, so home still fits a 720px-tall window. */}
-        <CatFace mood="smile" className={kept ? "h-20 w-20 [@media(max-height:700px)]:h-12 [@media(max-height:700px)]:w-12" : "h-12 w-12 [@media(max-height:700px)]:hidden"} sizes="80px" />
+        {/* The save notice takes the room of a smaller cat, so home still fits a 720px-tall window. The margin is
+            the room a collar hangs below the chin (placement OVERFLOW, 16% of the cat). */}
+        <CatFace mood="smile" className={kept ? "mb-3 h-20 w-20 [@media(max-height:700px)]:mb-2 [@media(max-height:700px)]:h-12 [@media(max-height:700px)]:w-12" : "mb-2 h-12 w-12 [@media(max-height:700px)]:hidden"} sizes="80px" />
         <h1 className={`mt-1 font-black tracking-wide ${kept ? "text-3xl [@media(max-height:700px)]:text-2xl" : "text-2xl"}`}>にゃんどく</h1>
       </div>
       <SaveTrouble short className="mt-1.5" />

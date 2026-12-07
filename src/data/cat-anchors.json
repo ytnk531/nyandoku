@@ -2,715 +2,715 @@
   "hachiware:normal": {
     "headTop": {
       "x": 0.496,
-      "y": 0.359
+      "y": 0.242
     },
     "headWidth": 0.766,
     "eyeCenter": {
       "x": 0.496,
-      "y": 0.462
+      "y": 0.616
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.367,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.961
     },
     "neckWidth": 0.602
   },
   "hachiware:smile": {
     "headTop": {
       "x": 0.5,
-      "y": 0.359
+      "y": 0.242
     },
     "headWidth": 0.758,
     "eyeCenter": {
       "x": 0.496,
-      "y": 0.462
+      "y": 0.616
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.367,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.609
   },
   "hachiware:sleep": {
     "headTop": {
       "x": 0.496,
-      "y": 0.289
-    },
-    "headWidth": 0.766,
-    "eyeCenter": {
-      "x": 0.496,
-      "y": 0.404
-    },
-    "eyeSpan": 0.318,
-    "neck": {
-      "x": 0.496,
-      "y": 0.75
-    },
-    "neckWidth": 0.536
-  },
-  "hachiware:worried": {
-    "headTop": {
-      "x": 0.492,
-      "y": 0.344
-    },
-    "headWidth": 0.758,
-    "eyeCenter": {
-      "x": 0.496,
-      "y": 0.45
-    },
-    "eyeSpan": 0.324,
-    "neck": {
-      "x": 0.496,
-      "y": 0.766
-    },
-    "neckWidth": 0.602
-  },
-  "hachiware:blink": {
-    "headTop": {
-      "x": 0.5,
-      "y": 0.352
-    },
-    "headWidth": 0.758,
-    "eyeCenter": {
-      "x": 0.5,
-      "y": 0.458
-    },
-    "eyeSpan": 0.321,
-    "neck": {
-      "x": 0.5,
-      "y": 0.773
-    },
-    "neckWidth": 0.596
-  },
-  "hachiware:surprised": {
-    "headTop": {
-      "x": 0.496,
-      "y": 0.359
+      "y": 0.25
     },
     "headWidth": 0.75,
     "eyeCenter": {
       "x": 0.496,
-      "y": 0.462
+      "y": 0.616
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.367,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.591
+    "neckWidth": 0.609
   },
-  "chatora:normal": {
+  "hachiware:worried": {
     "headTop": {
       "x": 0.496,
-      "y": 0.359
+      "y": 0.227
     },
     "headWidth": 0.766,
     "eyeCenter": {
       "x": 0.496,
-      "y": 0.462
+      "y": 0.616
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.367,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.953
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.609
   },
-  "chatora:smile": {
-    "headTop": {
-      "x": 0.496,
-      "y": 0.359
-    },
-    "headWidth": 0.766,
-    "eyeCenter": {
-      "x": 0.496,
-      "y": 0.462
-    },
-    "eyeSpan": 0.324,
-    "neck": {
-      "x": 0.496,
-      "y": 0.773
-    },
-    "neckWidth": 0.602
-  },
-  "chatora:sleep": {
-    "headTop": {
-      "x": 0.496,
-      "y": 0.289
-    },
-    "headWidth": 0.766,
-    "eyeCenter": {
-      "x": 0.5,
-      "y": 0.407
-    },
-    "eyeSpan": 0.321,
-    "neck": {
-      "x": 0.5,
-      "y": 0.758
-    },
-    "neckWidth": 0.541
-  },
-  "chatora:worried": {
+  "hachiware:blink": {
     "headTop": {
       "x": 0.5,
-      "y": 0.352
+      "y": 0.234
     },
     "headWidth": 0.758,
     "eyeCenter": {
       "x": 0.496,
-      "y": 0.453
+      "y": 0.616
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.367,
+    "neck": {
+      "x": 0.504,
+      "y": 0.961
+    },
+    "neckWidth": 0.609
+  },
+  "hachiware:surprised": {
+    "headTop": {
+      "x": 0.496,
+      "y": 0.242
+    },
+    "headWidth": 0.75,
+    "eyeCenter": {
+      "x": 0.496,
+      "y": 0.616
+    },
+    "eyeSpan": 0.367,
     "neck": {
       "x": 0.496,
-      "y": 0.766
+      "y": 0.961
+    },
+    "neckWidth": 0.609
+  },
+  "chatora:normal": {
+    "headTop": {
+      "x": 0.496,
+      "y": 0.242
+    },
+    "headWidth": 0.766,
+    "eyeCenter": {
+      "x": 0.506,
+      "y": 0.628
+    },
+    "eyeSpan": 0.338,
+    "neck": {
+      "x": 0.5,
+      "y": 0.961
+    },
+    "neckWidth": 0.617
+  },
+  "chatora:smile": {
+    "headTop": {
+      "x": 0.496,
+      "y": 0.242
+    },
+    "headWidth": 0.766,
+    "eyeCenter": {
+      "x": 0.506,
+      "y": 0.628
+    },
+    "eyeSpan": 0.338,
+    "neck": {
+      "x": 0.496,
+      "y": 0.961
+    },
+    "neckWidth": 0.609
+  },
+  "chatora:sleep": {
+    "headTop": {
+      "x": 0.496,
+      "y": 0.25
+    },
+    "headWidth": 0.75,
+    "eyeCenter": {
+      "x": 0.506,
+      "y": 0.628
+    },
+    "eyeSpan": 0.338,
+    "neck": {
+      "x": 0.5,
+      "y": 0.969
+    },
+    "neckWidth": 0.602
+  },
+  "chatora:worried": {
+    "headTop": {
+      "x": 0.5,
+      "y": 0.227
+    },
+    "headWidth": 0.758,
+    "eyeCenter": {
+      "x": 0.506,
+      "y": 0.628
+    },
+    "eyeSpan": 0.338,
+    "neck": {
+      "x": 0.5,
+      "y": 0.961
     },
     "neckWidth": 0.602
   },
   "chatora:blink": {
     "headTop": {
       "x": 0.5,
-      "y": 0.352
+      "y": 0.227
     },
     "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.458
+      "x": 0.506,
+      "y": 0.628
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.338,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.961
     },
     "neckWidth": 0.602
   },
   "chatora:surprised": {
     "headTop": {
       "x": 0.496,
-      "y": 0.352
+      "y": 0.234
     },
     "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.458
+      "x": 0.506,
+      "y": 0.628
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.338,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.961
     },
-    "neckWidth": 0.591
+    "neckWidth": 0.602
   },
   "mike:normal": {
     "headTop": {
       "x": 0.496,
-      "y": 0.352
+      "y": 0.227
     },
     "headWidth": 0.766,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.458
+      "x": 0.497,
+      "y": 0.611
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.365,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.609
   },
   "mike:smile": {
     "headTop": {
-      "x": 0.496,
-      "y": 0.352
+      "x": 0.5,
+      "y": 0.234
     },
-    "headWidth": 0.766,
+    "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.458
+      "x": 0.497,
+      "y": 0.611
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.365,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.609
   },
   "mike:sleep": {
     "headTop": {
       "x": 0.496,
-      "y": 0.289
+      "y": 0.234
     },
-    "headWidth": 0.766,
+    "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.404
+      "x": 0.497,
+      "y": 0.611
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.365,
     "neck": {
       "x": 0.496,
-      "y": 0.75
+      "y": 0.961
     },
-    "neckWidth": 0.536
+    "neckWidth": 0.609
   },
   "mike:worried": {
     "headTop": {
       "x": 0.496,
-      "y": 0.336
+      "y": 0.211
     },
     "headWidth": 0.766,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.444
+      "x": 0.497,
+      "y": 0.611
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.365,
     "neck": {
       "x": 0.496,
-      "y": 0.766
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.594
   },
   "mike:blink": {
     "headTop": {
       "x": 0.5,
-      "y": 0.344
+      "y": 0.219
     },
     "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.5,
-      "y": 0.449
+      "x": 0.497,
+      "y": 0.611
     },
-    "eyeSpan": 0.321,
+    "eyeSpan": 0.365,
     "neck": {
-      "x": 0.496,
-      "y": 0.766
+      "x": 0.5,
+      "y": 0.961
     },
-    "neckWidth": 0.591
+    "neckWidth": 0.602
   },
   "mike:surprised": {
     "headTop": {
       "x": 0.496,
-      "y": 0.352
+      "y": 0.227
     },
     "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.453
+      "x": 0.497,
+      "y": 0.611
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.365,
     "neck": {
       "x": 0.5,
-      "y": 0.766
+      "y": 0.961
     },
-    "neckWidth": 0.585
+    "neckWidth": 0.602
   },
   "kuro:normal": {
     "headTop": {
       "x": 0.496,
-      "y": 0.445
-    },
-    "headWidth": 0.734,
-    "eyeCenter": {
-      "x": 0.496,
-      "y": 0.547
-    },
-    "eyeSpan": 0.336,
-    "neck": {
-      "x": 0.496,
-      "y": 0.773
-    },
-    "neckWidth": 0.602
-  },
-  "kuro:smile": {
-    "headTop": {
-      "x": 0.496,
-      "y": 0.359
+      "y": 0.242
     },
     "headWidth": 0.766,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.462
+      "x": 0.494,
+      "y": 0.613
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.353,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.609
+  },
+  "kuro:smile": {
+    "headTop": {
+      "x": 0.5,
+      "y": 0.242
+    },
+    "headWidth": 0.758,
+    "eyeCenter": {
+      "x": 0.494,
+      "y": 0.613
+    },
+    "eyeSpan": 0.353,
+    "neck": {
+      "x": 0.496,
+      "y": 0.961
+    },
+    "neckWidth": 0.609
   },
   "kuro:sleep": {
     "headTop": {
       "x": 0.496,
-      "y": 0.289
+      "y": 0.242
     },
-    "headWidth": 0.766,
+    "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.404
+      "x": 0.494,
+      "y": 0.613
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.353,
     "neck": {
       "x": 0.496,
-      "y": 0.75
+      "y": 0.961
     },
-    "neckWidth": 0.536
+    "neckWidth": 0.609
   },
   "kuro:worried": {
     "headTop": {
       "x": 0.496,
-      "y": 0.43
+      "y": 0.219
     },
-    "headWidth": 0.734,
+    "headWidth": 0.766,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.539
+      "x": 0.494,
+      "y": 0.613
     },
-    "eyeSpan": 0.336,
+    "eyeSpan": 0.353,
     "neck": {
       "x": 0.496,
-      "y": 0.766
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.594
   },
   "kuro:blink": {
     "headTop": {
       "x": 0.5,
-      "y": 0.352
+      "y": 0.227
     },
     "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.5,
-      "y": 0.453
+      "x": 0.494,
+      "y": 0.613
     },
-    "eyeSpan": 0.321,
+    "eyeSpan": 0.353,
     "neck": {
       "x": 0.5,
-      "y": 0.766
+      "y": 0.961
     },
-    "neckWidth": 0.596
+    "neckWidth": 0.602
   },
   "kuro:surprised": {
     "headTop": {
       "x": 0.496,
-      "y": 0.445
+      "y": 0.234
     },
-    "headWidth": 0.719,
+    "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.5,
-      "y": 0.547
+      "x": 0.494,
+      "y": 0.613
     },
-    "eyeSpan": 0.328,
+    "eyeSpan": 0.353,
     "neck": {
       "x": 0.5,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.596
+    "neckWidth": 0.602
   },
   "siamese:normal": {
     "headTop": {
       "x": 0.496,
-      "y": 0.328
+      "y": 0.234
     },
     "headWidth": 0.766,
     "eyeCenter": {
-      "x": 0.488,
-      "y": 0.434
+      "x": 0.498,
+      "y": 0.613
     },
-    "eyeSpan": 0.445,
+    "eyeSpan": 0.361,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.617
   },
   "siamese:smile": {
     "headTop": {
       "x": 0.496,
-      "y": 0.352
+      "y": 0.234
     },
     "headWidth": 0.766,
     "eyeCenter": {
-      "x": 0.492,
-      "y": 0.458
+      "x": 0.498,
+      "y": 0.613
     },
-    "eyeSpan": 0.321,
+    "eyeSpan": 0.361,
     "neck": {
-      "x": 0.492,
-      "y": 0.773
+      "x": 0.496,
+      "y": 0.961
     },
-    "neckWidth": 0.596
+    "neckWidth": 0.609
   },
   "siamese:sleep": {
     "headTop": {
       "x": 0.496,
-      "y": 0.289
+      "y": 0.242
     },
-    "headWidth": 0.766,
+    "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.407
+      "x": 0.498,
+      "y": 0.613
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.361,
     "neck": {
-      "x": 0.496,
-      "y": 0.758
+      "x": 0.5,
+      "y": 0.969
     },
-    "neckWidth": 0.536
+    "neckWidth": 0.602
   },
   "siamese:worried": {
     "headTop": {
-      "x": 0.496,
-      "y": 0.336
+      "x": 0.5,
+      "y": 0.219
     },
-    "headWidth": 0.766,
+    "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.5,
-      "y": 0.444
+      "x": 0.498,
+      "y": 0.613
     },
-    "eyeSpan": 0.321,
+    "eyeSpan": 0.361,
     "neck": {
-      "x": 0.5,
-      "y": 0.766
+      "x": 0.504,
+      "y": 0.961
     },
-    "neckWidth": 0.596
+    "neckWidth": 0.609
   },
   "siamese:blink": {
     "headTop": {
       "x": 0.496,
-      "y": 0.359
+      "y": 0.242
     },
     "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.461
+      "x": 0.498,
+      "y": 0.613
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.361,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.969
     },
-    "neckWidth": 0.591
+    "neckWidth": 0.602
   },
   "siamese:surprised": {
     "headTop": {
       "x": 0.496,
-      "y": 0.32
+      "y": 0.234
     },
-    "headWidth": 0.766,
+    "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.488,
-      "y": 0.426
+      "x": 0.498,
+      "y": 0.613
     },
-    "eyeSpan": 0.445,
+    "eyeSpan": 0.361,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.961
     },
-    "neckWidth": 0.591
+    "neckWidth": 0.602
   },
   "sabatora:normal": {
     "headTop": {
       "x": 0.496,
-      "y": 0.359
+      "y": 0.242
     },
     "headWidth": 0.766,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.462
+      "x": 0.495,
+      "y": 0.618
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.372,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.609
   },
   "sabatora:smile": {
     "headTop": {
-      "x": 0.496,
-      "y": 0.359
-    },
-    "headWidth": 0.766,
-    "eyeCenter": {
-      "x": 0.496,
-      "y": 0.462
-    },
-    "eyeSpan": 0.324,
-    "neck": {
-      "x": 0.496,
-      "y": 0.773
-    },
-    "neckWidth": 0.602
-  },
-  "sabatora:sleep": {
-    "headTop": {
-      "x": 0.496,
-      "y": 0.289
-    },
-    "headWidth": 0.766,
-    "eyeCenter": {
       "x": 0.5,
-      "y": 0.407
-    },
-    "eyeSpan": 0.321,
-    "neck": {
-      "x": 0.496,
-      "y": 0.758
-    },
-    "neckWidth": 0.536
-  },
-  "sabatora:worried": {
-    "headTop": {
-      "x": 0.5,
-      "y": 0.352
+      "y": 0.242
     },
     "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.453
+      "x": 0.495,
+      "y": 0.618
     },
-    "eyeSpan": 0.324,
+    "eyeSpan": 0.372,
     "neck": {
+      "x": 0.5,
+      "y": 0.961
+    },
+    "neckWidth": 0.617
+  },
+  "sabatora:sleep": {
+    "headTop": {
+      "x": 0.5,
+      "y": 0.25
+    },
+    "headWidth": 0.758,
+    "eyeCenter": {
+      "x": 0.495,
+      "y": 0.618
+    },
+    "eyeSpan": 0.372,
+    "neck": {
+      "x": 0.5,
+      "y": 0.969
+    },
+    "neckWidth": 0.602
+  },
+  "sabatora:worried": {
+    "headTop": {
       "x": 0.496,
-      "y": 0.766
+      "y": 0.219
+    },
+    "headWidth": 0.766,
+    "eyeCenter": {
+      "x": 0.495,
+      "y": 0.618
+    },
+    "eyeSpan": 0.372,
+    "neck": {
+      "x": 0.5,
+      "y": 0.961
     },
     "neckWidth": 0.602
   },
   "sabatora:blink": {
     "headTop": {
       "x": 0.5,
-      "y": 0.367
+      "y": 0.25
     },
     "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.5,
-      "y": 0.47
+      "x": 0.495,
+      "y": 0.618
     },
-    "eyeSpan": 0.321,
+    "eyeSpan": 0.372,
     "neck": {
       "x": 0.5,
-      "y": 0.781
+      "y": 0.969
     },
-    "neckWidth": 0.596
+    "neckWidth": 0.602
   },
   "sabatora:surprised": {
     "headTop": {
       "x": 0.496,
-      "y": 0.352
+      "y": 0.234
     },
     "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.496,
-      "y": 0.458
+      "x": 0.495,
+      "y": 0.618
     },
-    "eyeSpan": 0.318,
+    "eyeSpan": 0.372,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.961
     },
-    "neckWidth": 0.591
+    "neckWidth": 0.602
   },
   "blue:normal": {
     "headTop": {
       "x": 0.496,
-      "y": 0.336
+      "y": 0.242
     },
     "headWidth": 0.766,
     "eyeCenter": {
       "x": 0.496,
-      "y": 0.438
+      "y": 0.618
     },
-    "eyeSpan": 0.32,
+    "eyeSpan": 0.364,
     "neck": {
-      "x": 0.496,
-      "y": 0.773
+      "x": 0.5,
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.617
   },
   "blue:smile": {
     "headTop": {
-      "x": 0.496,
-      "y": 0.344
+      "x": 0.5,
+      "y": 0.242
     },
-    "headWidth": 0.766,
+    "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.492,
-      "y": 0.445
+      "x": 0.496,
+      "y": 0.618
     },
-    "eyeSpan": 0.328,
+    "eyeSpan": 0.364,
     "neck": {
       "x": 0.496,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.602
+    "neckWidth": 0.609
   },
   "blue:sleep": {
     "headTop": {
       "x": 0.496,
-      "y": 0.297
+      "y": 0.25
     },
-    "headWidth": 0.766,
+    "headWidth": 0.75,
     "eyeCenter": {
       "x": 0.496,
-      "y": 0.41
+      "y": 0.618
     },
-    "eyeSpan": 0.305,
+    "eyeSpan": 0.364,
     "neck": {
       "x": 0.496,
-      "y": 0.75
+      "y": 0.961
     },
-    "neckWidth": 0.536
+    "neckWidth": 0.609
   },
   "blue:worried": {
     "headTop": {
-      "x": 0.496,
-      "y": 0.305
-    },
-    "headWidth": 0.766,
-    "eyeCenter": {
       "x": 0.5,
-      "y": 0.414
+      "y": 0.219
     },
-    "eyeSpan": 0.344,
-    "neck": {
+    "headWidth": 0.758,
+    "eyeCenter": {
       "x": 0.496,
-      "y": 0.766
+      "y": 0.618
+    },
+    "eyeSpan": 0.364,
+    "neck": {
+      "x": 0.5,
+      "y": 0.961
     },
     "neckWidth": 0.602
   },
   "blue:blink": {
     "headTop": {
       "x": 0.5,
-      "y": 0.336
+      "y": 0.227
     },
     "headWidth": 0.758,
     "eyeCenter": {
-      "x": 0.5,
-      "y": 0.438
+      "x": 0.496,
+      "y": 0.618
     },
-    "eyeSpan": 0.344,
+    "eyeSpan": 0.364,
     "neck": {
-      "x": 0.5,
-      "y": 0.766
+      "x": 0.504,
+      "y": 0.961
     },
-    "neckWidth": 0.596
+    "neckWidth": 0.609
   },
   "blue:surprised": {
     "headTop": {
-      "x": 0.5,
-      "y": 0.336
+      "x": 0.496,
+      "y": 0.234
     },
-    "headWidth": 0.758,
+    "headWidth": 0.75,
     "eyeCenter": {
-      "x": 0.5,
-      "y": 0.438
+      "x": 0.496,
+      "y": 0.618
     },
-    "eyeSpan": 0.328,
+    "eyeSpan": 0.364,
     "neck": {
       "x": 0.5,
-      "y": 0.773
+      "y": 0.961
     },
-    "neckWidth": 0.596
+    "neckWidth": 0.602
   }
 }

@@ -1,12 +1,42 @@
 {
-  "collar-red-bell": { "pixelWidth": 196, "pixelHeight": 102 },
-  "collar-blue-heart": { "pixelWidth": 189, "pixelHeight": 105 },
-  "ribbon-pink": { "pixelWidth": 212, "pixelHeight": 133 },
-  "santa-hat": { "pixelWidth": 199, "pixelHeight": 143 },
-  "crown": { "pixelWidth": 141, "pixelHeight": 103 },
-  "glasses": { "pixelWidth": 207, "pixelHeight": 93 },
-  "bandana-green": { "pixelWidth": 256, "pixelHeight": 138 },
-  "flower-crown": { "pixelWidth": 211, "pixelHeight": 121 },
-  "bowtie-navy": { "pixelWidth": 177, "pixelHeight": 103 },
-  "straw-hat": { "pixelWidth": 206, "pixelHeight": 134 }
+  "collar-red-bell": {
+    "pixelWidth": 256,
+    "pixelHeight": 117
+  },
+  "ribbon-pink": {
+    "pixelWidth": 212,
+    "pixelHeight": 133
+  },
+  "collar-blue-heart": {
+    "pixelWidth": 256,
+    "pixelHeight": 117
+  },
+  "bandana-green": {
+    "pixelWidth": 256,
+    "pixelHeight": 106
+  },
+  "glasses": {
+    "pixelWidth": 256,
+    "pixelHeight": 102
+  },
+  "bowtie-navy": {
+    "pixelWidth": 177,
+    "pixelHeight": 103
+  },
+  "flower-crown": {
+    "pixelWidth": 211,
+    "pixelHeight": 121
+  },
+  "straw-hat": {
+    "pixelWidth": 206,
+    "pixelHeight": 134
+  },
+  "santa-hat": {
+    "pixelWidth": 199,
+    "pixelHeight": 143
+  },
+  "crown": {
+    "pixelWidth": 141,
+    "pixelHeight": 103
+  }
 }

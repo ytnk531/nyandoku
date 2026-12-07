@@ -980,7 +980,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                     <div data-testid="game-over" data-layout-layer className="absolute inset-0 z-10 flex flex-col overflow-y-auto [container-type:size] bg-[#3d302c]/20 p-2">
                       {/* m-auto centers the card, and when it is taller than the board (very large text) the overlay scrolls instead of cutting it. */}
                       <div data-testid="game-over-card" className="clear-banner m-auto w-full max-w-[15rem] shrink-0 rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
-                        <CatFace mood="worry" className="mx-auto h-16 w-16" sizes="64px" />
+                        {/* mb: room for a collar under the chin (placement OVERFLOW). */}
+                        <CatFace mood="worry" className="mx-auto mb-2.5 h-16 w-16" sizes="64px" />
                         <h2 className="mt-1 text-2xl font-black leading-none [overflow-wrap:anywhere]">ゲームオーバー</h2>
                         <p className="mt-1.5 text-xs font-bold text-[#8d5e4a]">盤面はそのまま残っています</p>
                         <div className="mt-2.5 grid gap-2">
@@ -1000,7 +1001,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                   {showBanner ? (
                     <div data-testid="win-screen" data-layout-layer className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#3d302c]/20 p-2">
                       <div data-testid="clear-banner" className="clear-banner pointer-events-none w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
-                        <CatFace mood="smile" className="mx-auto h-14 w-14" sizes="56px" />
+                        <CatFace mood="smile" className="mx-auto mb-2 h-14 w-14" sizes="56px" />
                         <h2 className="mt-1 text-3xl font-black whitespace-nowrap leading-none">クリア！</h2>
                         {gained > 0 ? (
                           <p className="mt-1 text-lg font-black text-[#b84f33]" data-testid="awarded-points">
