@@ -22,6 +22,21 @@ test("正解と違うねこは残らず、汗は出ない", async ({ page }) => 
   await expect(page.getByTestId("status")).toContainText("煮干しが1つ減りました");
 });
 
+test("違うねこを置くと、驚いたねこが赤い枠で一瞬出てから×になり、知らせの文が赤くなる", async ({ page }) => {
+  const id = wrongCell(puzzle);
+  await touchTap(page, id, 2);
+  const flash = page.getByTestId(id).getByTestId("wrong-cat");
+  await expect(flash).toBeVisible();
+  await expect(flash.getByTestId("cat-sprite")).toHaveAttribute("data-sprite", /.+/);
+  await expect(page.getByTestId("status")).toHaveAttribute("data-tone", "miss");
+  // Then only the × is left; the red status stays until the next move.
+  await expect(flash).toHaveCount(0);
+  await expect(page.getByTestId(id)).toHaveAttribute("data-state", "mark");
+  await expect(page.getByTestId("status")).toHaveAttribute("data-tone", "miss");
+  await touchTap(page, id, 1);
+  await expect(page.getByTestId("status")).not.toHaveAttribute("data-tone", "miss");
+});
+
 test("動きを減らす設定では揺れない", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();

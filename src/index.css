@@ -241,6 +241,18 @@ img {
   animation: heart-drop 280ms ease;
 }
 
+/* A wrong cat: the startled cat shows in a red frame for a moment, then gives way to the × under it.
+   Opacity only, so it also plays under reduced motion: without it a mistake is just a × appearing. */
+.wrong-flash {
+  box-shadow: inset 0 0 0 3px #c53a3a;
+  animation: wrong-flash 900ms ease-in forwards;
+}
+@keyframes wrong-flash {
+  0%,
+  60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 .hint-pulse {
   animation: hint-pulse 1.2s ease-in-out 2;
 }

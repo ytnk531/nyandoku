@@ -102,6 +102,13 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const [previewMode, setPreviewMode] = useState<StrokeMode>("mark");
   // A cell just marked by one touch or click: its × appears after a short wait (see .mark-late).
   const [lateMark, setLateMark] = useState<number | null>(null);
+  // The cell of a wrong cat, flashed for a moment (Board wrong-flash), and the status line goes red.
+  const [wrongCat, setWrongCat] = useState<{ index: number; token: number } | null>(null);
+  const wrongTimer = useRef<number | null>(null);
+  const lostText = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (wrongTimer.current !== null) window.clearTimeout(wrongTimer.current);
+  }, []);
   const [status, setStatus] = useState(() => openingStatus(puzzle, !untouched));
   const [wasCleared] = useState(() => isCleared(save, puzzle.id));
   const [today] = useState(() => dayKey(new Date()));
@@ -479,8 +486,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     if (applied.lostLife) logPlay(ref, "l", index);
     logPlay(ref, applied.cell === "cat" ? "c" : applied.cell === "mark" ? "x" : "e", index);
     if (applied.lostLife && applied.lives <= 0) logPlay(ref, "g");
-    remember([change, ...extras], taps, applied.lostLife ? lostMessage(puzzle, index, applied.lives) : actionMessage(puzzle, index, applied.cell));
+    const message = applied.lostLife ? lostMessage(puzzle, index, applied.lives) : actionMessage(puzzle, index, applied.cell);
+    lostText.current = applied.lostLife ? message : null;
+    remember([change, ...extras], taps, message);
     if (applied.lostLife) {
+      setLateMark(null);
+      setWrongCat((current) => ({ index, token: (current?.token ?? 0) + 1 }));
+      if (wrongTimer.current !== null) window.clearTimeout(wrongTimer.current);
+      wrongTimer.current = window.setTimeout(() => setWrongCat(null), 950);
       livesRef.current = applied.lives;
       setLives(applied.lives);
       setMistakes((count) => count + 1);
@@ -970,6 +983,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                       onPointerCancel={onPointerCancel}
                       onKeyTap={keyTap}
                       lateMark={lateMark}
+                      wrong={wrongCat}
                     />
                   </div>
                   {over ? (
@@ -1041,7 +1055,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
           )}
 
         {report.solved && !playing ? null : (
-          <p data-testid="status" aria-live="polite" className="mt-2 text-center text-xs font-bold text-[#8d5e4a]">
+          <p data-testid="status" aria-live="polite" data-tone={status === lostText.current && !conflictStatus(report) ? "miss" : undefined} className={`mt-2 text-center text-xs font-bold ${status === lostText.current && !conflictStatus(report) ? "text-[#a33a4d]" : "text-[#8d5e4a]"}`}>
             {conflictStatus(report) ?? status}
           </p>
         )}
