@@ -40,7 +40,7 @@ test("ホームから2タップで別の章の問題が開き、360×640でも44
   // Back to the list, over to another chapter and back: the mark made earlier is still on the board.
   await page.getByTestId("back").click();
   await page.getByTestId("chapter-group").click();
-  await expect(page.getByRole("heading", { name: "第4章 3色以上の数え上げ" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "第4章 上級" })).toBeVisible();
   await page.getByTestId("chapter-intro").click();
   await page.getByTestId("level-normal-1").click();
   await expect(page.getByRole("heading", { name: "レベル 1", exact: true })).toBeVisible();

@@ -92,7 +92,7 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
   await page.getByTestId("clear-to-levels").click();
   await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
   await page.getByTestId("chapter-attack").click();
-  await expect(page.getByRole("heading", { name: "第2章 色ふさぎ" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "第2章 初級" })).toBeVisible();
   // The tab switch replaced the list, so back from the list goes home.
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
@@ -114,7 +114,7 @@ test("ブラウザの戻るでも、ひとつ前の画面に戻る", async ({ pa
 test("ロック中のレベルを直接開こうとすると、レベル一覧に戻る", async ({ page }) => {
   await page.goto("/#/play/normal-30");
   await expect(page.getByTestId("levels-screen")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "第3章 2色の数え上げ" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "第3章 中級" })).toBeVisible();
   await page.getByTestId("back").click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 });

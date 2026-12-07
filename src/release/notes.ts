@@ -48,6 +48,7 @@ import wrongCatNote from "../../docs/release-notes/2026-12-07-wrong-cat.json" wi
 import resetConfirmNote from "../../docs/release-notes/2026-12-07-reset-confirm.json" with { type: "json" };
 import noTechniqueNamesNote from "../../docs/release-notes/2026-12-07-no-technique-names.json" with { type: "json" };
 import shorterIntroNote from "../../docs/release-notes/2026-12-07-shorter-intro.json" with { type: "json" };
+import chapterNamesNote from "../../docs/release-notes/2026-12-07-chapter-names.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -105,6 +106,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   shorterIntroNote,
   wrongCatNote,
   resetConfirmNote,
+  chapterNamesNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

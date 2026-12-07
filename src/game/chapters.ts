@@ -7,27 +7,26 @@ import type { KeyTechnique } from "./human-score.ts";
 export const CHAPTERS = ["intro", "attack", "pair", "group"] as const;
 export type Chapter = (typeof CHAPTERS)[number];
 
-/** Full name, for home and the play screen. */
+/**
+ * What players see is how hard a chapter is, never the technique it is built around: a name
+ * like 「数え上げ」 next to the level tells the player how to solve it (the player, 2026-12-07).
+ * Technique names live only in hint answers and 手筋集.
+ */
 export const CHAPTER_LABEL: Record<Chapter, string> = {
   intro: "入門",
-  attack: "色ふさぎ",
-  pair: "2色の数え上げ",
-  group: "3色以上の数え上げ",
+  attack: "初級",
+  pair: "中級",
+  group: "上級",
 };
 
 /** Fits a quarter of a phone-width tab bar. */
-export const CHAPTER_SHORT: Record<Chapter, string> = {
-  intro: "入門",
-  attack: "色ふさぎ",
-  pair: "2色",
-  group: "3色以上",
-};
+export const CHAPTER_SHORT: Record<Chapter, string> = CHAPTER_LABEL;
 
 export const CHAPTER_NOTE: Record<Chapter, string> = {
-  intro: "ルールに慣れる・1列そろい",
-  attack: "置くと色をふさぐマス",
-  pair: "2色が2行に収まったら",
-  group: "N色がN行に収まったら",
+  intro: "ルールに慣れる",
+  attack: "8×8から。ひと工夫いる盤",
+  pair: "じっくり考える盤",
+  group: "いちばん手ごわい盤",
 };
 
 export function chapterNumber(chapter: Chapter): number {
