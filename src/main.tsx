@@ -9,10 +9,13 @@ import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
 import { readItem } from "./local-store.ts";
 import { registerServiceWorker } from "./pwa.ts";
 import { ensureLegacyPacks } from "./storage.ts";
+import { chapterOf } from "./game/catalog.ts";
+import { seedHistory } from "./nav.ts";
 
 installChunkRecovery();
 listenForInstallPrompt();
 registerServiceWorker();
+seedHistory(chapterOf);
 
 
 function render() {

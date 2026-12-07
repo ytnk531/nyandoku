@@ -103,7 +103,7 @@ export default function App() {
       const sourceId = dailySourceId(loadSave(), day);
       const meta = sourceId ? metaById(sourceId) : undefined;
       if (!meta) {
-        navigate(HOME, { replace: true, back: null });
+        goBackTo(HOME);
         return;
       }
       updateSave((file) => {
@@ -127,11 +127,11 @@ export default function App() {
     if (route.name !== "play") return;
     const meta = metaById(route.id);
     if (!meta) {
-      navigate(HOME, { replace: true, back: null });
+      goBackTo(HOME);
       return;
     }
     if (!canOpen(loadSave(), meta)) {
-      navigate({ name: "levels", chapter: meta.chapter }, { replace: true, back: null });
+      goBackTo({ name: "levels", chapter: meta.chapter });
       return;
     }
     let cancel = false;
@@ -224,7 +224,7 @@ export default function App() {
   function leaveDemo() {
     const url = new URL(window.location.href);
     url.searchParams.delete("demo");
-    window.history.pushState({}, "", url);
+    window.history.replaceState(window.history.state, "", url);
     setDemo(null);
   }
 
@@ -386,7 +386,7 @@ function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Pu
         onBack={() => goBackTo(target)}
         onLevels={() => goBackTo(levels)}
         onNext={(id) => navigate({ name: "play", id }, { replace: true })}
-        onDaily={() => navigate({ name: "daily" }, { replace: true })}
+        onDaily={() => navigate({ name: "daily" }, { from: HOME })}
         onClear={(elapsedMs, hintsUsed, mistakes) => {
           updateSave((file) => {
             recordClear(file, puzzle.id, elapsedMs, hintsUsed, mistakes);

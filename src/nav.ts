@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isOpenSheet } from "./back-close.ts";
 import { isChapter, type Chapter } from "./game/chapters.ts";
 
 /**
@@ -15,11 +16,13 @@ import { isChapter, type Chapter } from "./game/chapters.ts";
 export type Route = { name: "home" } | { name: "techniques" } | { name: "daily" } | { name: "levels"; chapter: Chapter } | { name: "play"; id: string };
 
 /**
- * What each history entry remembers: the screen the back button returns to, and whether that
- * screen is the entry right behind this one (then back steps through history; otherwise, as
- * after a reload of a deep link, it replaces this entry).
+ * What each history entry remembers: its position among the app's entries (the first one the
+ * app made is 0) and the screens behind it, each with the position of its entry. With that,
+ * the app's back button steps back through real history to the screen it shows, so the
+ * browser's back and forward walk the same screens as the app's own buttons.
  */
-type EntryState = { nyandoku: 1; back: Route | null; behind: boolean };
+type Step = { route: Route; pos: number };
+type EntryState = { nyandoku: 2; trail: Step[]; pos: number };
 
 /** Level-list addresses from before the ladder, when the lists were per difficulty. */
 const OLD_LISTS: Record<string, Chapter> = { normal: "intro", hard: "pair", ultra: "group" };
@@ -80,7 +83,12 @@ export function backTarget(entryBack: Route | null, parent: Route | null): Route
 
 function readState(): EntryState | null {
   const state = window.history.state as Partial<EntryState> | null;
-  return state && state.nyandoku === 1 ? { nyandoku: 1, back: state.back ?? null, behind: state.behind === true } : null;
+  if (!state || state.nyandoku !== 2 || !Array.isArray(state.trail) || typeof state.pos !== "number") return null;
+  return { nyandoku: 2, trail: state.trail, pos: state.pos };
+}
+
+function sheetToken(): string | undefined {
+  return (window.history.state as { nyandokuSheet?: string } | null)?.nyandokuSheet;
 }
 
 export function currentRoute(): Route {
@@ -88,46 +96,196 @@ export function currentRoute(): Route {
 }
 
 export function entryBack(): Route | null {
-  return readState()?.back ?? null;
+  return readState()?.trail.at(-1)?.route ?? null;
+}
+
+let chapterLookup: (id: string) => Chapter | null = () => null;
+/** Where the last change left us: the entry a history step moved away from. */
+let last: { route: Route; state: EntryState } = { route: HOME, state: { nyandoku: 2, trail: [], pos: 0 } };
+/** A screen to open once a step back through history lands (see `jumpThenPush`). */
+let pending: { route: Route; timer: number } | null = null;
+let installed = false;
+/** A step back through history has been asked for and has not landed yet. */
+let stepping = 0;
+
+/** Step through history, once: a second ask before the first lands (React's strict mode runs effects twice) is dropped. */
+function step(delta: number) {
+  if (stepping > Date.now()) return;
+  stepping = Date.now() + 1000;
+  window.history.go(delta);
+}
+
+function remember() {
+  const state = readState();
+  if (state) last = { route: currentRoute(), state };
 }
 
 function announce() {
+  remember();
   window.dispatchEvent(new Event(EVENT));
 }
 
+/** The screens above `route`, from home down to its parent. */
+function ancestors(route: Route): Route[] {
+  const chain: Route[] = [];
+  for (let up = parentOf(route, chapterLookup); up; up = parentOf(up, chapterLookup)) chain.unshift(up);
+  return chain;
+}
+
+function pushOnto(base: EntryState, baseRoute: Route, route: Route) {
+  const state: EntryState = { nyandoku: 2, trail: [...base.trail, { route: baseRoute, pos: base.pos }], pos: base.pos + 1 };
+  window.history.pushState(state, "", routeHash(route));
+}
+
 /**
- * Open a screen. `replace` swaps the current entry and keeps where its back button went, so
- * back skips the screen being left (next level, a chapter tab). `back: null` with replace
- * forgets it, and the back button falls back to the parent screen.
+ * Make the history match the screens before the first render. A link or a typed address
+ * opens one entry deep in the app; the screens above it are put behind it, so back goes up
+ * one screen at a time as the app's back button does. A reload keeps its entries as they were.
  */
-export function navigate(route: Route, options: { replace?: boolean; back?: null } = {}) {
+export function seedHistory(chapterOf: (id: string) => Chapter | null) {
+  chapterLookup = chapterOf;
+  installHistory();
+  const state = readState();
+  if (state) {
+    // Reloaded with a sheet open: the sheet is gone, so the entry is the screen's own now.
+    if (sheetToken() !== undefined) window.history.replaceState(state, "", window.location.href);
+    remember();
+    return;
+  }
+  const route = currentRoute();
+  const chain = ancestors(route);
+  const root = chain[0] ?? route;
+  let entry: EntryState = { nyandoku: 2, trail: [], pos: 0 };
+  window.history.replaceState(entry, "", routeHash(root));
+  let at = root;
+  for (const next of [...chain.slice(1), ...(chain.length > 0 ? [route] : [])]) {
+    pushOnto(entry, at, next);
+    entry = readState()!;
+    at = next;
+  }
+  remember();
+}
+
+/** Listen to the browser's back and forward once for the whole app. */
+export function installHistory() {
+  if (installed) return;
+  installed = true;
+  remember();
+  const onStep = () => {
+    stepping = 0;
+    if (pending) {
+      const base = readState();
+      const route = pending.route;
+      window.clearTimeout(pending.timer);
+      pending = null;
+      if (base) pushOnto(base, currentRoute(), route);
+      announce();
+      return;
+    }
+    const state = readState();
+    const token = sheetToken();
+    // An entry left by a sheet that was closed with its button: it shows the same screen as
+    // the entry before it, so keep going in the direction the step went.
+    if (state && token !== undefined && !isOpenSheet(token)) {
+      const forward = state.pos > last.state.pos;
+      last = { route: currentRoute(), state };
+      if (forward) window.history.forward();
+      else window.history.back();
+      return;
+    }
+    // An address typed into the bar (or set by code) is a new screen after the last one.
+    if (!state) {
+      const adopted: EntryState = { nyandoku: 2, trail: [...last.state.trail, { route: last.route, pos: last.state.pos }], pos: last.state.pos + 1 };
+      window.history.replaceState(adopted, "", window.location.href);
+    }
+    announce();
+  };
+  window.addEventListener("popstate", onStep);
+  window.addEventListener("hashchange", () => {
+    if (!readState()) onStep();
+  });
+}
+
+/** Step back through history to the entry at `pos`, then open `route` on top of it. */
+function jumpThenPush(pos: number, route: Route) {
+  const state = readState();
+  if (!state || pos >= state.pos) {
+    navigateFromHere(route);
+    return;
+  }
+  if (pending) window.clearTimeout(pending.timer);
+  // If the step never lands (the entry is gone), open the screen where we are.
+  const timer = window.setTimeout(() => {
+    pending = null;
+    navigateFromHere(route);
+  }, 1000);
+  pending = { route, timer };
+  step(pos - state.pos);
+}
+
+function navigateFromHere(route: Route) {
   const from = currentRoute();
-  if (options.replace) {
-    const old = readState();
-    const state: EntryState = options.back === null || !old ? { nyandoku: 1, back: null, behind: false } : old;
-    window.history.replaceState(state, "", routeHash(route));
+  const state = readState() ?? { nyandoku: 2, trail: [], pos: 0 };
+  if (sameRoute(from, route) && sheetToken() === undefined) return;
+  if (sheetToken() !== undefined) {
+    // On a sheet's entry: the screen's own entry is the one before it. Take the sheet's place.
+    const base: EntryState = { nyandoku: 2, trail: [...state.trail, { route: from, pos: state.pos - 1 }], pos: state.pos };
+    window.history.replaceState(base, "", routeHash(route));
   } else {
-    if (sameRoute(from, route)) return;
-    window.history.pushState({ nyandoku: 1, back: from, behind: true } satisfies EntryState, "", routeHash(route));
+    pushOnto(state, from, route);
   }
   announce();
 }
 
+/** Where `target` sits in the history behind the current entry, if it is there. */
+function findBehind(target: Route): Step | undefined {
+  const trail = readState()?.trail ?? [];
+  for (let i = trail.length - 1; i >= 0; i--) if (sameRoute(trail[i]!.route, target)) return trail[i];
+  return undefined;
+}
+
 /**
- * Go back to `target`. When the previous history entry is that screen, step back in history,
- * so the browser's forward/back stay in order. Otherwise replace this entry, so a later back
- * gesture does not land on the screen the player just left.
+ * Open a screen. `replace` swaps the current entry and keeps the screens behind it, so back
+ * skips the screen being left (next level, a chapter tab). `from` opens it on top of that
+ * screen instead of the current one, stepping back through history to it first (今日の1問
+ * from a puzzle: its back goes home, and so does the browser's).
+ */
+export function navigate(route: Route, options: { replace?: boolean; from?: Route } = {}) {
+  if (options.replace) {
+    const state = readState() ?? { nyandoku: 2, trail: [], pos: 0 };
+    window.history.replaceState(state, "", routeHash(route));
+    announce();
+    return;
+  }
+  if (options.from && !sameRoute(options.from, currentRoute())) {
+    const base = findBehind(options.from);
+    if (base) {
+      jumpThenPush(base.pos, route);
+      return;
+    }
+  }
+  navigateFromHere(route);
+}
+
+/**
+ * Go back to `target`. When that screen is behind this entry in history, step back to it,
+ * so the browser's forward and back stay in order. Otherwise step back to its parent screen
+ * and open it from there, so the browser's back goes where its back button will.
  */
 export function goBackTo(target: Route) {
   const state = readState();
-  if (state?.behind && sameRoute(state.back, target)) {
-    window.history.back();
+  const found = findBehind(target);
+  if (state && found) {
+    step(found.pos - state.pos);
     return;
   }
-  // From a puzzle opened by home's continue button up to its level list: home is still the
-  // entry behind, so the list's own back button can step back to it.
-  const keep = state?.behind === true && target.name === "levels" && sameRoute(state.back, HOME);
-  window.history.replaceState({ nyandoku: 1, back: keep ? HOME : null, behind: keep } satisfies EntryState, "", routeHash(target));
+  const parent = parentOf(target, chapterLookup);
+  const base = parent ? findBehind(parent) : undefined;
+  if (base) {
+    jumpThenPush(base.pos, target);
+    return;
+  }
+  window.history.replaceState(state ?? { nyandoku: 2, trail: [], pos: 0 }, "", routeHash(target));
   announce();
 }
 
@@ -135,15 +293,11 @@ export function goBackTo(target: Route) {
 export function useRoute(): { route: Route; back: Route | null } {
   const [snapshot, setSnapshot] = useState(() => ({ route: currentRoute(), back: entryBack() }));
   useEffect(() => {
+    installHistory();
     const sync = () => setSnapshot({ route: currentRoute(), back: entryBack() });
-    window.addEventListener("popstate", sync);
-    window.addEventListener("hashchange", sync);
+    sync();
     window.addEventListener(EVENT, sync);
-    return () => {
-      window.removeEventListener("popstate", sync);
-      window.removeEventListener("hashchange", sync);
-      window.removeEventListener(EVENT, sync);
-    };
+    return () => window.removeEventListener(EVENT, sync);
   }, []);
   return snapshot;
 }

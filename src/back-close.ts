@@ -8,6 +8,12 @@ import { useEffect, useRef } from "react";
  * as another closes (settings → 遊び方) would otherwise be closed by the first one's step back.
  */
 let settling: Promise<void> = Promise.resolve();
+const openTokens = new Set<string>();
+
+/** Whether the history entry with this token belongs to a sheet that is still open. */
+export function isOpenSheet(token: string): boolean {
+  return openTokens.has(token);
+}
 
 type SheetState = { nyandokuSheet?: string };
 
@@ -28,18 +34,23 @@ export function useBackToClose(onClose: () => void): void {
       if (!pushed || stateToken() === token) return;
       // Our entry is gone: back was pressed.
       pushed = false;
+      openTokens.delete(token);
       window.removeEventListener("popstate", onPop);
       close.current();
     };
     void settling.then(() => {
       if (!alive) return;
       const state = (window.history.state as Record<string, unknown> | null) ?? {};
-      window.history.pushState({ ...state, nyandokuSheet: token }, "", window.location.href);
+      // One entry further on than the screen's own, so a step onto it later says which way it went.
+      const pos = typeof state.pos === "number" ? { pos: state.pos + 1 } : {};
+      openTokens.add(token);
+      window.history.pushState({ ...state, ...pos, nyandokuSheet: token }, "", window.location.href);
       pushed = true;
       window.addEventListener("popstate", onPop);
     });
     return () => {
       alive = false;
+      openTokens.delete(token);
       window.removeEventListener("popstate", onPop);
       if (!pushed || stateToken() !== token) return;
       settling = new Promise((resolve) => {
