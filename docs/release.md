@@ -77,3 +77,10 @@ deed.page の無料プランは、1つのサイトにつき1時間に12回まで
 - それでも上限に当たって HTTP 429 が返ったら、サーバーが言う秒数だけ待って出し直す。待つのは合わせて20分まで。
 
 `release prod` の本番への公開も、429 なら同じように待って出し直します。
+## 公開リポジトリとしての守り
+
+リポジトリは公開しています（2026-12-07 から。Actions の時間が無料になるため）。外の人が公開先へ出せないよう、次のようにしています。
+
+- 公開（開発・ステージング・本番）は、`main` への push、Actions の「Run workflow」、`release prod` の時刻でだけ動きます。どれも書き込み権限のある人しか起こせません。`pull_request_target` は使いません。
+- pull request の `ci` は検査と e2e だけで、`DEED_PAGE_TOKEN` は渡りません（GitHub は fork からの pull request にシークレットを渡しません）。その job は `.git` にトークンを残しません（`persist-credentials: false`）。外の人の pull request は、承認するまで Actions が動きません（Settings → Actions → General）。
+- 公開の job は `github.repository == 'ytnk531/nyandoku'` のときだけ動くので、fork の Actions では何もしません。

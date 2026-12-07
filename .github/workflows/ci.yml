@@ -42,6 +42,8 @@ jobs:
         with:
           # The release-note check reads the pushed commits' messages.
           fetch-depth: 50
+          # This job runs pull requests' code (npm ci, tests): leave no token in .git for it.
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -93,7 +95,10 @@ jobs:
   deploy:
     name: deploy dev and staging
     needs: e2e
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    # Only pushes and Run workflow on main deploy, and only in this repository (not in a fork's
+    # own Actions). Pull requests, forks' included, never get here and never see the token;
+    # only people with write access can push to main or press Run workflow.
+    if: github.repository == 'ytnk531/nyandoku' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes a site.
     timeout-minutes: 45

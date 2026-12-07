@@ -29,6 +29,9 @@ jobs:
   # Decide whether there is anything to promote: staging's commit differs from production's and
   # its release notes are complete (promote.ts runs release-gate.ts).
   plan:
+    # Not in forks (a fork's schedule would try to promote with no token). Only people with
+    # write access can press Run workflow; there is no pull_request trigger here.
+    if: github.repository == 'ytnk531/nyandoku'
     runs-on: ubuntu-latest
     outputs:
       promote: ${{ steps.plan.outputs.promote }}
