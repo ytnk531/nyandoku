@@ -29,7 +29,7 @@ if (gate.status !== 0) process.exit(gate.status ?? 1);
 // running e2e again here only spent Actions minutes. smoke-live.ts checks production after.
 const tests = await ciTestsOf(staging.sha);
 if (tests !== "passed") {
-  console.log(`::error title=本番への昇格::${staging.sha.slice(0, 12)} の ci（checks）が通ったと確かめられないので、出しません（${tests}）。`);
+  console.log(`::error title=本番への昇格::${staging.sha.slice(0, 12)} の ci（checks と e2e）が通ったと確かめられないので、出しません（${tests}）。`);
   process.exit(1);
 }
 
