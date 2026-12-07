@@ -51,14 +51,15 @@ Release-Note: 2026-12-03-cats-and-clear
 
 ノートを足すときは、JSON を置いて `src/release/notes.ts` の import の末尾と一覧の末尾（1行に1つ）に足すだけです。このファイルは `.gitattributes` で union マージにしてあるので、別のセッションが同時にノートを足しても rebase でぶつかりません。e2e と `visual-check` は `e2e/seen.ts` の `skipIntros()` で最新のノートを既読にするので、テストの書き換えは要りません。
 
-どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。同じ検査は push のたびに `ci`（e2e の3つ目）でも、その push で入ったコミットに対して走るので、付け忘れはその場で赤くなります。`Experience-Change` の無いコミットは止めません。
+どちらかが欠けていると `scripts/release-gate.ts` が失敗し、本番への昇格は止まります。同じ検査は push のたびに `ci`（checks）でも、その push で入ったコミットに対して走るので、付け忘れはその場で赤くなります。`Experience-Change` の無いコミットは止めません。
 
 ## GitHub Actions
 
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
-| `ci` の e2e | push と pull request、Actions の「Run workflow」 | 3つ目は先に `npm run lint`・警告の上限・`npm run typecheck`・`npm test`・`npm run check`・リリースノートの検査を回します（別の job にすると runner の準備と課金の1分が余計にかかるため）。Playwright の Chromium で `npm run test:e2e` を3つに分けて同時に走らせます（`--shard`）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
-| `ci` の deploy dev and staging | `main` で e2e（と検査）が通ったあと | https://nyandoku-dev.deed.page/ 、続けて https://nyandoku-stg.deed.page/ （1つの job で） |
+| `ci` の checks | push と pull request、Actions の「Run workflow」 | `npm run lint`・警告の上限・`npm run typecheck`・`npm test`・`npm run check`・リリースノートの検査。e2e と同時に走ります |
+| `ci` の e2e | 同上 | Playwright の Chromium で `npm run test:e2e` を6つに分けて同時に走らせます（`--shard`。1つあたりテストは1分ほど）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
+| `ci` の deploy nyandoku-dev / deploy nyandoku-stg | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ と https://nyandoku-stg.deed.page/ へ、別々の runner で同時に |
 | `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違い、その `ci` が通っているときだけ、https://nyandoku.deed.page/ へ出す |
 
 Actions が止まっていた（利用上限など）あとは、止まっている間の push の `ci` は動かないまま失敗（×）で残ります。再開したあとに新しい push が無ければ、Actions の `ci` →「Run workflow」で `main` を選ぶと、先頭のコミットを検査して開発とステージングへ出します。本番はそのあと `release prod` を「Run workflow」で（または次の時刻に自動で）。
@@ -67,13 +68,13 @@ Actions が止まっていた（利用上限など）あとは、止まってい
 
 `*.md`・`docs/screenshots/`・`docs/*.png`・`.claude/` だけを変えた push では `ci` は走りません（サイトに入らないため）。
 
-公開（deploy dev and staging）は、`main` の先頭のコミットの実行だけが出します。古いコミットの実行は、先頭に任せる旨の注記を残して緑で終わります（cancelled にはしません。取り消しの×印は壊れたように見えるため）。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts` が `release.json` の sha と見比べて飛ばします）。
+公開（deploy の2つ）は、`main` の先頭のコミットの実行だけが出します。古いコミットの実行は、先頭に任せる旨の注記を残して緑で終わります（cancelled にはしません。取り消しの×印は壊れたように見えるため）。遅れて終わった古いコミットが、もう出ている新しいコミットを上書きすることもありません（`deploy-site.ts` が `release.json` の sha と見比べて飛ばします）。
 
-出したあとは毎回（開発・ステージング・本番とも、`deploy-site.ts` の中で）、公開先を Chrome で初めての人と同じように開きます（`scripts/smoke-live.ts`）。ホームが出る、問題が開く（遅れて読む問題パックが届く）、Service Worker が動く、スクリプトのエラー・失敗した通信・4xx/5xx が無い、を確かめ、だめならその公開の job が赤くなり、注記に中身が出ます。e2e の vite preview と deed.page では配り方（ヘッダーやパス）が違うので、そこでしか出ない壊れ方をここで拾います。別のコミットの公開と重なった場合に備え、落ちたら30秒おいて1回だけやり直します。集計は自動操作のブラウザを数えないので、この確認は数に入りません。
+出したあとは毎回（開発・ステージング・本番とも、`deploy-site.ts` の中で）、公開先を Chrome で初めての人と同じように開きます（`scripts/smoke-live.ts`）。ホームが出る、問題が開く（遅れて読む問題パックが届く）、Service Worker が登録されて入る途中で壊れない（公開直後は2 MB の取り込みに1分以上かかることがあるので、動き出すまでは45秒で待つのをやめます）、スクリプトのエラー・失敗した通信・4xx/5xx が無い、を確かめ、だめならその公開の job が赤くなり、注記に中身が出ます。e2e の vite preview と deed.page では配り方（ヘッダーやパス）が違うので、そこでしか出ない壊れ方をここで拾います。別のコミットの公開と重なった場合に備え、落ちたら30秒おいて1回だけやり直します。集計は自動操作のブラウザを数えないので、この確認は数に入りません。
 
 deed.page の無料プランは、1つのサイトにつき1時間に12回までしか公開できません。何本ものセッションが続けて push しても上限に当たらないよう、CI の公開（`deploy-site.ts --latest-only`）は次のように動きます。
 
-- 1分待ってから、`main` の先頭がまだ自分のコミットかを見る。先へ進んでいたら（文書だけの変更は数えない）、公開を先頭の `ci` に任せてすぐ終わる（その間の変更も含めて出る）。先頭の検査を待つと、push のたびに runner の時間を数分ずつ使い、Actions の利用上限に当たったため。先頭が落ちたら、次に通る push まで公開先はそのまま。
+- 30秒待ってから、`main` の先頭がまだ自分のコミットかを見る。先へ進んでいたら（文書だけの変更は数えない）、公開を先頭の `ci` に任せてすぐ終わる（その間の変更も含めて出る）。先頭の検査を待つと、push のたびに runner の時間を数分ずつ使い、Actions の利用上限に当たったため。先頭が落ちたら、次に通る push まで公開先はそのまま。
 - それでも上限に当たって HTTP 429 が返ったら、サーバーが言う秒数だけ待って出し直す。待つのは合わせて20分まで。
 
 `release prod` の本番への公開も、429 なら同じように待って出し直します。

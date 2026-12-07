@@ -25,18 +25,11 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Split in three shards that run side by side (CI's 2-core runner gets nothing from a second
-  # worker). Shards take consecutive tests, and the heavy sweeps (a11y, layout) sit together, so
-  # two shards came out 2.5 and 1.5 minutes; three keep the longest one near 1.5.
-  # The third, shortest shard first runs the quick checks (lint, types, unit tests, puzzle
-  # pack, release notes): a job of their own cost a runner setup and a billed minute per push,
-  # and Actions minutes ran out. `npm run prepush` runs the same checks before a push.
-  e2e:
+  # The repository is public, so Actions minutes are free and wall-clock time is what counts:
+  # the quick checks, six e2e shards, then dev and staging all run side by side.
+  # `npm run prepush` runs the same checks before a push.
+  checks:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -52,31 +45,43 @@ jobs:
       # Errors fail the job; warnings show up as annotations on the commit. The warning count may
       # only go down: `npm run lint:ratchet` fails above the number in package.json. When you fix
       # warnings, lower that number in the same commit.
-      - if: matrix.shard == 3
-        run: npx oxlint --format=github
-      - if: matrix.shard == 3
-        run: npm run lint:ratchet
-      - if: matrix.shard == 3
-        run: npm run typecheck
-      - if: matrix.shard == 3
-        run: npm test
-      - if: matrix.shard == 3
-        run: npm run check
+      - run: npx oxlint --format=github
+      - run: npm run lint:ratchet
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check
       # A commit marked Experience-Change needs its Release-Note. release prod checks this too,
       # but finding it there blocks production for everyone; here it fails the push that lacks it.
       - name: Release notes for the pushed commits
-        if: matrix.shard == 3
         env:
           BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then since="$BEFORE"; else since="HEAD~1"; fi
           npx tsx scripts/release-gate.ts --since="$since" --until=HEAD
+
+  # Six shards (fullyParallel: tests, not files, are split), about a minute of tests each. CI's
+  # 2-core runner gets nothing from a second worker, so more shards is the way to go faster.
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6
       # e2e has just built dist/ for production; check its size once.
       - if: matrix.shard == 1
         run: npm run size
@@ -91,35 +96,40 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Development, then staging, from one runner: one setup and one wait instead of two.
+  # Development and staging side by side, each on its own runner. Only pushes and Run workflow on
+  # main deploy, and only in this repository (not in a fork's own Actions). Pull requests, forks'
+  # included, never get here and never see the token; only people with write access can push to
+  # main or press Run workflow. deploy-site.ts leaves the publish to a newer commit on main (it has
+  # its own run), skips what is already live, and after publishing opens the site in Chrome
+  # (smoke-live.ts). It waits on deed.page's publish limit (12 per site per hour) up to 20 minutes.
   deploy:
-    name: deploy dev and staging
-    needs: e2e
-    # Only pushes and Run workflow on main deploy, and only in this repository (not in a fork's
-    # own Actions). Pull requests, forks' included, never get here and never see the token;
-    # only people with write access can push to main or press Run workflow.
+    name: deploy ${{ matrix.site }}
+    needs: [checks, e2e]
     if: github.repository == 'ytnk531/nyandoku' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Waits on deed.page's publish limit (12 per site per hour) up to 20 minutes a site.
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - site: nyandoku-dev
+            build: build:dev
+          - site: nyandoku-stg
+            build: build:stg
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
-      - name: Publish nyandoku-dev and nyandoku-stg, or skip when the token is missing
+      - name: Publish ${{ matrix.site }}, or skip when the token is missing
         env:
           DEED_PAGE_TOKEN: ${{ secrets.DEED_PAGE_TOKEN }}
-        # deploy-site.ts leaves the publish to a newer commit on main (it has its own run), skips
-        # what is already live, and after publishing opens the site in Chrome (smoke-live.ts).
         run: |
           if [ -z "${DEED_PAGE_TOKEN}" ]; then
             echo "::notice title=DEED_PAGE_TOKEN::シークレットが未設定のため、開発環境とステージングへの公開を飛ばしました。Settings → Secrets and variables → Actions に DEED_PAGE_TOKEN を追加すると、次の main への push から自動で出ます。"
             exit 0
           fi
           npm ci
-          npm run build:dev
-          npx tsx scripts/deploy-site.ts --site=nyandoku-dev --latest-only
-          npm run build:stg
-          DEPLOY_SETTLE_MS=0 npx tsx scripts/deploy-site.ts --site=nyandoku-stg --latest-only
+          npm run ${{ matrix.build }}
+          npx tsx scripts/deploy-site.ts --site=${{ matrix.site }} --latest-only

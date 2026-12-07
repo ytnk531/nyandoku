@@ -1,6 +1,6 @@
 /**
  * Opens a published site in a real browser, the way a new player would, right after a deploy:
- * home renders, a puzzle opens (its lazy chunk loads), the Service Worker takes over, and no
+ * home renders, a puzzle opens (its lazy chunk loads), the Service Worker registers and installs, and no
  * script error, failed request or 4xx/5xx from the site shows up. vite preview in e2e is not
  * deed.page: headers, MIME types and paths can differ there, and only this sees them.
  *
@@ -50,12 +50,27 @@ async function visit(): Promise<string[]> {
     await page.getByTestId("board").waitFor({ timeout: 30_000 });
     console.log(`ok puzzle ${PUZZLE}`);
 
+    // Right after a publish deed.page serves the ~2 MB precache cold, and the first install has
+    // taken over a minute, so waiting for "active" cost minutes per deploy. What can break is the
+    // worker failing to register or its install failing (it turns redundant, e.g. a precached
+    // file 404s). So: registered within 20 s, and not redundant; active is not awaited past 45 s.
     const worker = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "unsupported";
-      const ready = navigator.serviceWorker.ready.then((registration) => (registration.active ? "active" : "no active worker"));
-      return Promise.race([ready, new Promise<string>((resolve) => setTimeout(() => resolve("not ready after 60 s"), 60_000))]);
+      const started = Date.now();
+      for (;;) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const elapsed = Date.now() - started;
+        if (registration?.active) return "active";
+        const pending = registration?.installing ?? registration?.waiting;
+        if (!registration && elapsed > 20_000) return "not registered after 20 s";
+        if (registration && !pending) return "install failed (no worker left)";
+        if (pending?.state === "redundant") return "install failed (redundant)";
+        if (elapsed > 45_000) return `still ${pending?.state ?? "installing"}`;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
     });
     if (worker === "active") console.log("ok service worker");
+    else if (worker.startsWith("still ")) console.log(`ok service worker registered (${worker} after 45 s)`);
     else problems.push(`service worker: ${worker}`);
     await page.waitForLoadState("networkidle");
   } catch (error) {

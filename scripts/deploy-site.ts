@@ -28,7 +28,7 @@ const sha = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout
 // newer one (--skip-if-older). A 429 is retried after the wait the server asks for.
 const latestOnly = process.argv.includes("--latest-only");
 const skipIfOlder = process.argv.includes("--skip-if-older") || latestOnly;
-const settleMs = latestOnly ? Number(process.env.DEPLOY_SETTLE_MS ?? 60_000) : 0;
+const settleMs = latestOnly ? Number(process.env.DEPLOY_SETTLE_MS ?? 30_000) : 0;
 const MAX_WAIT_MS = 20 * 60_000;
 
 if (settleMs > 0) {
