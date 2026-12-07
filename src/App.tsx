@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useScreenFocus } from "./screen-focus.ts";
 import { ACCESSORY_SHEET, AccessoryDebug } from "@nyandoku/accessory-sheet";
 import { AvatarProvider } from "./components/AvatarContext.tsx";
@@ -16,7 +16,6 @@ import { flushOutbox } from "./feedback/flush.ts";
 import { chapterOf, loadPack } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
 import { newTechniques, parseSeen } from "./game/technique-intro.ts";
-import { TechniqueIntro } from "./components/TechniqueIntro.tsx";
 import { StatsConsent } from "./components/StatsConsent.tsx";
 import { countOpen, shouldAsk } from "./stats.ts";
 import { readItem, writeItem } from "./local-store.ts";
@@ -230,8 +229,16 @@ export default function App() {
 
   const playing = (route.name === "play" && puzzle?.id === route.id) || (route.name === "daily" && puzzle && isDailyId(puzzle.id)) ? puzzle : null;
   const notes = unseenNotes(readItem(NOTES_KEY));
-  const lessons = useMemo(() => (playing ? newTechniques(playing, techniquesSeen) : []), [playing, techniquesSeen]);
-  const showLessons = !demo && !rulesOpen && !(notesOpen && notes.length > 0) && lessons.length > 0;
+  // A technique counts as met (手筋集) once a puzzle that needs it is opened. It is not
+  // introduced on the spot: naming the technique before the puzzle gives the find away.
+  useEffect(() => {
+    if (!playing) return;
+    const met = newTechniques(playing, techniquesSeen);
+    if (met.length === 0) return;
+    const next = [...new Set([...techniquesSeen, ...met])];
+    writeItem(TECHNIQUES_KEY, JSON.stringify(next));
+    setTechniquesSeen(next);
+  }, [playing, techniquesSeen]);
   const askStats =
     !demo && !statsAnswered && route.name === "home" && !rulesOpen && !(notesOpen && notes.length > 0) && !settingsOpen && !roomOpen && shouldAsk(clearedPuzzleIds(save).size);
 
@@ -354,17 +361,6 @@ export default function App() {
           onDone={(yes) => {
             setStatsAnswered(true);
             if (yes) countOpen(save.createdAt);
-          }}
-        />
-      ) : null}
-      {showLessons ? (
-        <TechniqueIntro
-          key={lessons.join(",")}
-          techniques={lessons}
-          onClose={() => {
-            const next = [...new Set([...techniquesSeen, ...lessons])];
-            writeItem(TECHNIQUES_KEY, JSON.stringify(next));
-            setTechniquesSeen(next);
           }}
         />
       ) : null}

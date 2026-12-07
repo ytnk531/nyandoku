@@ -437,7 +437,7 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-test("新しい手筋が初めて出る問題で、図つきの紹介が1度だけ出る", async ({ page }) => {
+test("新しい手筋が初めて出る問題でも紹介は出ず、手筋集で出てきた扱いになる", async ({ page }) => {
   await page.addInitScript((payload) => {
     localStorage.setItem("nyandoku-rules-seen", "1");
     // Seed once: the reload later in this test must keep what the app wrote.
@@ -454,17 +454,12 @@ test("新しい手筋が初めて出る問題で、図つきの紹介が1度だ�
   await expect(page.getByTestId("levels-screen")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByTestId("level-normal-6").click();
-  const intro = page.getByTestId("technique-intro");
-  await expect(intro).toBeVisible();
-  const first = await intro.getAttribute("data-technique");
-  await page.getByTestId("technique-next").click();
-  if (await intro.isVisible()) {
-    expect(await intro.getAttribute("data-technique")).not.toBe(first);
-    await page.getByTestId("technique-next").click();
-  }
-  await expect(intro).toHaveCount(0);
-  const seen = await page.evaluate(() => JSON.parse(localStorage.getItem("nyandoku-techniques-seen") ?? "[]") as string[]);
-  expect(seen).toContain(first);
+  await expect(page.getByTestId("board")).toBeVisible();
+  // The technique is not named before the puzzle: no lesson pops up, but 手筋集 now counts it as met.
+  await expect(page.getByTestId("technique-intro")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("nyandoku-techniques-seen") ?? "[]") as string[]).length))
+    .toBeGreaterThan(0);
   await page.waitForLoadState("networkidle");
 });
 

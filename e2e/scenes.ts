@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { CHAPTERS } from "../src/game/chapters.ts";
-import { newTechniques } from "../src/game/technique-intro.ts";
 import { dailyPuzzle, pickSource } from "../src/game/daily.ts";
 import { finishCelebration, hashOf, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
 import type { Skip } from "./seen.ts";
@@ -256,17 +255,6 @@ export const SCENES: Scene[] = [
       await placeSolution(page, byId(last));
       await finishCelebration(page);
       await expect(page.getByTestId("chapter-goal")).toBeVisible();
-    },
-  },
-  {
-    name: "手筋の紹介",
-    covers: ["TechniqueIntro"],
-    skip: { techniques: false },
-    open: async (page) => {
-      // The first puzzle that brings a technique with a lesson.
-      const id = LADDER.find((puzzleId) => newTechniques(byId(puzzleId), []).length > 0)!;
-      await visit(page, `/#/play/${id}`, EVERYTHING_OPEN);
-      await expect(page.getByTestId("technique-intro")).toBeVisible();
     },
   },
   {
