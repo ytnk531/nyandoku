@@ -121,7 +121,7 @@ test("3パックの頃の保存を開いても、クリア・ポイント・ね�
   await expect(page.getByTestId("continue")).toContainText("つづきから");
   const step13 = LADDER.findIndex((entry) => entry.id === "normal-13") + 1;
   await expect(page.getByTestId("continue-level")).toHaveText(`レベル ${step13}・第2章`);
-  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("5/10");
+  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("1/5");
 
   // The old rule had normal 1–20 open after 12 clears: all of them stay open on the ladder.
   await page.getByTestId("home-chapter-attack").click();

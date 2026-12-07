@@ -3,7 +3,7 @@ import levelScores from "../src/data/level-scores.json";
 import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
 import ultraPack from "../src/data/puzzles-ultra.json";
-import { orderLadder } from "../src/game/ladder-order.ts";
+import { OFF_LADDER, orderLadder } from "../src/game/ladder-order.ts";
 import { CATALOG, CHAPTERS, LADDER, LADDER_METAS, metasForChapter, nextMeta, openLevelCount } from "../src/game/catalog.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
 import { canOpen, continueTarget, openSteps, opensOnClear, progressFor } from "../src/progress.ts";
@@ -15,11 +15,13 @@ const hashOf = (id: string) => CATALOG.find((meta) => meta.id === id)!.hash;
 const stepOf = (id: string) => CATALOG.find((meta) => meta.id === id)!.step;
 
 describe("ladder", () => {
-  it("places every puzzle exactly once, numbered 1..N", () => {
-    expect(LADDER.length).toBe(CATALOG.length);
-    expect(new Set(LADDER.map((entry) => entry.id)).size).toBe(CATALOG.length);
-    expect(LADDER_METAS.map((meta) => meta.step)).toEqual(CATALOG.map((_, index) => index + 1));
-    for (const meta of CATALOG) expect(meta.step).toBeGreaterThan(0);
+  it("places every puzzle but the ones taken off exactly once, numbered 1..N", () => {
+    const on = CATALOG.filter((meta) => !OFF_LADDER.has(meta.id));
+    expect(LADDER.length).toBe(on.length);
+    expect(new Set(LADDER.map((entry) => entry.id)).size).toBe(on.length);
+    expect(LADDER_METAS.map((meta) => meta.step)).toEqual(on.map((_, index) => index + 1));
+    for (const meta of on) expect(meta.step).toBeGreaterThan(0);
+    for (const id of OFF_LADDER) expect(CATALOG.find((meta) => meta.id === id)?.step).toBe(0);
   });
 
   it("keeps chapters in technique order, each a single run", () => {
@@ -49,8 +51,7 @@ describe("ladder", () => {
   it("starts each chapter with the puzzles that take the least searching", { timeout: 30_000 }, () => {
     // Old normal 6–10 (attack and lock, 12–16 findings) right after 6×6 singles felt hard in play.
     const rows = ladderRows();
-    // The introduction keeps its hand-made order.
-    for (const chapter of CHAPTERS.filter((name) => name !== "intro")) {
+    for (const chapter of CHAPTERS) {
       const searches = rows.filter((row) => row.chapter === chapter).map((row) => row.search);
       expect([...searches].sort((a, b) => a - b)).toEqual(searches);
     }

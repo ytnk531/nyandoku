@@ -14,8 +14,9 @@ const PUZZLES = [
 
 const normal = required("normal-1");
 const hard = required("hard-1");
-/** The last level of the first ten (the introduction chapter). */
-const wideIntro = required(LADDER[9]!);
+const INTRO = (JSON.parse(readFileSync(new URL("../src/data/ladder.json", import.meta.url), "utf8")) as { id: string; chapter: string }[]).filter((entry) => entry.chapter === "intro");
+/** The last level of the introduction chapter (11×11). */
+const wideIntro = required(INTRO.at(-1)!.id);
 
 test.beforeEach(async ({ page }, testInfo) => {
   if (!testInfo.title.includes("遊び方")) {
@@ -79,7 +80,7 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
   await page.getByTestId("next-level").click();
   await expect(page.getByRole("heading", { name: `レベル ${hardStep + 1}` })).toBeVisible();
 
-  // The last level of the first ten: the next level is still locked after three clears.
+  // The last level of the introduction.
   await page.getByTestId("back").click();
   await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
   await page.getByTestId(`level-${wideIntro.id}`).click();
@@ -88,7 +89,6 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
   await expect(page.getByTestId("board")).toBeVisible();
   await page.screenshot({ path: docShot("ultra-board.png") });
   await solve(page, wideIntro, docShot("ultra-mid.png"), docShot("ultra-clear.png"));
-  await expect(page.getByText("次のレベルはまだロックされています。")).toBeVisible();
   await page.getByTestId("clear-to-levels").click();
   await expect(page.getByRole("heading", { name: "第1章 入門" })).toBeVisible();
   await page.getByTestId("chapter-attack").click();
@@ -101,7 +101,7 @@ test("遊び方からホーム、章のレベル一覧を経て、問題をク�
 test("ブラウザの戻るでも、ひとつ前の画面に戻る", async ({ page }) => {
   await page.goto("/#/");
   await page.getByTestId("home-chapter-intro").click();
-  await page.getByTestId("level-normal-2").click();
+  await page.getByTestId(`level-${LADDER[1]}`).click();
   await expect(page.getByRole("heading", { name: "レベル 2" })).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId("levels-screen")).toBeVisible();
@@ -184,9 +184,10 @@ test("Service Worker が付いたあとでも、再読み込みで新しく出�
 
 test("locks levels beyond the first ten", async ({ page }) => {
   await page.getByTestId("back").click();
-  await expect(page.getByTestId("unlocked-count")).toHaveText("10/10 解放済み");
+  await expect(page.getByTestId("unlocked-count")).toHaveText(`${INTRO.length}/${INTRO.length} 解放済み`);
   await page.getByTestId("chapter-attack").click();
-  await expect(page.getByTestId("unlocked-count")).toHaveText("0/12 解放済み");
+  // The first ten levels are open: the intro and the start of the attack chapter.
+  await expect(page.getByTestId("unlocked-count")).toHaveText(`${10 - INTRO.length}/12 解放済み`);
   await expect(page.getByTestId("level-jump")).toHaveCount(0);
   await expect(page.locator("[data-tier]")).toHaveCount(0);
   const eleventh = LADDER[10]!;

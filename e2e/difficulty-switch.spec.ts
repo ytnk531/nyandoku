@@ -22,7 +22,7 @@ test("ホームから2タップで別の章の問題が開き、360×640でも44
   await page.getByTestId("back").click();
 
   const intro = page.getByTestId("home-chapter-intro");
-  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("0/10");
+  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("0/5");
   const introBox = await intro.boundingBox();
   expect(introBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   await intro.click();

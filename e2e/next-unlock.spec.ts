@@ -25,14 +25,15 @@ async function clearFirst(page: import("@playwright/test").Page, dailyDone: bool
 }
 
 test("クリアすると、次の10レベルが開くまでの残りが出る（はじめの10面は今日の1問へ誘わない）", async ({ page }) => {
-  await clearFirst(page, false);
+  // The first level of the attack chapter: the intro's own countdown would take the place of this line.
+  await clearFirst(page, false, [], LADDER[5]!);
   await expect(page.getByTestId("next-unlock")).toHaveText("あと9面クリアで、次の10レベルが開きます。");
   await expect(page.getByTestId("daily-nudge")).toHaveCount(0);
 });
 
 test("今日の1問がまだで、近い目標が無いときは、クリアの画面から今日の1問へ誘う", async ({ page }) => {
-  // 11 clears, then the 13th level (attack chapter): no unlock and no chapter end close by.
-  await clearFirst(page, false, LADDER.slice(0, 11), LADDER[12]!);
+  // 11 clears, then the 19th level (pair chapter): no unlock and no chapter end close by.
+  await clearFirst(page, false, LADDER.slice(0, 11), LADDER[18]!);
   await expect(page.getByTestId("next-unlock")).toHaveCount(0);
   await page.getByTestId("daily-nudge").click();
   await expect(page).toHaveURL(/#\/daily$/);

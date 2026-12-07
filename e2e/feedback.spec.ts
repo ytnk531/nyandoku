@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { finishCelebration, levelTitle, placeSolution, storedPoints } from "./helpers.ts";
+import { finishCelebration, LADDER, levelTitle, placeSolution, storedPoints } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
 import { skipIntros } from "./seen.ts";
 
@@ -34,11 +34,11 @@ async function expectClearOnBoard(page: Page) {
   expect(intersects(bar!, next!)).toBe(false);
 }
 
-const puzzles = JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[];
+const puzzles = (["normal", "hard", "ultra"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
 
 test("評価は残り、飛ばすと記録せず、次へは画面の中にある", async ({ page }) => {
   const first = puzzles.find((puzzle) => puzzle.id === "normal-1");
-  const second = puzzles.find((puzzle) => puzzle.id === "normal-2");
+  const second = puzzles.find((puzzle) => puzzle.id === LADDER[1]);
   expect(first && second).toBeTruthy();
   await page.addInitScript(() => {
     localStorage.setItem("nyandoku-rules-seen", "1");

@@ -66,11 +66,12 @@ export function canOpen(save: SaveFile, meta: PuzzleMeta): boolean {
  */
 export function continueTarget(save: SaveFile): { meta: PuzzleMeta; fresh: boolean } | null {
   const last = save.lastPuzzleId ? metaById(save.lastPuzzleId) : undefined;
-  if (last && !isCleared(save, last.id) && canOpen(save, last)) return { meta: last, fresh: false };
+  // A puzzle taken off the ladder (step 0, catalog OFF_LADDER) is not resumed: go on up the ladder.
+  if (last && last.step > 0 && !isCleared(save, last.id) && canOpen(save, last)) return { meta: last, fresh: false };
   const open = openSteps(save);
   const cleared = clearedPuzzleIds(save);
   const playable = LADDER_METAS.filter((meta) => meta.step <= open && !cleared.has(meta.id));
-  const ahead = last ? playable.find((meta) => meta.step > last.step) : undefined;
+  const ahead = last && last.step > 0 ? playable.find((meta) => meta.step > last.step) : undefined;
   const meta = ahead ?? playable[0] ?? last ?? LADDER_METAS[0];
   return meta ? { meta, fresh: !last } : null;
 }

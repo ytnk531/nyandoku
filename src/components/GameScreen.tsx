@@ -1248,7 +1248,7 @@ function openingStatus(puzzle: Puzzle, dirty: boolean): string {
 }
 
 function stepOf(puzzle: Puzzle): number {
-  return metaById(puzzle.id)?.step ?? puzzle.level;
+  return metaById(puzzle.id)?.step || puzzle.level;
 }
 
 /** Only the chapter's number while playing: its name says which technique the level needs, which would give the find away. */

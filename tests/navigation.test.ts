@@ -64,6 +64,15 @@ describe("continue", () => {
     const save = emptySave(now);
     save.lastPuzzleId = "normal-1";
     recordClear(save, "normal-1", 1000, 0, 0);
-    expect(continueTarget(save)?.meta.id).toBe("normal-2");
+    expect(continueTarget(save)?.meta.id).toBe(LADDER_METAS[1]!.id);
+  });
+
+  it("does not resume a puzzle taken off the ladder, and goes on up the ladder", () => {
+    const save = emptySave(now);
+    save.lastPuzzleId = "normal-3";
+    recordClear(save, "normal-1", 1000, 0, 0);
+    recordClear(save, "normal-2", 1000, 0, 0);
+    expect(continueTarget(save)?.meta.id).toBe(LADDER_METAS[1]!.id);
+    expect(save.wallet.points).toBeGreaterThan(0);
   });
 });

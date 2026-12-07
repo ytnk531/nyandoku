@@ -8,6 +8,14 @@ export type LadderRow = { id: string; chapter: Chapter; search: number; difficul
 const ORDER: Record<Difficulty, number> = { normal: 0, hard: 1, ultra: 2 };
 
 /**
+ * Puzzles kept in the packs (old clears and saves still find them) but not on the ladder.
+ * normal-2…5 were more 6×6 boards of lone open cells after normal-1, and hard-2 an 8×8 board with
+ * one 1列そろい: solved at a glance, and the player said that many of them in a row made them want
+ * to quit (2026-12-07). normal-1 still teaches the rules; the 8×8 boards with several 1列そろい follow.
+ */
+export const OFF_LADDER: ReadonlySet<string> = new Set(["normal-2", "normal-3", "normal-4", "normal-5", "hard-2"]);
+
+/**
  * Lays every puzzle out as one ladder, cut into chapters by the technique a puzzle is built
  * around. Inside a chapter, puzzles go by the simulated search time, averaged over the board's turns (search-time.ts: how long a
  * person scanning the board takes to find each move, so a bigger board counts by itself), and a
@@ -15,7 +23,7 @@ const ORDER: Record<Difficulty, number> = { normal: 0, hard: 1, ultra: 2 };
  * scripts/build-ladder.ts writes the result to src/data/ladder.json.
  */
 export function orderLadder(puzzles: readonly Puzzle[]): LadderRow[] {
-  const rows = puzzles.map((puzzle) => {
+  const rows = puzzles.filter((puzzle) => !OFF_LADDER.has(puzzle.id)).map((puzzle) => {
     const trace = traceHuman(puzzle);
     const scores = scoreHuman(puzzle, trace);
     if (!scores.solved || scores.key === null) throw new Error(`${puzzle.id} does not solve with human techniques`);
@@ -27,8 +35,7 @@ export function orderLadder(puzzles: readonly Puzzle[]): LadderRow[] {
       origin: ORDER[puzzle.difficulty] * 1000 + puzzle.level,
     };
   });
-  // The introduction keeps its hand-made order (6×6 singles, then locks); its search times are close.
-  const within = (row: (typeof rows)[number]) => (row.chapter === "intro" ? row.origin : row.search);
+  const within = (row: (typeof rows)[number]) => row.search;
   rows.sort((a, b) => CHAPTERS.indexOf(a.chapter) - CHAPTERS.indexOf(b.chapter) || within(a) - within(b) || a.search - b.search || a.difficulty - b.difficulty || a.origin - b.origin);
   return rows.map(({ id, chapter, search, difficulty }) => ({ id, chapter, search, difficulty }));
 }

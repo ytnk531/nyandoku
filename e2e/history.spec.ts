@@ -1,4 +1,5 @@
 import { expect, test } from "./fixture.ts";
+import { LADDER } from "./helpers.ts";
 import { SCENES } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
 
@@ -15,7 +16,7 @@ const levels = (page: import("@playwright/test").Page) => expect(page.getByTestI
 const board = (page: import("@playwright/test").Page) => expect(page.getByTestId("board")).toBeVisible();
 
 test("問題へのリンクから開いても、ブラウザの戻るはレベル一覧→ホームの順、進むはその逆", async ({ page }) => {
-  await page.goto("/#/play/normal-2");
+  await page.goto(`/#/play/${LADDER[1]}`);
   await board(page);
   await page.goBack();
   await levels(page);
@@ -29,7 +30,7 @@ test("問題へのリンクから開いても、ブラウザの戻るはレベ�
 });
 
 test("リンクから開いた問題でアプリの戻るを押したあと、ブラウザの戻るはホームへ", async ({ page }) => {
-  await page.goto("/#/play/normal-2");
+  await page.goto(`/#/play/${LADDER[1]}`);
   await board(page);
   await page.getByTestId("back").click();
   await levels(page);

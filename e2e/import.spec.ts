@@ -14,7 +14,7 @@ test("セーブデータを読み込んで置き換えても、読み込む前�
     }
   }, mine);
   await page.goto("/");
-  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("7/10");
+  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("5/5");
 
   // A wrong file: someone else's, with two clears.
   await page.getByTestId("settings").click();
@@ -29,7 +29,7 @@ test("セーブデータを読み込んで置き換えても、読み込む前�
   await expect(page.getByTestId("save-import-undo")).toHaveCount(0);
   expect(await stored(page)).toBe(7);
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("7/10");
+  await expect(page.getByTestId("chapter-progress-intro")).toHaveText("5/5");
 });
 
 test("読めないデータを読み込もうとしても、今のデータはそのまま", async ({ page }) => {

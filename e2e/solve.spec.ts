@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
-import { expectClearedAndNext, openPuzzle, placeSolution } from "./helpers.ts";
+import { expectClearedAndNext, LADDER, openPuzzle, placeSolution } from "./helpers.ts";
 
 type Band = { difficulty: Puzzle["difficulty"]; size: number; tier: string; levels: string };
 
@@ -21,7 +21,8 @@ const TOTAL: Record<Puzzle["difficulty"], number> = {
   ultra: PUZZLES.filter((puzzle) => puzzle.difficulty === "ultra").length,
 };
 
-const selected = process.env.NYANDOKU_E2E_ALL === "1" ? PUZZLES : sample(PROFILE.bands);
+// Only puzzles on the ladder: the ones taken off (ladder-order.ts OFF_LADDER) have no level number.
+const selected = (process.env.NYANDOKU_E2E_ALL === "1" ? PUZZLES : sample(PROFILE.bands)).filter((puzzle) => LADDER.includes(puzzle.id));
 
 for (const puzzle of selected) {
   test(`答えを置いてクリアし、次の問題を開く ${puzzle.id}`, async ({ page }) => {

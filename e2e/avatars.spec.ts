@@ -10,6 +10,8 @@ const puzzles = (["normal", "hard", "ultra"] as const).flatMap(
 );
 const scores = JSON.parse(readFileSync(new URL("../src/data/level-scores.json", import.meta.url), "utf8")) as Record<string, { difficulty?: number }>;
 
+const CHAPTERS_OF = (JSON.parse(readFileSync(new URL("../src/data/ladder.json", import.meta.url), "utf8")) as { chapter: string }[]).map((entry) => entry.chapter);
+
 /** src/game/points.ts awardFor for a clean first clear in the first two chapters (no chapter bonus). */
 function awardFor(puzzle: Puzzle): number {
   const difficulty = scores[puzzle.id]?.difficulty;
@@ -36,6 +38,8 @@ test("初めてのクリアでポイントが増え、選んだねこと小物�
     await expect(page.getByTestId("clear-points")).toHaveText(`+${gain}`);
     await finishCelebration(page);
     expected += gain;
+    // The last intro level also pays the chapter's bonus (points.ts CHAPTER_CLEAR_BONUS).
+    if (CHAPTERS_OF[level - 1] === "intro" && CHAPTERS_OF[level] !== "intro") expected += 30;
     if (level < 8) {
       await page.getByTestId("next-level").click();
       await expect(page.getByRole("heading", { name: levelTitle({ id: LADDER[level]! }), exact: true })).toBeVisible();

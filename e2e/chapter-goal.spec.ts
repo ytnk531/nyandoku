@@ -39,6 +39,6 @@ test("レベル一覧に、章のクリアの進み具合が出る", async ({ pa
   await skipIntros(page);
   await page.addInitScript((payload) => localStorage.setItem("nyandoku-save-v3", payload), saveWith(intro.slice(0, 3).map((entry) => entry.id)));
   await page.goto("/#/levels/intro");
-  await expect(page.getByTestId("chapter-progress")).toContainText("クリア 3/10");
+  await expect(page.getByTestId("chapter-progress")).toContainText("クリア 3/5");
   await expect(page.getByRole("progressbar", { name: "この章のクリア" })).toHaveAttribute("aria-valuenow", "3");
 });

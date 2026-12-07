@@ -17,6 +17,7 @@ const PUZZLES = (["normal", "hard", "ultra"] as const).flatMap(
   (pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[],
 );
 const byId = (id: string) => PUZZLES.find((puzzle) => puzzle.id === id)!;
+const LADDER_CHAPTERS = JSON.parse(readFileSync(new URL("../src/data/ladder.json", import.meta.url), "utf8")) as { id: string; chapter: string }[];
 const first = byId(LADDER[0]!);
 const largest = LADDER.map(byId).reduce((big, puzzle) => (puzzle.size > big.size ? puzzle : big));
 const EVERYTHING_OPEN = saveWith(LADDER);
@@ -201,7 +202,8 @@ export const SCENES: Scene[] = [
     // 11 clears, then the 13th level: no goal close by, so the clear screen points to today's puzzle.
     name: "クリア 今日の1問へのおすすめ",
     open: async (page) => {
-      const target = byId(LADDER[12]!);
+      // 11 clears, then a level early in the long pair chapter: no unlock or chapter end close by.
+      const target = byId(LADDER[18]!);
       await visitPlay(page, `/#/play/${target.id}`, saveWith(LADDER.slice(0, 11)));
       await placeSolution(page, target);
       await finishCelebration(page);
@@ -223,8 +225,11 @@ export const SCENES: Scene[] = [
   {
     name: "クリア 章の最後の1面",
     open: async (page) => {
-      const introLast = LADDER[9]!;
-      await visit(page, `/#/play/${introLast}`, saveWith(LADDER.slice(0, 9)));
+      // The intro's last level as the 10th clear, so the chapter line and the unlock note show together.
+      const intro = LADDER_CHAPTERS.filter((entry) => entry.chapter === "intro").map((entry) => entry.id);
+      const introLast = intro.at(-1)!;
+      const others = [...intro.slice(0, -1), ...LADDER.filter((id) => !intro.includes(id))].slice(0, 9);
+      await visit(page, `/#/play/${introLast}`, saveWith(others));
       await placeSolution(page, byId(introLast));
       await finishCelebration(page);
       await expect(page.getByTestId("chapter-goal")).toBeVisible();
