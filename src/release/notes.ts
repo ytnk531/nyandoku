@@ -51,6 +51,7 @@ import shorterIntroNote from "../../docs/release-notes/2026-12-07-shorter-intro.
 import noTechniqueLessonNote from "../../docs/release-notes/2026-12-07-no-technique-lesson.json" with { type: "json" };
 import chapterNamesNote from "../../docs/release-notes/2026-12-07-chapter-names.json" with { type: "json" };
 import accessoryFitNote from "../../docs/release-notes/2026-12-07-accessory-fit.json" with { type: "json" };
+import saveMergeNote from "../../docs/release-notes/2026-12-08-save-merge.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -111,6 +112,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   chapterNamesNote,
   noTechniqueLessonNote,
   accessoryFitNote,
+  saveMergeNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

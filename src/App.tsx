@@ -24,7 +24,7 @@ import { screenTitle } from "./screen-title.ts";
 import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
 import { canOpen, chapterStanding, dailySourceId, metaById, shop } from "./progress.ts";
 import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
-import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, rescueDone, undoImport, canUndoImport, lastImportBackup, saveNeedsRescue, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
+import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave, mergeIntoSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, rescueDone, undoImport, canUndoImport, lastImportBackup, saveNeedsRescue, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 // The play screen (and the solver behind its hints) is its own chunk, so home and the level list
 // start sooner. It is fetched as soon as the first screen is up (prefetchPlay), and the service
@@ -323,6 +323,12 @@ export default function App() {
           onImport={async (raw) => {
             await ensureLegacyPacks(raw);
             const result = replaceSave(raw);
+            setSave(result.save);
+            return result.error;
+          }}
+          onMergeImport={async (raw) => {
+            await ensureLegacyPacks(raw);
+            const result = mergeIntoSave(raw);
             setSave(result.save);
             return result.error;
           }}

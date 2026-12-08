@@ -4,12 +4,14 @@ import { SaveRisk } from "./SaveRisk.tsx";
 type SaveToolsProps = {
   json: string;
   onImport: (raw: string) => Promise<string | null>;
+  /** Join the pasted save into this device's instead of replacing it. */
+  onMergeImport?: (raw: string) => Promise<string | null>;
   /** Put back the save from before the last import. */
   onUndoImport?: () => Promise<string | null>;
   canUndoImport?: () => boolean;
 };
 
-export function SaveTools({ json, onImport, onUndoImport, canUndoImport }: SaveToolsProps) {
+export function SaveTools({ json, onImport, onMergeImport, onUndoImport, canUndoImport }: SaveToolsProps) {
   const [mode, setMode] = useState<"idle" | "export" | "import">("idle");
   const [text, setText] = useState("");
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
@@ -34,9 +36,9 @@ export function SaveTools({ json, onImport, onUndoImport, canUndoImport }: SaveT
     URL.revokeObjectURL(url);
   }
 
-  async function load(raw: string) {
-    const error = await onImport(raw);
-    setMessage(error ? { text: error, failed: true } : { text: "読み込みました。", failed: false });
+  async function load(raw: string, merge = false) {
+    const error = merge && onMergeImport ? await onMergeImport(raw) : await onImport(raw);
+    setMessage(error ? { text: error, failed: true } : { text: merge ? "このデータとまとめました。" : "読み込みました。", failed: false });
     if (!error) {
       setMode("idle");
       setImported(true);
@@ -95,9 +97,22 @@ export function SaveTools({ json, onImport, onUndoImport, canUndoImport }: SaveT
               void file.text().then((raw) => setText(raw));
             }}
           />
-          <button type="button" data-testid="save-import" className="mt-2 h-10 w-full rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => void load(text)}>
-            このデータに置き換える
-          </button>
+          {onMergeImport ? (
+            <>
+              {/* Joining keeps everything from both, so it is the safe first choice. */}
+              <button type="button" data-testid="save-import-merge" className="mt-2 h-10 w-full rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => void load(text, true)}>
+                いまのデータとまとめる
+              </button>
+              <button type="button" data-testid="save-import" className="mt-2 h-10 w-full rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => void load(text)}>
+                このデータに置き換える
+              </button>
+              <p className="mt-1 text-[11px] leading-5 font-bold text-[#7a635c]">まとめると、両方のクリア・ねこ・アクセサリーが残ります。同じ問題のポイントは1回分です。</p>
+            </>
+          ) : (
+            <button type="button" data-testid="save-import" className="mt-2 h-10 w-full rounded-full bg-[#3d302c] text-xs font-black text-white" onClick={() => void load(text)}>
+              このデータに置き換える
+            </button>
+          )}
         </div>
       ) : null}
       {/* Always in the page, so the result of a copy or an import is read out. A failure is red, not the green of success. */}

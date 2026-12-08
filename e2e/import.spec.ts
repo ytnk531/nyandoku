@@ -92,3 +92,25 @@ test("続けて2回読み込んでも、2回戻せば自分のデータに戻る
   await expect.poll(() => stored(page)).toBe(7);
   await expect(page.getByTestId("save-import-undo")).toHaveCount(0);
 });
+
+test("別の端末のセーブを、いまのデータとまとめて読み込める", async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript((payload) => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("nyandoku-save-v3", payload);
+      sessionStorage.setItem("seeded", "1");
+    }
+  }, saveWith(LADDER.slice(0, 4)));
+  await page.goto("/");
+  await page.getByTestId("settings").click();
+  await page.getByTestId("save-import-open").click();
+  // The other device cleared levels 3 to 7: levels 3 and 4 overlap.
+  await page.getByTestId("save-import-text").fill(saveWith(LADDER.slice(2, 7)));
+  await page.getByTestId("save-import-merge").click();
+  await expect(page.getByText("このデータとまとめました。")).toBeVisible();
+  expect(await stored(page)).toBe(7);
+
+  await page.getByTestId("save-import-undo").click();
+  await expect(page.getByText("読み込む前のデータに戻しました。")).toBeVisible();
+  expect(await stored(page)).toBe(4);
+});

@@ -12,6 +12,7 @@ import { hasStorage, readItem, writeItem } from "./local-store.ts";
 import { shrinkPlayLog } from "./playlog.ts";
 import { setSaveKept } from "./save-health.ts";
 import { mirrorSave } from "./persist.ts";
+import { mergeSaves } from "./merge-saves.ts";
 
 export { STORAGE_KEY };
 
@@ -568,6 +569,19 @@ export function lastImportBackup(): string | null {
 
 export function canUndoImport(): boolean {
   return readBackups().length > 0;
+}
+
+/**
+ * Joins a save from elsewhere (a file, another device) into this device's: clears, points and
+ * belongings from both are kept (src/merge-saves.ts). The save it replaces is kept for undo, as
+ * with replaceSave.
+ */
+export function mergeIntoSave(raw: string): { save: SaveFile; error: string | null } {
+  const plan = planImport(raw);
+  if ("error" in plan) return { save: loadSave(), error: plan.error };
+  if (plan.readOnly) return { save: loadSave(), error: "新しい版のアプリで作られたデータです。アプリを更新してから読み込んでください。" };
+  const merged = mergeSaves(loadSave(), plan.save);
+  return replaceSave(JSON.stringify(merged));
 }
 
 export function replaceSave(raw: string, { undo = false }: { undo?: boolean } = {}): { save: SaveFile; error: string | null } {

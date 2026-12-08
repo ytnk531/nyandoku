@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Cross-device saves (docs/save-sync.md). One document per signed-in player and environment.
+// Only the player reads or writes their own; every other path is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /envs/{env}/saves/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid && env in ['dev', 'stg', 'prod'];
+      }
+      function wellFormed() {
+        let next = request.resource.data;
+        return next.keys().hasOnly(['save', 'schemaVersion', 'rev', 'updatedAt'])
+          && next.save is string && next.save.size() < 800000
+          && next.schemaVersion is int
+          && next.rev is int
+          && next.updatedAt == request.time;
+      }
+      allow read, delete: if owner();
+      // rev goes up by one per write, so a device that read an older copy cannot overwrite a newer one.
+      allow create: if owner() && wellFormed() && request.resource.data.rev == 1;
+      allow update: if owner() && wellFormed() && request.resource.data.rev == resource.data.rev + 1;
+    }
+  }
+}
