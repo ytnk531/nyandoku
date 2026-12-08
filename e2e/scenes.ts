@@ -97,6 +97,26 @@ export const SCENES: Scene[] = [
     },
   },
   { name: "手筋集", covers: ["route:techniques"], open: (page) => visit(page, "/#/techniques") },
+  {
+    name: "ランキング 参加前",
+    covers: ["route:ranking"],
+    open: async (page) => {
+      await visit(page, "/#/ranking");
+      await expect(page.getByTestId("ranking-empty")).toBeVisible();
+    },
+  },
+  {
+    // The longest names and points, the player's own row highlighted, and the leave link.
+    name: "ランキング 参加中",
+    open: async (page) => {
+      await page.addInitScript((entries) => {
+        if (!localStorage.getItem("nyandoku-fake-ranking")) localStorage.setItem("nyandoku-fake-ranking", entries);
+      }, rankingEntries(20));
+      await visit(page, "/#/ranking", saveWith(LADDER.slice(0, 12)));
+      await page.getByTestId("ranking-join").click();
+      await expect(page.getByTestId("ranking-me")).toContainText("位");
+    },
+  },
   { name: "今日の1問", covers: ["route:daily"], open: (page) => visitPlay(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
   {
     name: "今日の1問 クリア",
@@ -337,6 +357,15 @@ export const SCENES: Scene[] = [
     },
   },
 ];
+
+/** Fake ranking entries (src/sync/fake.ts) with the longest cat name and big scores. */
+function rankingEntries(count: number): string {
+  const cats = ["blue", "sabatora", "siamese", "kuro", "mike", "chatora", "hachiware"];
+  const entries = Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [`player-${index}`, { cat: cats[index % cats.length], tag: 999 - index, points: 11_000 - index * 397, clears: 145 - index, at: 0 }]),
+  );
+  return JSON.stringify(entries);
+}
 
 /** A play screen: its code is a chunk of its own, so wait until the board is up. */
 async function visitPlay(page: Page, url: string, save?: string) {

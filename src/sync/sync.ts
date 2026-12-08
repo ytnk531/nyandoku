@@ -1,6 +1,7 @@
 import { STORAGE_PREFIX } from "../env.ts";
 import { readItem, removeItem, writeItem } from "../local-store.ts";
 import { mergeSaves } from "../merge-saves.ts";
+import { forgetRanking, publishSoon, rankingAccountChanged } from "../ranking/ranking.ts";
 import { loadSave, onSaveWritten, replaceSave, storeSave, type SaveFile } from "../storage.ts";
 import { NotSignedIn, SignInCancelled, type Backend } from "./backend.ts";
 import { encodeCloud, NewerCloudSave, readCloud, reconcile, summary } from "./reconcile.ts";
@@ -92,6 +93,7 @@ function failure(error: unknown): string {
 function keepLocally(save: SaveFile): void {
   storeSave(mergeSaves(loadSave(), save));
   for (const listener of localListeners) listener();
+  void publishSoon();
 }
 
 let running: Promise<void> | null = null;
@@ -178,12 +180,16 @@ export async function signInAndLink(ask: (question: FirstLinkQuestion) => Promis
   writeLinked({ lastSyncAt: at });
   setStatus({ state: "idle", lastSyncAt: at });
   for (const listener of localListeners) listener();
+  rankingAccountChanged();
+  void publishSoon();
   return null;
 }
 
 /** Stops syncing on this device. The save here stays as it is. */
 export async function signOutOfSync(): Promise<void> {
   writeLinked(null);
+  // The ranking entry belongs to the account; a device that logged out stops sending to it.
+  forgetRanking();
   setStatus({ state: "off" });
   try {
     await (await backend()).signOut();
@@ -200,6 +206,7 @@ export async function deleteCloudSave(): Promise<string | null> {
     if (!(error instanceof NotSignedIn)) return "消せませんでした。通信を確かめて、もう一度お試しください。";
   }
   writeLinked(null);
+  forgetRanking();
   setStatus({ state: "off" });
   return null;
 }

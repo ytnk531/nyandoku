@@ -8,8 +8,10 @@ import { HomeScreen } from "./components/HomeScreen.tsx";
 import { LevelsScreen } from "./components/LevelsScreen.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { onSyncedLocally, startAutoSync } from "./sync/sync.ts";
+import { startRankingPublish } from "./ranking/ranking.ts";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
+import { RankingScreen } from "./components/RankingScreen.tsx";
 import { WhatsNew } from "./components/WhatsNew.tsx";
 import { RELEASE_NOTES, latestUnseen, noteToInterrupt, type ReleaseNote } from "./release/notes.ts";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
@@ -91,6 +93,7 @@ export default function App() {
   // Devices signed in for cross-device saves sync on open, after play, and when put away.
   useEffect(() => {
     startAutoSync();
+    startRankingPublish();
     return onSyncedLocally(() => setSave(loadSave()));
   }, []);
 
@@ -275,12 +278,15 @@ export default function App() {
           onRoom={() => setRoomOpen(true)}
           onRules={() => setRulesOpen(true)}
           onTechniques={() => navigate({ name: "techniques" })}
+          onRanking={() => navigate({ name: "ranking" })}
           onSettings={() => setSettingsOpen(true)}
           newNote={newNote}
           onNote={setOpenNote}
         />
       ) : route.name === "techniques" ? (
         <TechniquesScreen seen={techniquesSeen} onBack={() => goBackTo(HOME)} />
+      ) : route.name === "ranking" ? (
+        <RankingScreen onBack={() => goBackTo(HOME)} />
       ) : route.name === "levels" ? (
         <LevelsScreen
           key={route.chapter}

@@ -16,7 +16,7 @@
 
 プロジェクトは `nyandoku-58f2d`（Spark、無料）で、持ち主の Google アカウントにあります。
 
-- Authentication: Google を有効。承認済みドメインに `nyandoku.deed.page`、`nyandoku-stg.deed.page`、`nyandoku-dev.deed.page`。
+- Authentication: Google と匿名（ランキング用、`docs/ranking.md`）を有効。承認済みドメインに `nyandoku.deed.page`、`nyandoku-stg.deed.page`、`nyandoku-dev.deed.page`。
 - Firestore: Standard、東京。ルールはリポジトリの `firestore.rules` と同じものをコンソールで公開しています。変えたら、コンソールの「ルール」に貼って公開します。
 - ウェブアプリの設定値（`src/sync/config.ts`）は公開してよい値です。守っているのはルールです（本人の `uid` の文書だけ読み書きでき、`rev` が1ずつ増える書き込みだけを通します）。
 - CSP（`vite.config.ts`）に、ログインと同期の接続先を `src/sync/origins.ts` から足しています。

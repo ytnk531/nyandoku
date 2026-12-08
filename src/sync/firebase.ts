@@ -1,8 +1,19 @@
 import { initializeApp } from "firebase/app";
-import { deleteUser, getAuth, GoogleAuthProvider, signInWithPopup, signOut as firebaseSignOut, type Auth, type User } from "firebase/auth";
-import { deleteDoc, doc, getFirestore, runTransaction, serverTimestamp } from "firebase/firestore/lite";
+import {
+  deleteUser,
+  getAuth,
+  GoogleAuthProvider,
+  linkWithPopup,
+  signInAnonymously,
+  signInWithCredential,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  type Auth,
+  type User,
+} from "firebase/auth";
+import { collection, deleteDoc, doc, getCount, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, serverTimestamp, Timestamp, where, type DocumentData } from "firebase/firestore/lite";
 import { SCHEMA_VERSION } from "../storage.ts";
-import { NotSignedIn, SignInCancelled, type Backend } from "./backend.ts";
+import { NotSignedIn, SignInCancelled, type Backend, type RankingBackend, type StoredEntry } from "./backend.ts";
 import { CLOUD_ENV, FIREBASE_CONFIG } from "./config.ts";
 
 /**
@@ -20,6 +31,28 @@ function ready(): Promise<User | null> {
   return auth.authStateReady().then(() => auth.currentUser);
 }
 
+/** The Google account signed in for sync. An anonymous account (made to join the ranking) is not one. */
+async function googleUser(): Promise<User | null> {
+  const user = await ready();
+  return user && !user.isAnonymous ? user : null;
+}
+
+function rankingRef(uid: string) {
+  return doc(db, "envs", CLOUD_ENV, "ranking", uid);
+}
+
+function readEntry(data: DocumentData | undefined): StoredEntry | null {
+  if (!data) return null;
+  const { cat, tag, points, clears, updatedAt } = data as Record<string, unknown>;
+  if (typeof cat !== "string" || typeof tag !== "number" || typeof points !== "number" || typeof clears !== "number") return null;
+  return { cat, tag, points, clears, at: updatedAt instanceof Timestamp ? updatedAt.toMillis() : 0 };
+}
+
+function cancelled(error: unknown): boolean {
+  const code = (error as { code?: string }).code ?? "";
+  return code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" || code === "auth/user-cancelled";
+}
+
 function saveRef(uid: string) {
   return doc(db, "envs", CLOUD_ENV, "saves", uid);
 }
@@ -27,7 +60,7 @@ function saveRef(uid: string) {
 async function signedIn(target: Auth): Promise<User> {
   await target.authStateReady();
   const user = target.currentUser;
-  if (!user) throw new NotSignedIn();
+  if (!user || user.isAnonymous) throw new NotSignedIn();
   return user;
 }
 
@@ -35,17 +68,28 @@ const backend: Backend = {
   async signIn() {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
+    const current = await ready();
     try {
-      const result = await signInWithPopup(auth, provider);
-      return result.user.uid;
+      if (!current?.isAnonymous) return (await signInWithPopup(auth, provider)).user.uid;
+      // Joined the ranking anonymously first: the Google account takes over the same id, entry included.
+      try {
+        return (await linkWithPopup(current, provider)).user.uid;
+      } catch (error) {
+        const credential = (error as { code?: string }).code === "auth/credential-already-in-use" ? GoogleAuthProvider.credentialFromError(error as never) : null;
+        if (!credential) throw error;
+        // The Google account already has its own id (another device): this device's anonymous entry goes,
+        // and the next ranking write lands on the account's entry.
+        await deleteDoc(rankingRef(current.uid)).catch(() => undefined);
+        await deleteUser(current).catch(() => undefined);
+        return (await signInWithCredential(auth, credential)).user.uid;
+      }
     } catch (error) {
-      const code = (error as { code?: string }).code ?? "";
-      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" || code === "auth/user-cancelled") throw new SignInCancelled();
+      if (cancelled(error)) throw new SignInCancelled();
       throw error;
     }
   },
   async currentUser() {
-    return (await ready())?.uid ?? null;
+    return (await googleUser())?.uid ?? null;
   },
   async signOut() {
     await firebaseSignOut(auth);
@@ -66,12 +110,49 @@ const backend: Backend = {
   async deleteCloud() {
     const user = await signedIn(auth);
     await deleteDoc(saveRef(user.uid));
+    await deleteDoc(rankingRef(user.uid)).catch(() => undefined);
     try {
       await deleteUser(user);
     } catch {
       // Google asks for a fresh sign-in before an account can go; the save is gone either way.
       await firebaseSignOut(auth);
     }
+  },
+};
+
+export const ranking: RankingBackend = {
+  async top(count) {
+    const snapshot = await getDocs(query(collection(db, "envs", CLOUD_ENV, "ranking"), orderBy("points", "desc"), limit(count)));
+    return snapshot.docs.flatMap((item) => {
+      const entry = readEntry(item.data());
+      return entry ? [{ ...entry, id: item.id }] : [];
+    });
+  },
+  async above(points) {
+    const snapshot = await getCount(query(collection(db, "envs", CLOUD_ENV, "ranking"), where("points", ">", points)));
+    return snapshot.data().count;
+  },
+  async mine() {
+    const user = await ready();
+    if (!user) return null;
+    const snapshot = await getDoc(rankingRef(user.uid));
+    return { id: user.uid, entry: readEntry(snapshot.data()) };
+  },
+  async publish(build) {
+    const user = (await ready()) ?? (await signInAnonymously(auth)).user;
+    const ref = rankingRef(user.uid);
+    return runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const next = build(user.uid, readEntry(snapshot.data()));
+      transaction.set(ref, { cat: next.cat, tag: next.tag, points: next.points, clears: next.clears, updatedAt: serverTimestamp() });
+      return { ...next, id: user.uid };
+    });
+  },
+  async leave() {
+    const user = await ready();
+    if (!user) return;
+    await deleteDoc(rankingRef(user.uid));
+    if (user.isAnonymous) await deleteUser(user).catch(() => firebaseSignOut(auth));
   },
 };
 

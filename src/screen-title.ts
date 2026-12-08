@@ -10,6 +10,7 @@ const APP = "にゃんどく";
 export function screenTitle(route: Route, stepOf: (id: string) => number | undefined): string {
   if (route.name === "home") return APP;
   if (route.name === "techniques") return `手筋集 | ${APP}`;
+  if (route.name === "ranking") return `ランキング | ${APP}`;
   if (route.name === "daily") return `今日の1問 | ${APP}`;
   if (route.name === "levels") return `${CHAPTER_LABEL[route.chapter]}のレベル | ${APP}`;
   const step = stepOf(route.id);

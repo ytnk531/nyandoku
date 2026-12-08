@@ -54,6 +54,7 @@ import accessoryFitNote from "../../docs/release-notes/2026-12-07-accessory-fit.
 import saveMergeNote from "../../docs/release-notes/2026-12-08-save-merge.json" with { type: "json" };
 import saveSyncNote from "../../docs/release-notes/2026-12-08-save-sync.json" with { type: "json" };
 import quietNotesNote from "../../docs/release-notes/2026-12-08-quiet-notes.json" with { type: "json" };
+import rankingNote from "../../docs/release-notes/2026-12-08-ranking.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -118,6 +119,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   saveMergeNote,
   saveSyncNote,
   quietNotesNote,
+  rankingNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

@@ -1,4 +1,4 @@
-import { Bell, BookOpen, CalendarDays, Check, ChevronRight, Lightbulb, Lock, Play, Settings as Gear } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, Check, ChevronRight, Lightbulb, Lock, Play, Settings as Gear, Trophy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CHAPTER_LABEL, chapterNumber, type Chapter } from "../game/chapters.ts";
 import { dayKey, streak } from "../game/daily.ts";
@@ -17,6 +17,7 @@ type HomeScreenProps = {
   onRoom: () => void;
   onRules: () => void;
   onTechniques: () => void;
+  onRanking: () => void;
   onSettings: () => void;
   /** The newest note not read yet. Small notes wait here instead of opening by themselves. */
   newNote?: ReleaseNote | null;
@@ -24,7 +25,7 @@ type HomeScreenProps = {
 };
 
 /** The first screen: carry on with one tap, or pick a chapter to see its levels. */
-export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRules, onTechniques, onSettings, newNote = null, onNote }: HomeScreenProps) {
+export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRules, onTechniques, onRanking, onSettings, newNote = null, onNote }: HomeScreenProps) {
   const target = continueTarget(save);
   // An unfinished board pulls harder when it shows how far it got.
   const progress = target && !target.fresh ? boardProgress(save, target.meta) : null;
@@ -137,7 +138,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
         })}
       </div>
 
-      <div className="mt-6 [@media(max-height:700px)]:mt-4 grid grid-cols-4 gap-2">
+      <div className="mt-6 [@media(max-height:700px)]:mt-4 grid grid-cols-[repeat(auto-fit,minmax(3.6rem,1fr))] gap-1.5">
         <HomeTool label="ねこ部屋" testId="cat-room-open" onClick={onRoom}>
           <span className="flex items-center gap-1">
             <PawPrint className="h-5 w-5 text-[#e07a5f]" />
@@ -151,6 +152,9 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
         </HomeTool>
         <HomeTool label="手筋集" testId="techniques" onClick={onTechniques}>
           <Lightbulb className="h-5 w-5" aria-hidden="true" />
+        </HomeTool>
+        <HomeTool label="ランキング" testId="ranking" onClick={onRanking}>
+          <Trophy className="h-5 w-5" aria-hidden="true" />
         </HomeTool>
         <HomeTool label="設定" testId="settings" onClick={onSettings}>
           <Gear className="h-5 w-5" aria-hidden="true" />
@@ -170,7 +174,7 @@ function HomeTool({ label, testId, onClick, children }: { label: string; testId:
       onClick={onClick}
     >
       {children}
-      <span className="text-xs font-black">{label}</span>
+      <span className="text-xs font-black whitespace-nowrap max-[24rem]:text-[11px] max-[24rem]:tracking-tighter">{label}</span>
     </button>
   );
 }

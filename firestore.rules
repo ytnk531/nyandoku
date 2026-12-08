@@ -1,7 +1,9 @@
 rules_version = '2';
 
 // Cross-device saves (docs/save-sync.md). One document per signed-in player and environment.
-// Only the player reads or writes their own; every other path is closed.
+// Only the player reads or writes their own.
+// The ranking (docs/ranking.md): anyone reads it; each player writes only their own entry.
+// Every other path is closed.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /envs/{env}/saves/{uid} {
@@ -20,6 +22,39 @@ service cloud.firestore {
       // rev goes up by one per write, so a device that read an older copy cannot overwrite a newer one.
       allow create: if owner() && wellFormed() && request.resource.data.rev == 1;
       allow update: if owner() && wellFormed() && request.resource.data.rev == resource.data.rev + 1;
+    }
+
+    // The numbers here are also in src/ranking/score.ts; tests/ranking-score.test.ts keeps them equal.
+    match /envs/{env}/ranking/{uid} {
+      function known() {
+        return env in ['dev', 'stg', 'prod'];
+      }
+      function mine() {
+        return known() && request.auth != null && request.auth.uid == uid;
+      }
+      // Points can't be checked against a save the server never sees, so they are held to what
+      // the game could have paid: a ceiling that rises by a day of 今日の1問 per day, and a limit on
+      // how far one write may climb since the last.
+      function cap() {
+        return 12000 + ((request.time - timestamp.date(2026, 12, 1)).seconds() / 86400) * 40;
+      }
+      function wellFormed() {
+        let next = request.resource.data;
+        return next.keys().hasOnly(['cat', 'tag', 'points', 'clears', 'updatedAt'])
+          && next.cat in ['hachiware', 'chatora', 'mike', 'kuro', 'siamese', 'sabatora', 'blue']
+          && next.tag is int && next.tag >= 1 && next.tag <= 999
+          && next.points is int && next.points >= 0 && next.points <= cap()
+          && next.clears is int && next.clears >= 0 && next.clears <= 1000
+          && next.updatedAt == request.time;
+      }
+      function risesSlowly() {
+        let since = (request.time - resource.data.updatedAt).seconds();
+        return since >= 5 && request.resource.data.points <= resource.data.points + 300 + since * 2;
+      }
+      allow get, list: if known();
+      allow delete: if mine();
+      allow create: if mine() && wellFormed();
+      allow update: if mine() && wellFormed() && risesSlowly();
     }
   }
 }
