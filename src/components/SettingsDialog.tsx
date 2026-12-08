@@ -3,6 +3,7 @@ import { InstallButton } from "./InstallButton.tsx";
 import { PlayLogTools } from "./PlayLogTools.tsx";
 import { SaveTrouble } from "./SaveTrouble.tsx";
 import { SaveTools } from "./SaveTools.tsx";
+import { SyncSection } from "./SyncSection.tsx";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 import { useState } from "react";
 import { readConsent, STATS_SITE, writeConsent } from "../stats.ts";
@@ -48,6 +49,7 @@ export function SettingsDialog({ save, onSettings, onImport, onMergeImport, onUn
           {STATS_SITE ? <StatsRow /> : null}
         </div>
         <SaveTrouble className="mt-3" />
+        <SyncSection />
         <SaveTools json={JSON.stringify(save)} onImport={onImport} onMergeImport={onMergeImport} onUndoImport={onUndoImport} canUndoImport={canUndoImport} />
         <PlayLogTools />
         <button type="button" className="mt-4 h-11 w-full rounded-full bg-[#8d5e4a] text-sm font-black text-white" onClick={onClose}>

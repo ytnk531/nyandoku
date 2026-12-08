@@ -31,7 +31,8 @@ export default defineConfig({
     timeout: 180_000,
     // A stats site, so the settings row and the consent question are on screen in e2e as in
     // production. Nothing is ever sent: the app counts nothing from an automated browser, and
-    // .invalid never resolves. A release build keeps its real site.
-    env: { VITE_STATS_SITE: process.env.VITE_STATS_SITE || "https://stats.invalid" },
+    // .invalid never resolves. A release build keeps its real site. VITE_SYNC_FAKE keeps
+    // cross-device sync in the browser (src/sync/fake.ts) instead of reaching Firebase.
+    env: { VITE_STATS_SITE: process.env.VITE_STATS_SITE || "https://stats.invalid", VITE_SYNC_FAKE: "1" },
   },
 });

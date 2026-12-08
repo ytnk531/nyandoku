@@ -512,9 +512,27 @@ export function safeSetItem(key: string, value: string): boolean {
   return writeItem(key, value);
 }
 
+const writeListeners = new Set<() => void>();
+
+/** Called after every save the game writes (not after a sync stores one). Returns the unsubscribe. */
+export function onSaveWritten(listener: () => void): () => void {
+  writeListeners.add(listener);
+  return () => writeListeners.delete(listener);
+}
+
 export function writeSave(save: SaveFile): void {
   if (readOnlySave) return;
   save.updatedAt = new Date().toISOString();
+  storeSave(save);
+  for (const listener of writeListeners) listener();
+}
+
+/**
+ * Writes the save as it is, without stamping updatedAt: for a save that came out of a merge
+ * with the cloud copy, whose updatedAt says when the player last played on any device.
+ */
+export function storeSave(save: SaveFile): void {
+  if (readOnlySave) return;
   const json = JSON.stringify(save);
   let kept = safeSetItem(STORAGE_KEY, json);
   if (!kept && hasStorage()) {

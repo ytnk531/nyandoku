@@ -156,6 +156,25 @@ export const SCENES: Scene[] = [
     },
   },
   {
+    name: "設定 引き継ぎ中",
+    open: async (page) => {
+      await fromHome(page, "settings");
+      await page.getByTestId("sync-sign-in").click();
+      await expect(page.getByTestId("sync-state")).toContainText("Google で引き継ぎ中です。");
+    },
+  },
+  {
+    // Both this device and the cloud have clears: the first sign-in asks before joining them.
+    name: "設定 引き継ぎの確認",
+    open: async (page) => {
+      await page.addInitScript((copy) => localStorage.setItem("nyandoku-fake-cloud", copy), `j1:${saveWith(LADDER.slice(0, 2))}`);
+      await visit(page, "/#/", saveWith(LADDER.slice(0, 3)));
+      await page.getByTestId("settings").click();
+      await page.getByTestId("sync-sign-in").click();
+      await expect(page.getByTestId("sync-question")).toBeVisible();
+    },
+  },
+  {
     name: "設定 Safari",
     open: async (page) => {
       await page.addInitScript(() => {

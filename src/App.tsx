@@ -7,6 +7,7 @@ import { CatRoom } from "./components/CatRoom.tsx";
 import { HomeScreen } from "./components/HomeScreen.tsx";
 import { LevelsScreen } from "./components/LevelsScreen.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
+import { onSyncedLocally, startAutoSync } from "./sync/sync.ts";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
 import { WhatsNew } from "./components/WhatsNew.tsx";
@@ -84,6 +85,12 @@ export default function App() {
       window.removeEventListener("focus", check);
       window.clearInterval(timer);
     };
+  }, []);
+
+  // Devices signed in for cross-device saves sync on open, after play, and when put away.
+  useEffect(() => {
+    startAutoSync();
+    return onSyncedLocally(() => setSave(loadSave()));
   }, []);
 
   useEffect(() => {

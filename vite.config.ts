@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type Plugin } from "vite";
+import { SYNC_ORIGINS } from "./src/sync/origins.ts";
 
 const appEnv = process.env.VITE_NYANDOKU_ENV === "development" || process.env.VITE_NYANDOKU_ENV === "staging" ? process.env.VITE_NYANDOKU_ENV : "production";
 const envLabel = appEnv === "development" ? "DEV" : appEnv === "staging" ? "STG" : "";
@@ -36,7 +37,7 @@ function originOf(value: string | undefined): string | null {
 /** The feedback endpoint and the opt-in counting site (src/stats.ts), when the build sets them. */
 function connectSources(): string {
   const extra = [originOf(process.env.VITE_FEEDBACK_ENDPOINT), originOf(process.env.VITE_STATS_SITE)].filter((origin): origin is string => origin !== null);
-  return [`'self'`, HOST_ANALYTICS_BEACON, ...extra].join(" ");
+  return [`'self'`, HOST_ANALYTICS_BEACON, ...SYNC_ORIGINS.connect, ...extra].join(" ");
 }
 
 /**
@@ -47,7 +48,9 @@ function connectSources(): string {
 function headTags(): Plugin {
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${HOST_ANALYTICS_SCRIPT}`,
+    `script-src 'self' ${HOST_ANALYTICS_SCRIPT} ${SYNC_ORIGINS.script.join(" ")}`,
+    // Google sign-in for cross-device saves runs in a frame and popup on the Firebase auth domain.
+    `frame-src ${SYNC_ORIGINS.frame.join(" ")}`,
     // Radix's scroll lock injects a <style> element.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
