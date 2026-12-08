@@ -11,7 +11,7 @@ import { onSyncedLocally, startAutoSync } from "./sync/sync.ts";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
 import { WhatsNew } from "./components/WhatsNew.tsx";
-import { RELEASE_NOTES, unseenNotes } from "./release/notes.ts";
+import { RELEASE_NOTES, latestUnseen, noteToInterrupt, type ReleaseNote } from "./release/notes.ts";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
 import { chapterOf, loadPack } from "./game/catalog.ts";
@@ -65,7 +65,8 @@ export default function App() {
   const [roomOpen, setRoomOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(() => demoFromLocation() === null && readItem(RULES_KEY) !== "1");
   const [demo, setDemo] = useState<Demo>(demoFromLocation);
-  const [notesOpen, setNotesOpen] = useState(false);
+  // The note on screen: an important one opens by itself, small ones only from home's お知らせ line.
+  const [openNote, setOpenNote] = useState<ReleaseNote | null>(null);
   const [techniquesSeen, setTechniquesSeen] = useState(() => parseSeen(readItem(TECHNIQUES_KEY)));
   const [hash, setHash] = useState(() => window.location.hash);
 
@@ -159,7 +160,8 @@ export default function App() {
 
   useEffect(() => {
     if (demo || rulesOpen) return;
-    if (unseenNotes(readItem(NOTES_KEY)).length > 0) setNotesOpen(true);
+    const important = noteToInterrupt(readItem(NOTES_KEY));
+    if (important) setOpenNote(important);
   }, [demo, rulesOpen]);
 
   // Opt-in anonymous counts: once a day, the app was opened (src/stats.ts).
@@ -235,7 +237,7 @@ export default function App() {
   }
 
   const playing = (route.name === "play" && puzzle?.id === route.id) || (route.name === "daily" && puzzle && isDailyId(puzzle.id)) ? puzzle : null;
-  const notes = unseenNotes(readItem(NOTES_KEY));
+  const newNote = demo ? null : latestUnseen(readItem(NOTES_KEY));
   // A technique counts as met (手筋集) once a puzzle that needs it is opened. It is not
   // introduced on the spot: naming the technique before the puzzle gives the find away.
   useEffect(() => {
@@ -247,7 +249,7 @@ export default function App() {
     setTechniquesSeen(next);
   }, [playing, techniquesSeen]);
   const askStats =
-    !demo && !statsAnswered && route.name === "home" && !rulesOpen && !(notesOpen && notes.length > 0) && !settingsOpen && !roomOpen && shouldAsk(clearedPuzzleIds(save).size);
+    !demo && !statsAnswered && route.name === "home" && !rulesOpen && !openNote && !settingsOpen && !roomOpen && shouldAsk(clearedPuzzleIds(save).size);
 
   if (ACCESSORY_SHEET && hash === "#/debug/accessories") return <AccessoryDebug />;
 
@@ -274,6 +276,8 @@ export default function App() {
           onRules={() => setRulesOpen(true)}
           onTechniques={() => navigate({ name: "techniques" })}
           onSettings={() => setSettingsOpen(true)}
+          newNote={newNote}
+          onNote={setOpenNote}
         />
       ) : route.name === "techniques" ? (
         <TechniquesScreen seen={techniquesSeen} onBack={() => goBackTo(HOME)} />
@@ -368,7 +372,7 @@ export default function App() {
           }}
         />
       )}
-      {notesOpen && notes.length > 0 ? <WhatsNew notes={notes} onClose={() => setNotesOpen(false)} /> : null}
+      {openNote ? <WhatsNew note={openNote} onClose={() => setOpenNote(null)} /> : null}
       {askStats ? (
         <StatsConsent
           onDone={(yes) => {

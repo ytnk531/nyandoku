@@ -61,7 +61,7 @@ export const test = base.extend({
       problems.push(`HTTP ${response.status()} ${response.url()}`);
     });
     // Tests about the release-note or technique dialogs say so in their title and keep them.
-    await skipIntros(page, { rules: false, notes: !testInfo.title.includes("新しくなった"), techniques: !testInfo.title.includes("手筋") });
+    await skipIntros(page, { rules: false, notes: !testInfo.title.includes("新しくなった") && !testInfo.title.includes("お知らせ"), techniques: !testInfo.title.includes("手筋") });
     await run(page);
     if (problems.length > 0) {
       await testInfo.attach("browser-problems", { body: problems.join("\n"), contentType: "text/plain" });

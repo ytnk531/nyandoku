@@ -4,7 +4,7 @@ import type { Puzzle } from "../src/game/types.ts";
 import { CHAPTERS } from "../src/game/chapters.ts";
 import { dailyPuzzle, pickSource } from "../src/game/daily.ts";
 import { finishCelebration, hashOf, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
-import type { Skip } from "./seen.ts";
+import { QUIET_SEEN_ID, type Skip } from "./seen.ts";
 
 /**
  * Every screen and dialog of the game, each opened from a fresh page. Shared by the layout
@@ -224,11 +224,24 @@ export const SCENES: Scene[] = [
     },
   },
   {
-    name: "新しくなったこと", covers: ["WhatsNew"],
+    // Nothing read yet: an important note opens by itself, otherwise the newest one from home's line.
+    name: "お知らせ", covers: ["WhatsNew"],
     skip: { notes: false },
     open: async (page) => {
       await visit(page, "/#/");
+      await expect(page.getByTestId("home-screen")).toBeVisible();
+      if (!(await page.getByTestId("notes-close").isVisible())) await page.getByTestId("news").click();
       await expect(page.getByTestId("notes-close")).toBeVisible();
+    },
+  },
+  {
+    // Only small notes unread: they wait as one line on home instead of opening.
+    name: "ホーム お知らせの1行",
+    skip: { notes: false },
+    open: async (page) => {
+      await page.addInitScript((seen) => (seen ? localStorage.setItem("nyandoku-notes-seen", seen) : undefined), QUIET_SEEN_ID);
+      await visit(page, "/#/");
+      await expect(QUIET_SEEN_ID ? page.getByTestId("news") : page.getByTestId("notes-close")).toBeVisible();
     },
   },
   {

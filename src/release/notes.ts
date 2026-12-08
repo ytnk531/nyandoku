@@ -53,14 +53,16 @@ import chapterNamesNote from "../../docs/release-notes/2026-12-07-chapter-names.
 import accessoryFitNote from "../../docs/release-notes/2026-12-07-accessory-fit.json" with { type: "json" };
 import saveMergeNote from "../../docs/release-notes/2026-12-08-save-merge.json" with { type: "json" };
 import saveSyncNote from "../../docs/release-notes/2026-12-08-save-sync.json" with { type: "json" };
+import quietNotesNote from "../../docs/release-notes/2026-12-08-quiet-notes.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
   date: string;
   title: string;
   body: string[];
+  /** Opens by itself on the next visit. Leave it out for small changes: those wait on home as a quiet line. */
+  important?: boolean;
 };
-
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   clearNote,
   softerCat,
@@ -115,6 +117,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   accessoryFitNote,
   saveMergeNote,
   saveSyncNote,
+  quietNotesNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 
@@ -129,4 +132,17 @@ export function unseenNotes(seenId: string | null, notes: readonly ReleaseNote[]
   const index = notes.findIndex((note) => note.id === seenId);
   if (index < 0) return [...notes];
   return notes.slice(index + 1);
+}
+
+/** The newest note this player has not closed yet: the only one shown, never the whole backlog. */
+export function latestUnseen(seenId: string | null, notes: readonly ReleaseNote[] = RELEASE_NOTES): ReleaseNote | null {
+  return unseenNotes(seenId, notes).at(-1) ?? null;
+}
+
+/**
+ * The note that may open by itself: the newest unseen important one. Small notes never interrupt;
+ * they wait behind the home screen's お知らせ line until the player taps it.
+ */
+export function noteToInterrupt(seenId: string | null, notes: readonly ReleaseNote[] = RELEASE_NOTES): ReleaseNote | null {
+  return unseenNotes(seenId, notes).findLast((note) => note.important === true) ?? null;
 }

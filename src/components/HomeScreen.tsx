@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, Check, ChevronRight, Lightbulb, Lock, Play, Settings as Gear } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, Check, ChevronRight, Lightbulb, Lock, Play, Settings as Gear } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CHAPTER_LABEL, chapterNumber, type Chapter } from "../game/chapters.ts";
 import { dayKey, streak } from "../game/daily.ts";
@@ -7,6 +7,7 @@ import { AWAY_DAYS, boardProgress, daysAway, type SaveFile } from "../storage.ts
 import { CatFace, PawPrint } from "./CatFace.tsx";
 import { useSaveKept } from "../save-health.ts";
 import { SaveTrouble } from "./SaveTrouble.tsx";
+import type { ReleaseNote } from "../release/notes.ts";
 
 type HomeScreenProps = {
   save: SaveFile;
@@ -17,10 +18,13 @@ type HomeScreenProps = {
   onRules: () => void;
   onTechniques: () => void;
   onSettings: () => void;
+  /** The newest note not read yet. Small notes wait here instead of opening by themselves. */
+  newNote?: ReleaseNote | null;
+  onNote?: (note: ReleaseNote) => void;
 };
 
 /** The first screen: carry on with one tap, or pick a chapter to see its levels. */
-export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRules, onTechniques, onSettings }: HomeScreenProps) {
+export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRules, onTechniques, onSettings, newNote = null, onNote }: HomeScreenProps) {
   const target = continueTarget(save);
   // An unfinished board pulls harder when it shows how far it got.
   const progress = target && !target.fresh ? boardProgress(save, target.meta) : null;
@@ -31,7 +35,24 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
   const [away] = useState(() => daysAway(save, new Date()) >= AWAY_DAYS);
   const kept = useSaveKept();
   return (
-    <main data-testid="home-screen" className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
+    <main data-testid="home-screen" className="relative mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
+      {newNote && onNote ? (
+        // A quiet corner pill: small notes wait here instead of opening over the screen. It sits in the
+        // empty corner beside the cat, so it costs home no height on short phones.
+        <button
+          type="button"
+          data-testid="news"
+          aria-label={`お知らせ: ${newNote.title}`}
+          className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-4 flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-black text-[#23735a] shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
+          onClick={() => onNote(newNote)}
+        >
+          <span className="relative">
+            <Bell className="h-4 w-4" aria-hidden="true" />
+            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#e07a5f]" aria-hidden="true" />
+          </span>
+          お知らせ
+        </button>
+      ) : null}
       <div className="flex flex-col items-center">
         {/* The save notice takes the room of a smaller cat, so home still fits a 720px-tall window. The margin is
             the room a collar hangs below the chin (placement OVERFLOW, 16% of the cat). */}
@@ -135,6 +156,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
           <Gear className="h-5 w-5" aria-hidden="true" />
         </HomeTool>
       </div>
+
     </main>
   );
 }

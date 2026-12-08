@@ -47,7 +47,9 @@ Experience-Change: yes
 Release-Note: 2026-12-03-cats-and-clear
 ```
 
-`Release-Note` の値は `docs/release-notes/<id>.json` のファイル名です。同じ id を `src/release/notes.ts` からアプリへ渡します。初回に開いたとき、「新しくなったこと」としてその文章を出します。
+`Release-Note` の値は `docs/release-notes/<id>.json` のファイル名です。同じ id を `src/release/notes.ts` からアプリへ渡します。アプリは「お知らせ」として、まだ読んでいないうちのいちばん新しい1件だけを出します（たまった分をまとめて読ませない）。
+
+ふつうのノートは勝手に開きません。ホームの右上に「お知らせ」が出て、押すと開きます。遊び方が変わる、セーブに関わるなど、開いた人に必ず知らせたいものだけ JSON に `"important": true` を付けます。付けたノートは次に開いたとき自動で出ます。迷ったら付けません。
 
 ノートを足すときは、JSON を置いて `src/release/notes.ts` の import の末尾と一覧の末尾（1行に1つ）に足すだけです。このファイルは `.gitattributes` で union マージにしてあるので、別のセッションが同時にノートを足しても rebase でぶつかりません。e2e と `visual-check` は `e2e/seen.ts` の `skipIntros()` で最新のノートを既読にするので、テストの書き換えは要りません。
 
