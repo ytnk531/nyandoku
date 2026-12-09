@@ -7,7 +7,7 @@ import { chapterOf, nextMeta } from "../game/catalog.ts";
 import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
 import { awardFor, CHAPTER_CLEAR_BONUS } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
-import { ahaChime, primeCheerAudio } from "../game/cheer-audio.ts";
+import { ahaChime, meow, primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
 import { cellIndexFromPoint } from "../game/hit.ts";
 import { autoMarks, isStartingBoard, startingBoard } from "../game/auto-mark.ts";
@@ -16,7 +16,7 @@ import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResul
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
-import { clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { bestTime, clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { ResetConfirm } from "./ResetConfirm.tsx";
 import { Board } from "./Board.tsx";
@@ -104,6 +104,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   // A cell just marked by one touch or click: its × appears after a short wait (see .mark-late).
   const [lateMark, setLateMark] = useState<number | null>(null);
   // The cell of a wrong cat, flashed for a moment (Board wrong-flash), and the status line goes red.
+  // The cat placed last lands with a small hop (Board cat-land).
+  const [landed, setLanded] = useState<number | null>(null);
   const [wrongCat, setWrongCat] = useState<{ index: number; token: number } | null>(null);
   const wrongTimer = useRef<number | null>(null);
   const lostText = useRef<string | null>(null);
@@ -117,6 +119,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     const chapter = metaById(puzzle.id)?.chapter;
     return chapter === undefined || hasChapterBonus(save, chapter);
   });
+  // The best time this save had for the puzzle just before this clear, read when it is solved
+  // (a replay on the same screen after 最初から compares with the clear before it). Undefined
+  // until solved; null when there was none (a first clear) or for today's puzzle.
+  const [bestBefore, setBestBefore] = useState<number | null | undefined>(undefined);
   const [cheerFor, setCheerFor] = useState<string | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -394,6 +400,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setRunningSince(null);
     setElapsedMs(frozen);
     const opened = daily ? 0 : opensOnClear(save, puzzle.id);
+    setBestBefore(daily ? null : bestTime(save, puzzle.id));
     setStatus(
       daily
         ? "今日の1問をクリアしました。また明日も新しい1問が待っています。"
@@ -501,7 +508,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       setShakeIndex(index);
       setShakeToken((token) => token + 1);
     }
-    if (applied.cell === "cat" && !applied.lostLife) noticeAha(prior, index);
+    if (applied.cell === "cat" && !applied.lostLife) {
+      noticeAha(prior, index);
+      setLanded(index);
+      if (save.settings.sound) meow(index);
+    }
     if (applied.cell === "cat") {
       primeCheerAudio();
       life.noticeCat(index, placedCats(puzzle, userRef.current));
@@ -974,6 +985,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                       onKeyTap={keyTap}
                       lateMark={lateMark}
                       wrong={wrongCat}
+                      landed={landed}
                     />
                   </div>
                   {over ? (
@@ -1011,6 +1023,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                         <p className="mt-1 text-xs font-black text-[#8d5e4a]" data-testid="clear-time">
                           クリアタイム {formatTime(shown)}
                         </p>
+                        <BestLine before={bestBefore} now={shown} />
                         {ahaCount > 0 ? (
                           <p className="mt-0.5 text-xs font-black text-[#96610f]" data-testid="clear-aha">
                             ひらめき {ahaCount}回
@@ -1388,5 +1401,27 @@ function HintCard({ step, text, onClose }: { step: 1 | 2; text: string; onClose:
         </span>
       </button>
     </div>
+  );
+}
+
+/**
+ * The personal best under the clear time: a new record, a tie, or the best to beat. Nothing on a
+ * first clear (the time is the best) or today's puzzle. Seconds decide, as the times show them.
+ */
+function BestLine({ before, now }: { before: number | null | undefined; now: number }) {
+  if (before === null || before === undefined) return null;
+  const was = Math.floor(before / 1000);
+  const is = Math.floor(now / 1000);
+  if (is < was) {
+    return (
+      <p className="mt-0.5 text-xs font-black text-[#b84f33]" data-testid="clear-best" data-best="new">
+        自己ベスト更新！<span className="whitespace-nowrap">（前 {formatTime(before)}）</span>
+      </p>
+    );
+  }
+  return (
+    <p className="mt-0.5 text-xs font-bold text-[#7a635c]" data-testid="clear-best" data-best={is === was ? "tie" : "kept"}>
+      {is === was ? "自己ベストに並びました" : `自己ベスト ${formatTime(before)}`}
+    </p>
   );
 }

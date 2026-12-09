@@ -21,6 +21,8 @@ type BoardProps = {
   lateMark?: number | null;
   /** A wrong cat just tried here: flash it before the × (token restarts the flash). */
   wrong?: { index: number; token: number } | null;
+  /** The cat just placed: it lands with a small hop. Mounting with the cat plays it once. */
+  landed?: number | null;
   cheer?: { smiled: ReadonlySet<number>; hopping: ReadonlySet<number> } | null;
   moods?: ReadonlyMap<number, CatLook & { replay?: number }> | null;
   shakeIndex?: number | null;
@@ -43,7 +45,7 @@ type BoardProps = {
 /** How long after a pointer gesture a click still belongs to it (and is not a separate press). */
 const POINTER_CLICK_MS = 600;
 
-export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", lateMark = null, wrong = null, cheer = null, moods = null, shakeIndex = null, shakeToken = 0, aha = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap, letters = false }: BoardProps) {
+export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "mark", lateMark = null, wrong = null, landed = null, cheer = null, moods = null, shakeIndex = null, shakeToken = 0, aha = null, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyTap, letters = false }: BoardProps) {
   const given = new Set(puzzle.givens);
   const paints = paintFor(puzzle);
   const gap = puzzle.size >= 10 ? 3 : puzzle.size >= 7 ? 4 : 6;
@@ -179,7 +181,9 @@ export function Board({ puzzle, user, conflicts, hint, preview, previewMode = "m
             <span className={`pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden ${puzzle.size >= 10 ? "rounded-[6px]" : "rounded-[9px]"}`}>
               {state === "mark" ? <MarkX className={lateMark === index && !previewed ? "mark-late" : undefined} /> : null}
               {state === "cat" || state === "given" ? (
-                <CatFace hop={cheer?.hopping.has(index) ?? false} {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
+                <span data-testid={landed === index && state === "cat" ? "cat-landed" : undefined} className={`flex h-full w-full items-center justify-center ${landed === index && state === "cat" ? "cat-land" : ""}`}>
+                  <CatFace hop={cheer?.hopping.has(index) ?? false} {...catLook(state, index, cheer?.smiled.has(index) ?? false, moods)} />
+                </span>
               ) : null}
               {conflict ? <SweatDrop /> : null}
               {wrong?.index === index ? (

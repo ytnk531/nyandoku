@@ -83,11 +83,13 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
         type="button"
         data-testid="daily"
         data-done={dailyDone ? "true" : "false"}
-        className="mt-3 [@media(max-height:700px)]:mt-2 flex w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-3 [@media(max-height:700px)]:py-2 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
+        // Not solved yet today: a warm ring and a filled badge, so it stands out next to the ladder.
+        className={`mt-3 [@media(max-height:700px)]:mt-2 flex w-full min-w-0 items-center gap-3 rounded-[20px] px-4 py-3 [@media(max-height:700px)]:py-2 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${dailyDone ? "bg-white" : "bg-[#fffaf6] ring-2 ring-[#e07a5f]"}`}
         onClick={onDaily}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fff1ea]" aria-hidden="true">
-          {dailyDone ? <Check className="h-5 w-5 text-[#23735a]" /> : <CalendarDays className="h-5 w-5 text-[#e07a5f]" />}
+        <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${dailyDone ? "bg-[#fff1ea]" : "bg-[#e07a5f]"}`} aria-hidden="true">
+          {dailyDone ? <Check className="h-5 w-5 text-[#23735a]" /> : <CalendarDays className="h-5 w-5 text-white" />}
+          {dailyDone ? null : <span data-testid="daily-dot" className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#b84f33] ring-2 ring-[#fffaf6]" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-base leading-tight font-black">今日の1問</span>

@@ -44,7 +44,7 @@ export function SettingsDialog({ save, onSettings, onImport, onMergeImport, onUn
             pressed={save.settings.regionLetters}
             onClick={() => onSettings({ regionLetters: !save.settings.regionLetters })}
           />
-          <SettingRow label="効果音" detail="クリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
+          <SettingRow label="効果音" detail="ねこを置いたときとクリアしたときの音" pressed={save.settings.sound} onClick={() => onSettings({ sound: !save.settings.sound })} />
           <SettingRow label="振動" detail="クリアしたときの振動" pressed={save.settings.vibrate} onClick={() => onSettings({ vibrate: !save.settings.vibrate })} />
           {STATS_SITE ? <StatsRow /> : null}
         </div>

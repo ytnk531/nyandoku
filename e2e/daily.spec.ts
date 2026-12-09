@@ -13,6 +13,7 @@ test("今日の1問をホームから遊び、クリアすると連続日数と�
   await page.goto("/#/");
   const card = page.getByTestId("daily");
   await expect(card).toHaveAttribute("data-done", "false");
+  await expect(page.getByTestId("daily-dot")).toBeVisible();
   await expect(page.getByTestId("daily-note")).toContainText("毎日かわる");
   await page.screenshot({ path: artifactShot("daily-home.png") });
 
@@ -39,6 +40,7 @@ test("今日の1問をホームから遊び、クリアすると連続日数と�
   await page.getByTestId("clear-to-home").click();
   await expect(page.getByTestId("daily")).toHaveAttribute("data-done", "true");
   await expect(page.getByTestId("daily-note")).toContainText("クリア済み・連続1日");
+  await expect(page.getByTestId("daily-dot")).toHaveCount(0);
   // A ladder clear is not counted: level 1 is still the one to start.
   await expect(page.getByTestId("continue-level")).toContainText("レベル 1");
 });

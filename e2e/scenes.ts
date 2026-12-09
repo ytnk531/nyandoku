@@ -273,6 +273,18 @@ export const SCENES: Scene[] = [
     },
   },
   {
+    // A replay faster than the stored best: the longest best line (new record and the old time).
+    name: "クリア 自己ベスト更新",
+    open: async (page) => {
+      const replay = JSON.parse(saveWith([first.id])) as { progress: { cleared: Record<string, { firstClearedAt: string; bestMs?: number }> } };
+      for (const entry of Object.values(replay.progress.cleared)) entry.bestMs = 3_600_000;
+      await visit(page, `/#/play/${first.id}`, JSON.stringify(replay));
+      await placeSolution(page, first);
+      await finishCelebration(page);
+      await expect(page.getByTestId("clear-best")).toHaveAttribute("data-best", "new");
+    },
+  },
+  {
     // 11 clears, then the 13th level: no goal close by, so the clear screen points to today's puzzle.
     name: "クリア 今日の1問へのおすすめ",
     open: async (page) => {

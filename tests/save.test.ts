@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { OVERFLOW, placeAccessory } from "../src/game/placement.ts";
 import { CATALOG } from "../src/game/catalog.ts";
 import { awardFor } from "../src/game/points.ts";
-import { buyAccessory, buyAvatar, isCleared, migrateSave, planLoad, recordClear, recordRating, SCHEMA_VERSION, type SaveFile } from "../src/storage.ts";
+import { bestTime, buyAccessory, buyAvatar, isCleared, migrateSave, planLoad, recordClear, recordRating, SCHEMA_VERSION, type SaveFile } from "../src/storage.ts";
 
 const now = "2026-12-05T03:00:00.000Z";
 const keys = { current: "nyandoku-save-v3", legacy: "nyandoku-save-v2" };
@@ -34,6 +34,21 @@ describe("save", () => {
     expect(save.avatars).toEqual({ owned: ["hachiware"], selected: "hachiware" });
     expect(save.settings.sound).toBe(false);
     expect((save as SaveFile & { favoriteToy?: string }).favoriteToy).toBe("bell");
+  });
+
+  it("reads the best time only from the save's own clear, and keeps the faster one on a replay", () => {
+    const save = migrateSave({ version: 2, settings: {}, lastPuzzleId: null, games: {}, cleared: {} }, {}, CATALOG, now);
+    expect(bestTime(save, "normal-1")).toBeNull();
+    recordClear(save, "normal-1", 9000, 0, 0, now);
+    expect(bestTime(save, "normal-1")).toBe(9000);
+    recordClear(save, "normal-1", 12000, 0, 0, now);
+    expect(bestTime(save, "normal-1")).toBe(9000);
+    recordClear(save, "normal-1", 7000, 0, 0, now);
+    expect(bestTime(save, "normal-1")).toBe(7000);
+    // A broken value in a hand-edited save is treated as no best, not shown as a time.
+    const meta = CATALOG.find((item) => item.id === "normal-1")!;
+    save.progress.cleared[meta.hash]!.bestMs = -5;
+    expect(bestTime(save, "normal-1")).toBeNull();
   });
 
   it("keeps the clear on the same puzzle after the level numbers swap", () => {

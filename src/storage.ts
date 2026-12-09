@@ -688,6 +688,12 @@ export function recordFor(save: SaveFile, puzzle: Puzzle, metas: readonly Puzzle
   };
 }
 
+/** The fastest clear time this save has for the puzzle (its own id, its stable id or a former id), or null. */
+export function bestTime(save: SaveFile, puzzleId: string, metas: readonly PuzzleMeta[] = CATALOG): number | null {
+  const best = matchingClear(save, puzzleId, metas)?.bestMs;
+  return typeof best === "number" && Number.isFinite(best) && best >= 0 ? best : null;
+}
+
 function matchingClear(save: SaveFile, puzzleId: string, metas: readonly PuzzleMeta[]): ClearEntry | undefined {
   const stable = stablePuzzleId(puzzleId, metas);
   if (save.progress.cleared[stable]) return save.progress.cleared[stable];
