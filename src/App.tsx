@@ -293,7 +293,7 @@ export default function App() {
           chapter={route.chapter}
           save={save}
           onBack={() => goBackTo(HOME)}
-          onChapter={(chapter) => navigate({ name: "levels", chapter }, { replace: true })}
+          onChapter={(chapter) => navigate({ name: "levels", chapter })}
           onPick={(id) => navigate({ name: "play", id })}
           onRated={() => setSave(loadSave())}
         />
@@ -394,7 +394,8 @@ export default function App() {
 /** The play screen, with its back button pointed at the screen the player came from. */
 function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Puzzle; back: Route | null; save: SaveFile; setSave: (save: SaveFile) => void; onOpenSettings: () => void }) {
   const levels: Route = { name: "levels", chapter: chapterOf(puzzle.id) ?? "intro" };
-  const target = back ?? parentOf({ name: "play", id: puzzle.id }, chapterOf) ?? levels;
+  // Came from a level list: its own chapter's list (次のレベル may have crossed into the next chapter).
+  const target = back?.name === "levels" ? levels : (back ?? parentOf({ name: "play", id: puzzle.id }, chapterOf) ?? levels);
   return (
     <Suspense fallback={null}>
       <GameScreen
@@ -404,7 +405,7 @@ function PlayRoute({ puzzle, back, save, setSave, onOpenSettings }: { puzzle: Pu
         backLabel={target.name === "home" ? "ホーム" : "レベル一覧"}
         onBack={() => goBackTo(target)}
         onLevels={() => goBackTo(levels)}
-        onNext={(id) => navigate({ name: "play", id }, { replace: true })}
+        onNext={(id) => navigate({ name: "play", id })}
         onDaily={() => navigate({ name: "daily" }, { from: HOME })}
         onClear={(elapsedMs, hintsUsed, mistakes) => {
           updateSave((file) => {

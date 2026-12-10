@@ -1,5 +1,7 @@
 import { expect, test } from "./fixture.ts";
-import { LADDER } from "./helpers.ts";
+import { readFileSync } from "node:fs";
+import type { Puzzle } from "../src/game/types.ts";
+import { finishCelebration, LADDER, levelTitle, placeSolution } from "./helpers.ts";
 import { SCENES } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
 
@@ -101,4 +103,49 @@ test("クリア後のおすすめから今日の1問へ移ると、ブラウザ�
   await board(page);
   await page.getByTestId("back").click();
   await home(page);
+});
+
+const PUZZLES = (["normal", "hard", "ultra"] as const).flatMap(
+  (pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[],
+);
+const ladder = (step: number) => PUZZLES.find((puzzle) => puzzle.id === LADDER[step])!;
+
+// Reported 2026-12-10: after playing a few levels in a row, one back press jumped all the way
+// to the level list (次のレベル replaced the entry), so back went much further than one screen.
+test("次のレベルへ進んだあと、ブラウザの戻るは1つ前のレベルへ、アプリの戻るはレベル一覧へ", async ({ page }) => {
+  const [first, second, third] = [ladder(0), ladder(1), ladder(2)];
+  await page.goto("/#/");
+  await home(page);
+  await page.getByTestId("home-chapter-intro").click();
+  await levels(page);
+  await page.getByTestId(`level-${first.id}`).click();
+  for (const puzzle of [first, second]) {
+    await board(page);
+    await placeSolution(page, puzzle);
+    await finishCelebration(page);
+    await page.getByTestId("next-level").click();
+  }
+  await expect(page.getByRole("heading", { name: levelTitle(third), exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: levelTitle(second), exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: levelTitle(first), exact: true })).toBeVisible();
+  await page.goForward();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: levelTitle(third), exact: true })).toBeVisible();
+  // The screen's own back goes up to the list, and the browser's back from there goes home.
+  await page.getByTestId("back").click();
+  await levels(page);
+  await page.goBack();
+  await home(page);
+});
+
+test("章を切り替えたあと、ブラウザの戻るは前の章の一覧へ", async ({ page }) => {
+  await page.goto("/#/levels/intro");
+  await levels(page);
+  await page.getByTestId("chapter-pair").click();
+  await expect(page).toHaveURL(/#\/levels\/pair$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/levels\/intro$/);
+  await levels(page);
 });

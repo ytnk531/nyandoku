@@ -98,8 +98,15 @@ export function currentRoute(): Route {
   return parseRoute(window.location.hash);
 }
 
+/**
+ * The screen the back button of the current one leads to: the nearest one behind it that is
+ * not a puzzle. Puzzles played one after another (次のレベル) each get an entry, so the
+ * browser's back steps through them, while the screen's own back button goes up past them.
+ */
 export function entryBack(): Route | null {
-  return readState()?.trail.at(-1)?.route ?? null;
+  const trail = readState()?.trail ?? [];
+  for (let i = trail.length - 1; i >= 0; i--) if (trail[i]!.route.name !== "play") return trail[i]!.route;
+  return null;
 }
 
 let chapterLookup: (id: string) => Chapter | null = () => null;
