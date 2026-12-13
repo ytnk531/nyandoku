@@ -16,7 +16,7 @@ import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResul
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
-import { bestTime, clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { bestTime, clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, stallOf, updateSave, type Change, type SaveFile } from "../storage.ts";
 import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { ResetConfirm } from "./ResetConfirm.tsx";
 import { Board } from "./Board.tsx";
@@ -141,10 +141,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const report = evaluateBoard(puzzle, cats);
   const rightCats = rightCatCount(puzzle, cats);
   // Game time of the last new right cat (or a hint, or the start): how long the player has gone without progress.
-  // `longest` is the longest such stretch that ended in a right cat this visit: the hardest hunt, sent with the clear.
+  // `longest` is the longest such stretch that ended in a right cat: the hardest hunt, sent with the clear.
+  // Both are kept with the board (GameRecord.stall), so a board finished on a later visit still counts the hunts before.
   /** Right cats on the board when the player chose ここから続ける; null when not just continued. */
   const [continuedAt, setContinuedAt] = useState<number | null>(null);
-  const [progress, setProgress] = useState(() => ({ count: rightCats, at: initial.elapsedMs, longest: 0 }));
+  const [progress, setProgress] = useState(() => {
+    const stored = stallOf(initial);
+    return { count: rightCats, at: stored?.since ?? initial.elapsedMs, longest: stored?.longest ?? 0 };
+  });
   if (rightCats !== progress.count) {
     const found = rightCats > progress.count;
     setProgress({ count: rightCats, at: found ? shown : progress.at, longest: found ? Math.max(progress.longest, shown - progress.at) : progress.longest });
@@ -152,7 +156,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const longestStall = useRef(0);
   longestStall.current = rightCats > progress.count ? Math.max(progress.longest, shown - progress.at) : progress.longest;
   const conflictSet = new Set(report.conflictCells);
-  const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives });
+  const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives, stall: { since: progress.at, longest: progress.longest } });
   if (!report.solved) seenUnsolved.current = true;
   if (!report.solved) {
     if (cheerFor !== null) setCheerFor(null);
@@ -217,7 +221,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   useEffect(() => {
     userRef.current = user;
     livesRef.current = lives;
-    live.current = { user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives };
+    live.current = { user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives, stall: { since: progress.at, longest: progress.longest } };
   });
 
   useEffect(() => {
@@ -1330,7 +1334,7 @@ function boardSignature(state: { user: readonly CellUser[]; history: readonly Ch
   return JSON.stringify([state.user, state.history, state.lives, state.hintsUsed]);
 }
 
-function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number; mistakes: number; lives: number }) {
+function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[][]; elapsedMs: number; runningSince: number | null; hintsUsed: number; mistakes: number; lives: number; stall: { since: number; longest: number } }) {
   const folded = fold(state);
   updateSave((file) => {
     file.lastPuzzleId = puzzle.id;
@@ -1346,6 +1350,7 @@ function writeRecord(puzzle: Puzzle, state: { user: CellUser[]; history: Change[
       lives: state.lives,
       hash: stablePuzzleId(puzzle.id),
       catsTotal: puzzle.size - puzzle.givens.length,
+      stall: { since: Math.min(state.stall.since, folded.elapsedMs), longest: Math.min(state.stall.longest, folded.elapsedMs) },
     };
     pruneFinishedHistory(file, puzzle.id);
   });

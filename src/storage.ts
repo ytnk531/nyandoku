@@ -69,7 +69,22 @@ export type GameRecord = {
   hash?: string;
   /** Cats the player places to finish (size minus fixed cats), so home can show how far the board got. Older boards have none. */
   catsTotal?: number;
+  /**
+   * For the opt-in "stall" count (src/stats.ts), kept so a board finished on a later visit still
+   * reports its longest hunt: game time of the last new right cat, and the longest stretch so far
+   * that ended in one. Older boards have none.
+   */
+  stall?: { since: number; longest: number };
 };
+
+/** The stored stall progress of a board, when it fits the board's clock; null otherwise. */
+export function stallOf(record: Pick<GameRecord, "elapsedMs" | "stall">): { since: number; longest: number } | null {
+  const stall = record.stall;
+  if (!stall || typeof stall !== "object") return null;
+  const { since, longest } = stall;
+  if (!Number.isFinite(since) || !Number.isFinite(longest) || since < 0 || longest < 0 || since > record.elapsedMs || longest > record.elapsedMs) return null;
+  return { since, longest };
+}
 
 /** Whole days since the last clear (ladder or today's puzzle); 0 for a save with no clears. */
 export function daysAway(save: SaveFile, now: Date): number {
