@@ -206,9 +206,10 @@ export function humanMovesAt(puzzle: Puzzle, cats: readonly number[], marks: rea
  * alone gets stuck; null when the board is solved or broken. A cat placed when this is attack or
  * harder broke through a spot where singles and locks had run out: the game calls it a ひらめき.
  */
-export function breakthroughAt(puzzle: Puzzle, cats: readonly number[]): HumanTechnique | "trial" | null {
+export function breakthroughAt(puzzle: Puzzle, cats: readonly number[], marks: readonly number[] = []): HumanTechnique | "trial" | null {
   const board = makeBoard(puzzle);
   const state = new Uint8Array(puzzle.regions.length);
+  for (const mark of marks) state[mark] = OUT;
   for (const cat of cats) place(board, state, cat);
   let hardest: HumanTechnique | null = null;
   for (let guard = 0; guard < state.length * 2; guard += 1) {
@@ -221,6 +222,44 @@ export function breakthroughAt(puzzle: Puzzle, cats: readonly number[]): HumanTe
     for (const cell of move.marks) state[cell] = OUT;
   }
   return hardest;
+}
+
+/** What a board of cats and ×s gives away: the easy part, then the hard moves left. */
+export type Deductions = {
+  /** Cells that singles and 1列そろい (with the cats they place and those cats' notes) rule out. */
+  easy: Set<number>;
+  /** Every 色ふさぎ and counting move on the board once the easy part is done. */
+  hard: HumanMove[];
+};
+
+/**
+ * Plays singles and locks from these cats and ×s until they run out, then lists every move of
+ * attack or harder (not only the cheapest kind). A cell in `easy` needed no real thinking; a cell
+ * only in some hard move's marks is a deduction. Empty when the board is solved or broken.
+ */
+export function deductionsAt(puzzle: Puzzle, cats: readonly number[], marks: readonly number[]): Deductions {
+  const board = makeBoard(puzzle);
+  const state = new Uint8Array(puzzle.regions.length);
+  for (const mark of marks) state[mark] = OUT;
+  for (const cat of cats) place(board, state, cat);
+  const start = state.slice();
+  const easy = new Set<number>();
+  for (let guard = 0; guard < state.length * 2; guard += 1) {
+    if (isSolved(board, state) || isBroken(board, state)) return { easy, hard: [] };
+    const move = nextMoves(board, state, [singles, locks])[0];
+    if (!move) break;
+    for (const cell of move.marks) state[cell] = OUT;
+    for (const cat of move.cats) place(board, state, cat);
+  }
+  state.forEach((value, cell) => {
+    if (value === OUT && start[cell] !== OUT) easy.add(cell);
+  });
+  const hard: HumanMove[] = [];
+  for (const find of REASONED.slice(2)) {
+    const found = find(board, state);
+    for (const move of found) hard.push({ ...move, options: found.length });
+  }
+  return { easy, hard };
 }
 
 /**

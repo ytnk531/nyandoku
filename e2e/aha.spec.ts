@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import type { Puzzle } from "../src/game/types.ts";
+import { markAhaFor } from "../src/game/aha.ts";
+import type { CellUser, Puzzle } from "../src/game/types.ts";
 import { expect, test } from "./fixture.ts";
 import { finishCelebration, openPuzzle, placeSolution, touchTap } from "./helpers.ts";
 import { artifactShot } from "./shots.ts";
@@ -24,6 +25,20 @@ test("色ふさぎが要る所で正しくネコを置くと、ひらめき！�
   await expect(aha).toHaveText("ひらめき！");
   await page.screenshot({ path: artifactShot("aha.png") });
   await expect(aha).toHaveCount(0, { timeout: 4000 });
+});
+
+test("色ふさぎで決まる×を付けると、その×に ひらめき！ が出る", async ({ page }) => {
+  const puzzle = byId("normal-6");
+  const start: CellUser[] = Array.from({ length: puzzle.size * puzzle.size }, () => "empty");
+  for (const given of puzzle.givens) start[given] = "cat";
+  const cell = [...start.keys()].find((index) => markAhaFor(puzzle, start, [index]) !== null)!;
+  const testId = `cell-${Math.floor(cell / puzzle.size)}-${cell % puzzle.size}`;
+  await openPuzzle(page, puzzle);
+  await touchTap(page, testId, 1);
+  const aha = page.getByTestId(testId).getByTestId("aha");
+  await expect(aha).toBeVisible();
+  await expect(page.getByTestId(testId)).toHaveAttribute("data-state", "mark");
+  await page.screenshot({ path: artifactShot("aha-mark.png") });
 });
 
 test("単独で進める所では、ひらめき！は出ない", async ({ page }) => {

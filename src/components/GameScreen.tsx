@@ -2,7 +2,7 @@ import { dailyPoints, dayKey } from "../game/daily.ts";
 import { InstallButton, IosInstallHint } from "./InstallButton.tsx";
 import { Lightbulb, List, Redo2, RotateCcw, Settings as Gear, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ahaFor } from "../game/aha.ts";
+import { ahaFor, markAhaFor } from "../game/aha.ts";
 import { chapterOf, nextMeta } from "../game/catalog.ts";
 import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
 import { awardFor, CHAPTER_CLEAR_BONUS } from "../game/points.ts";
@@ -90,6 +90,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   const ahaTimer = useRef<number | null>(null);
   /** ひらめき in this attempt, for the clear banner. Not saved: a reload starts the count again. */
   const [ahaCount, setAhaCount] = useState(0);
+  /** Cells of ×-ひらめき already shown: the rest of the same reasoning stays quiet. */
+  const ahaCovered = useRef(new Set<number>());
   /** A hint since the last right cat: the next cat was not found alone, so it is no ひらめき. */
   const hintedSinceCat = useRef(false);
   useEffect(
@@ -523,6 +525,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       if (extras.length > 0) life.noticeMarks(extras.map((item) => item.index));
     } else if (applied.cell === "mark") {
       life.noticeMarks([index]);
+      if (taps === 1) noticeMarkAha(prior, [index], DOUBLE_TAP_MS);
     } else {
       life.touch();
     }
@@ -537,14 +540,32 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     window.setTimeout(() => {
       if (userRef.current[index] !== "cat") return;
       const found = ahaFor(puzzle, prior, index);
-      if (!found) return;
-      setAha((current) => ({ index, label: found.label, token: (current?.token ?? 0) + 1 }));
-      setAhaCount((count) => count + 1);
-      if (save.settings.sound) ahaChime();
-      setStatus((current) => `${current} ひらめき！`);
-      if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
-      ahaTimer.current = window.setTimeout(() => setAha(null), 1600);
+      if (found) showAha(index, found.label);
     }, 0);
+  }
+
+  /**
+   * After new ×s, see whether one of them was the deduction itself (game/aha.ts). A single tap
+   * waits out the double-tap window: a second tap makes it a cat, not an ×.
+   */
+  function noticeMarkAha(prior: readonly CellUser[], cells: number[], wait = 0) {
+    if (hintedSinceCat.current) return;
+    window.setTimeout(() => {
+      const marked = cells.filter((cell) => userRef.current[cell] === "mark");
+      const found = markAhaFor(puzzle, prior, marked, ahaCovered.current);
+      if (!found) return;
+      for (const cell of found.covers) ahaCovered.current.add(cell);
+      showAha(found.cell, found.label);
+    }, wait);
+  }
+
+  function showAha(index: number, label: string) {
+    setAha((current) => ({ index, label, token: (current?.token ?? 0) + 1 }));
+    setAhaCount((count) => count + 1);
+    if (save.settings.sound) ahaChime();
+    setStatus((current) => `${current} ひらめき！`);
+    if (ahaTimer.current !== null) window.clearTimeout(ahaTimer.current);
+    ahaTimer.current = window.setTimeout(() => setAha(null), 1600);
   }
 
   function tapCell(index: number, pointer = false) {
@@ -656,8 +677,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
       setStatus("そのマスにはすでに×印が付いています。");
       return;
     }
+    const prior = userRef.current;
     writeCells(changes);
     for (const change of changes) logPlay(playRef(puzzle), "x", change.index);
+    noticeMarkAha(prior, changes.map((change) => change.index));
     life.noticeMarks(changes.map((change) => change.index));
     commit(changes, `${changes.length}マスに×印を付けました。`);
   }
@@ -807,6 +830,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setLives(STARTING_LIVES);
     setMistakes(0);
     setAhaCount(0);
+    ahaCovered.current = new Set();
     setShakeIndex(null);
     setHint(null);
     won.current = false;
