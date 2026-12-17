@@ -12,11 +12,14 @@ import type { SaveFile } from "../storage.ts";
  */
 
 /**
- * Points a fresh entry may start with, and the ceiling on the first day (2026-12-01). It was
- * 12,000; the 番外 boards (2026-12-17, planned up to 1000 levels in all) pay far more than that,
- * so it leaves room for the whole planned ladder. tests/ranking-score.test.ts checks the ladder fits.
+ * Points a fresh entry may start with, and the ceiling on the first day (2026-12-01). It must equal
+ * the rules published in the Firebase console, which only the owner can change by hand and which
+ * stay at 12,000. Since 番外 (2026-12-17) the whole ladder pays about 54,000, so a player far into
+ * 番外 shows on the ranking at this ceiling (allowedPoints holds every write under it, so their
+ * entry keeps updating instead of being refused). Raise it here and in firestore.rules together,
+ * and only once the console has the new rules.
  */
-export const POINTS_BASE = 60_000;
+export const POINTS_BASE = 12_000;
 /** The ceiling then rises by the most a day of 今日の1問 can pay, with room to spare. */
 export const POINTS_PER_DAY = 40;
 export const CAP_FROM = Date.UTC(2026, 11, 1);

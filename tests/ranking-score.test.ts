@@ -36,9 +36,14 @@ describe("the ranking's numbers", () => {
     expect(ranking).toContain(`next.cat in [${CATS.map((cat) => `'${cat.id}'`).join(", ")}]`);
   });
 
-  it("leave room for every level of the ladder and every chapter bonus on the first day", () => {
-    const ladder = LADDER_METAS.reduce((sum, meta) => sum + awardFor(meta, true), 0) + Object.values(CHAPTER_CLEAR_BONUS).reduce((a, b) => a + b, 0);
+  it("leave room for the four technique chapters; a player deep in 番外 is held at the ceiling, not refused", () => {
+    const climbing = LADDER_METAS.filter((meta) => meta.chapter !== "extra");
+    const ladder = climbing.reduce((sum, meta) => sum + awardFor(meta, true), 0) + Object.values(CHAPTER_CLEAR_BONUS).reduce((a, b) => a + b, 0) - CHAPTER_CLEAR_BONUS.extra;
     expect(ladder).toBeLessThan(POINTS_BASE);
+    // The rules in the console cannot be raised without the owner; every write stays under them.
+    const all = LADDER_METAS.reduce((sum, meta) => sum + awardFor(meta, true), 0);
+    expect(all).toBeGreaterThan(POINTS_BASE);
+    expect(allowedPoints(all, CAP_FROM, null)).toBeLessThanOrEqual(POINTS_BASE);
   });
 
   it("raise the ceiling by a day of 今日の1問 per day", () => {
