@@ -19,7 +19,8 @@ function follow(puzzle: Puzzle, user: CellUser[]) {
 }
 
 describe("hints", () => {
-  it("lead every puzzle to the end with the human techniques alone", () => {
+  // Walks every board (1000 with 番外): give it room on a busy machine.
+  it("lead every puzzle to the end with the human techniques alone", { timeout: 60_000 }, () => {
     for (const puzzle of packs) {
       const user: CellUser[] = Array(puzzle.size * puzzle.size).fill("empty");
       const kinds = follow(puzzle, user);
