@@ -5,7 +5,7 @@ import { expect, test } from "./fixture.ts";
 import { finishCelebration, LADDER, placeSolution, saveWith } from "./helpers.ts";
 import { skipIntros } from "./seen.ts";
 
-const all = (["normal", "hard", "ultra", "extra"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
+const all = (["normal", "hard", "ultra", "extra", "extra-2"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
 const byId = (id: string) => all.find((p) => p.id === id)!;
 
 async function clearFirst(page: import("@playwright/test").Page, dailyDone: boolean, cleared: string[] = [], target = "normal-1") {

@@ -8,6 +8,7 @@ import { LADDER } from "../src/game/catalog.ts";
 import { regionsAreConnected } from "../src/game/generate.ts";
 import { scorePuzzle, type Scores } from "../src/game/evaluate.ts";
 import { EXTRA_SPEC, HUMAN_FUN_MIN, scoreHuman, specFor, specGap } from "../src/game/human-score.ts";
+import { EXTRA2_FROM } from "../src/game/chapters.ts";
 import { EXTRA_FROM, isExtra } from "../src/game/ladder-order.ts";
 import { orderProblems, substanceBands } from "../src/game/order.ts";
 import { QUOTAS } from "../src/game/quotas.ts";
@@ -23,7 +24,7 @@ type Row = { puzzle: Puzzle; scores: Scores; human: ReturnType<typeof scoreHuman
 const packs = (["normal", "hard", "ultra"] as const).map((difficulty) => {
   const read = (name: string) => JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${name}.json`), "utf8")) as Puzzle[];
   // 番外 boards (puzzles-extra.json) are normal-201… and checked with the normal pack.
-  const puzzles = difficulty === "normal" ? [...read("normal"), ...read("extra")] : read(difficulty);
+  const puzzles = difficulty === "normal" ? [...read("normal"), ...read("extra"), ...read("extra-2")] : read(difficulty);
   // Difficulty and fun come from the human-order solver. Substance and tier stay from deduce.ts.
   return puzzles.map((puzzle) => {
     const old = scorePuzzle(puzzle);
@@ -72,7 +73,9 @@ if (extra.length > 0) {
   // Each batch of 100 (scripts/gen/build-extra.ts apply) climbs by itself.
   const batches = new Map<number, typeof extra>();
   for (const row of extra) {
-    const batch = Math.floor((row.puzzle.level - EXTRA_FROM) / 100);
+    // Batches of 100 from EXTRA_FROM, the last one before EXTRA2_FROM was 55; then 100s again.
+    const level = row.puzzle.level;
+    const batch = level >= EXTRA2_FROM ? 100 + Math.floor((level - EXTRA2_FROM) / 100) : Math.floor((level - EXTRA_FROM) / 100);
     batches.set(batch, [...(batches.get(batch) ?? []), row]);
   }
   for (const [batch, rows] of batches) for (const problem of orderProblems(rows)) problems.push(`番外 batch ${batch + 1} ${problem}`);

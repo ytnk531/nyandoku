@@ -1,7 +1,7 @@
 import indexData from "../data/catalog-index.json";
 import ladderData from "../data/ladder.json";
 import legacyData from "../data/legacy-map.json";
-import { CHAPTERS, EXTRA_FROM, type Chapter } from "./chapters.ts";
+import { CHAPTERS, EXTRA2_FROM, EXTRA_FROM, type Chapter } from "./chapters.ts";
 import { EXTRA_ENTRIES } from "./extra-index.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
@@ -94,7 +94,7 @@ export function loadPack(difficulty: Difficulty): Promise<Puzzle[]> {
 }
 
 export function puzzleById(id: string): Puzzle | undefined {
-  for (const pack of [...packs.values(), extraPack ?? []]) {
+  for (const pack of [...packs.values(), ...extraPacks.values()]) {
     const found = pack.find((puzzle) => puzzle.id === id);
     if (found) return found;
   }
@@ -102,31 +102,38 @@ export function puzzleById(id: string): Puzzle | undefined {
 }
 
 /**
- * The 番外 boards sit in their own chunk (puzzles-extra.json, 855 boards), so a player on level 1
- * only waits for the 50-board normal pack. Ids stay normal-201… in the normal pack's numbering.
+ * The 番外 boards sit in their own chunks (puzzles-extra.json up to normal-1055, then
+ * puzzles-extra-2.json), so a player on level 1 only waits for the 50-board normal pack.
+ * Ids stay normal-201… in the normal pack's numbering.
  */
-let extraPack: Puzzle[] | null = null;
-let extraPending: Promise<Puzzle[]> | null = null;
+const extraPacks = new Map<1 | 2, Puzzle[]>();
+const extraPending = new Map<1 | 2, Promise<Puzzle[]>>();
 
-function loadExtraPack(): Promise<Puzzle[]> {
-  if (extraPack) return Promise.resolve(extraPack);
-  extraPending ??= import("../data/puzzles-extra.json").then(
+function loadExtraPack(part: 1 | 2): Promise<Puzzle[]> {
+  const cached = extraPacks.get(part);
+  if (cached) return Promise.resolve(cached);
+  const existing = extraPending.get(part);
+  if (existing) return existing;
+  const job = (part === 1 ? import("../data/puzzles-extra.json") : import("../data/puzzles-extra-2.json")).then(
     (module) => {
-      extraPack = module.default as Puzzle[];
-      extraPending = null;
-      return extraPack;
+      const list = module.default as Puzzle[];
+      extraPacks.set(part, list);
+      extraPending.delete(part);
+      return list;
     },
     (error: unknown) => {
-      extraPending = null;
+      extraPending.delete(part);
       throw error;
     },
   );
-  return extraPending;
+  extraPending.set(part, job);
+  return job;
 }
 
 /** The board behind a catalog entry, from whichever chunk holds it. */
 export async function loadPuzzle(meta: Pick<PuzzleMeta, "id" | "difficulty" | "level">): Promise<Puzzle | undefined> {
-  const pack = meta.difficulty === "normal" && meta.level >= EXTRA_FROM ? await loadExtraPack() : await loadPack(meta.difficulty);
+  const extra = meta.difficulty === "normal" && meta.level >= EXTRA_FROM;
+  const pack = extra ? await loadExtraPack(meta.level >= EXTRA2_FROM ? 2 : 1) : await loadPack(meta.difficulty);
   return pack.find((puzzle) => puzzle.id === meta.id);
 }
 

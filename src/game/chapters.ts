@@ -20,6 +20,12 @@ export type Chapter = (typeof CHAPTERS)[number];
 export const EXTRA_FROM = 201;
 
 /**
+ * 番外 boards from here on (レベル1001〜) are in a second chunk, puzzles-extra-2.json, so a player
+ * in either half loads about 850–1000 boards, not all of them.
+ */
+export const EXTRA2_FROM = 1056;
+
+/**
  * What players see is how hard a chapter is, never the technique it is built around: a name
  * like 「数え上げ」 next to the level tells the player how to solve it (the player, 2026-12-07).
  * Technique names live only in hint answers and 手筋集.

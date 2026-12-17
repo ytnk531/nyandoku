@@ -13,7 +13,7 @@ import { QUIET_SEEN_ID, type Skip } from "./seen.ts";
  * needs a line here, and `covers` names it: tests/scenes.test.ts fails while a route in
  * src/nav.ts or a dialog in src/components (a file that uses ui/sheet) has no scene.
  */
-const PUZZLES = (["normal", "hard", "ultra", "extra"] as const).flatMap(
+const PUZZLES = (["normal", "hard", "ultra", "extra", "extra-2"] as const).flatMap(
   (pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[],
 );
 const byId = (id: string) => PUZZLES.find((puzzle) => puzzle.id === id)!;

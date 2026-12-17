@@ -20,6 +20,7 @@ import { canonicalKey } from "../../src/game/canonical.ts";
 import { scorePuzzle } from "../../src/game/evaluate.ts";
 import { EXTRA_SPEC, scoreHuman } from "../../src/game/human-score.ts";
 import { encodeExtra } from "../../src/game/extra-index.ts";
+import { EXTRA2_FROM } from "../../src/game/chapters.ts";
 import { EXTRA_FROM } from "../../src/game/ladder-order.ts";
 import { decodePoolBoard } from "../../src/game/random-pool.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
@@ -60,7 +61,7 @@ function takenKeys(): Set<string> {
     taken.add(from);
     taken.add(to);
   }
-  for (const pack of ["normal", "hard", "ultra", "extra"]) {
+  for (const pack of ["normal", "hard", "ultra", "extra", "extra-2"]) {
     for (const puzzle of readJson<Puzzle[]>(resolve(data, `puzzles-${pack}.json`))) taken.add(canonicalKey(puzzle));
   }
   for (const puzzle of readJson<Puzzle[]>(resolve(data, "legacy-puzzles.json"))) taken.add(canonicalKey(puzzle));
@@ -156,11 +157,14 @@ function apply() {
   // A batch is appended after the boards already there, which keep their ids and steps. Inside a
   // batch the boards go from the least searching to the most (ladder-order.ts keeps pack order).
   picks.sort((a, b) => a.search - b.search);
-  // 番外 boards are their own chunk (catalog.ts loadPuzzle), numbered on in the normal pack's ids.
-  const normal = readJson<Puzzle[]>(resolve(data, "puzzles-extra.json"));
+  // 番外 boards are their own chunks (catalog.ts loadPuzzle), numbered on in the normal pack's ids:
+  // puzzles-extra.json up to EXTRA2_FROM, puzzles-extra-2.json after. A batch must not straddle it.
   const codes = readJson<string[]>(resolve(data, "extra-index.json"));
   const start = EXTRA_FROM + codes.length;
-  if (normal.some((puzzle) => puzzle.level >= start)) throw new Error(`puzzles-extra.json already has levels from ${start}`);
+  const file = start >= EXTRA2_FROM ? "puzzles-extra-2.json" : "puzzles-extra.json";
+  if (start < EXTRA2_FROM && start + count > EXTRA2_FROM) throw new Error(`a batch from ${start} would cross ${EXTRA2_FROM}`);
+  const normal = readJson<Puzzle[]>(resolve(data, file));
+  if (normal.some((puzzle) => puzzle.level >= start)) throw new Error(`${file} already has levels from ${start}`);
   picks.forEach((item, position) => {
     const level = start + position;
     const puzzle: Puzzle = { ...item.puzzle, id: `normal-${level}`, difficulty: "normal", level };
@@ -168,7 +172,7 @@ function apply() {
     // A new 番外 board's catalog hash is its id (extra-index.ts), so the list stays small.
     codes.push(encodeExtra({ size: puzzle.size, difficulty: item.difficulty, fun: item.fun, hash: puzzle.id }, puzzle.id));
   });
-  writeFileSync(resolve(data, "puzzles-extra.json"), JSON.stringify(normal));
+  writeFileSync(resolve(data, file), JSON.stringify(normal));
   writeFileSync(resolve(data, "extra-index.json"), `[\n${codes.map((code) => JSON.stringify(code)).join(",\n")}\n]\n`);
   const sizes = new Map<number, number>();
   for (const item of picks) sizes.set(item.puzzle.size, (sizes.get(item.puzzle.size) ?? 0) + 1);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import levelScores from "../src/data/level-scores.json";
+import extraPack2 from "../src/data/puzzles-extra-2.json";
 import extraPack from "../src/data/puzzles-extra.json";
 import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
@@ -44,8 +45,7 @@ describe("ladder", () => {
   });
 
   it("loads a 番外 board from its own chunk, and a normal one from the normal pack", async () => {
-    const extra = metasForChapter("extra")[0]!;
-    expect((await loadPuzzle(extra))?.id).toBe(extra.id);
+    for (const extra of [metasForChapter("extra")[0]!, metasForChapter("extra").at(-1)!]) expect((await loadPuzzle(extra))?.id).toBe(extra.id);
     expect((await loadPuzzle(CATALOG.find((meta) => meta.id === "normal-1")!))?.id).toBe("normal-1");
     expect((normalPack as Puzzle[]).every((puzzle) => puzzle.level < EXTRA_FROM)).toBe(true);
   });
@@ -73,7 +73,7 @@ describe("ladder", () => {
 
   // Ordering traces every board in 8 orientations (stableSearchTime): do it once.
   let ordered: ReturnType<typeof orderLadder> | null = null;
-  const ladderRows = () => (ordered ??= orderLadder([...normalPack, ...extraPack, ...hardPack, ...ultraPack] as Puzzle[]));
+  const ladderRows = () => (ordered ??= orderLadder([...normalPack, ...extraPack, ...extraPack2, ...hardPack, ...ultraPack] as Puzzle[]));
 
   it("is up to date with the packs (rerun scripts/build-ladder.ts after a pack rebuild)", { timeout: 90_000 }, () => {
     const rows = ladderRows();
