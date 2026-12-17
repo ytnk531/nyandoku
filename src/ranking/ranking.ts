@@ -128,6 +128,19 @@ export function rankingAccountChanged(): void {
   if (rankingJoined()) setJoined({ sent: "" });
 }
 
+/**
+ * The id the ranking backend is signed in as on this device, or null. Only for a device that
+ * joined, so Firebase still loads only for players who use the ranking.
+ */
+export async function signedInRankingId(worthAsking: (id: string) => boolean = () => true): Promise<string | null> {
+  if (!rankingJoined()) return null;
+  // The id this device last sent as: only to skip the network for players it cannot matter for.
+  // Never trusted to give anything; the answer below comes from the signed-in account.
+  const last = sentId(readJoined()?.sent ?? "");
+  if (last && !worthAsking(last)) return null;
+  return (await (await backend()).mine())?.id ?? null;
+}
+
 export type Board = { rows: RankingRow[]; me: { row: RankingRow; rank: number } | null };
 
 /** The top of the board and where this player stands. */

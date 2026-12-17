@@ -2,6 +2,7 @@ import { Crown, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { joinRanking, leaveRanking, loadBoard, rankingJoined, type Board } from "../ranking/ranking.ts";
 import { displayName, type RankingRow } from "../ranking/score.ts";
+import { honorFor } from "../game/honors.ts";
 import { CatFace } from "./CatFace.tsx";
 import { ScreenHeader } from "./ScreenHeader.tsx";
 
@@ -143,6 +144,8 @@ function rankRows(rows: RankingRow[]): { row: RankingRow; rank: number }[] {
 }
 
 function RowBody({ row, rank }: { row: RankingRow; rank: number }) {
+  // Drawn from the row's id, which only that player can write: no device can give itself a badge.
+  const honor = honorFor(row.id);
   return (
     <div className="flex min-w-0 items-center gap-3 text-[#3d302c]">
       <span data-testid="ranking-rank" className="flex w-9 shrink-0 items-center justify-center gap-0.5 text-base font-black tabular-nums text-[#8d5e4a]">
@@ -151,12 +154,17 @@ function RowBody({ row, rank }: { row: RankingRow; rank: number }) {
         <span className="sr-only">位</span>
       </span>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#fff1ea]" aria-hidden="true">
-        <CatFace mood="smile" avatar={row.cat} equipped={{}} className="h-9 w-9" sizes="36px" />
+        <CatFace mood="smile" avatar={row.cat} equipped={honor ? { head: honor.accessory } : {}} className="h-9 w-9" sizes="36px" />
       </span>
       {/* Points sit under the name, not in a right column, so big text never pushes them off the row. */}
       <span className="min-w-0 flex-1">
         <span data-testid="ranking-name" className="block text-base leading-tight font-black [overflow-wrap:anywhere]">
           {displayName(row)}
+          {honor ? (
+            <span data-testid="ranking-badge" className="ml-1.5 inline-block rounded-full bg-[#fff1c2] px-2 py-0.5 align-middle text-xs font-black whitespace-nowrap text-[#7a4f00] ring-1 ring-[#e9b949]">
+              {honor.badge}
+            </span>
+          ) : null}
         </span>
         <span className="flex flex-wrap items-baseline gap-x-2 text-xs font-bold text-[#7a635c]">
           <span data-testid="ranking-points" className="text-sm font-black whitespace-nowrap text-[#3d302c] tabular-nums">

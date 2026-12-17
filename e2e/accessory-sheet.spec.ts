@@ -31,7 +31,7 @@ test("アクセサリーのコンタクトシートが基準と一致する", as
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 });
   await page.goto("http://127.0.0.1:4319/#/debug/accessories");
   await expect(page.getByTestId("accessory-sheet")).toBeVisible();
-  await expect(page.getByTestId("accessory-cell")).toHaveCount(7 * 6 * 11);
+  await expect(page.getByTestId("accessory-cell")).toHaveCount(7 * 6 * 12);
   await page.evaluate(() => document.fonts.ready);
   for (const section of await page.locator("section[data-cat]").all()) {
     const cat = await section.getAttribute("data-cat");

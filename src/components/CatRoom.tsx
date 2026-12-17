@@ -1,6 +1,6 @@
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 import { useState } from "react";
-import { ACCESSORIES, accessorySrc, type AccessorySlot } from "../game/accessories.ts";
+import { ACCESSORIES, accessorySrc, isExclusive, type AccessorySlot } from "../game/accessories.ts";
 import { CATS } from "../game/avatars.ts";
 import { CatFace, PawPrint } from "./CatFace.tsx";
 import type { SaveFile } from "../storage.ts";
@@ -106,7 +106,8 @@ export function CatRoom({ save, onClose, onBuyCat, onSelectCat, onBuyItem, onTog
             <CatFace className="h-28 w-28" sizes="112px" equipped={trying ? { ...save.accessories.equipped, [trying.slot]: trying.id } : undefined} />
           </div>
           <div data-testid="item-grid" className="mt-2 grid grid-cols-5 gap-1.5">
-            {ACCESSORIES.map((item) => {
+            {/* Given items (金の王冠) are not for sale: only a player who has one sees it here. */}
+            {ACCESSORIES.filter((item) => !isExclusive(item.id) || save.accessories.owned.includes(item.id)).map((item) => {
               const owned = save.accessories.owned.includes(item.id);
               const equipped = save.accessories.equipped[item.slot] === item.id;
               return (

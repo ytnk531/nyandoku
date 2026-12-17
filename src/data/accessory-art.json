@@ -38,5 +38,9 @@
   "crown": {
     "pixelWidth": 141,
     "pixelHeight": 103
+  },
+  "gold-crown": {
+    "pixelWidth": 256,
+    "pixelHeight": 188
   }
 }

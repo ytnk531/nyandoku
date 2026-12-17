@@ -14,7 +14,15 @@ export const ACCESSORIES = [
   { id: "straw-hat", name: "麦わら帽子", slot: "head", price: 100 },
   { id: "santa-hat", name: "サンタ帽", slot: "head", price: 120 },
   { id: "crown", name: "王冠", slot: "head", price: 160 },
+  // Not sold: given to one player (src/game/honors.ts). Price 0, so it adds nothing to points spent.
+  { id: "gold-crown", name: "金の王冠", slot: "head", price: 0, exclusive: true },
 ] as const;
+
+/** Items that are given, never bought: the cat room shows them only to a player who has one. */
+export function isExclusive(id: string): boolean {
+  const item = accessoryById(id);
+  return !!item && "exclusive" in item && item.exclusive;
+}
 
 export type AccessoryId = (typeof ACCESSORIES)[number]["id"];
 export type AccessorySlot = "head" | "face" | "neck";

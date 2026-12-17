@@ -9,6 +9,10 @@ import { LevelsScreen } from "./components/LevelsScreen.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { onSyncedLocally, startAutoSync } from "./sync/sync.ts";
 import { startRankingPublish } from "./ranking/ranking.ts";
+import { claimHonors, giftSeen, pendingGift } from "./ranking/honors.ts";
+import { GiftNotice } from "./components/GiftNotice.tsx";
+import type { Honor } from "./game/honors.ts";
+import { accessoryById } from "./game/accessories.ts";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
 import { RankingScreen } from "./components/RankingScreen.tsx";
@@ -73,6 +77,8 @@ export default function App() {
   const [demo, setDemo] = useState<Demo>(demoFromLocation);
   // The note on screen: an important one opens by itself, small ones only from home's お知らせ line.
   const [openNote, setOpenNote] = useState<ReleaseNote | null>(null);
+  // A gift given to this player (src/ranking/honors.ts), shown once until closed.
+  const [gift, setGift] = useState<Honor | null>(pendingGift);
   const [techniquesSeen, setTechniquesSeen] = useState(() => parseSeen(readItem(TECHNIQUES_KEY)));
   const [hash, setHash] = useState(() => window.location.hash);
   // ランダム: boards in each tier of the pool, once its chunk is in.
@@ -100,6 +106,11 @@ export default function App() {
   useEffect(() => {
     startAutoSync();
     startRankingPublish();
+    void claimHonors().then((given) => {
+      if (!given) return;
+      setSave(loadSave());
+      setGift(given);
+    });
     return onSyncedLocally(() => setSave(loadSave()));
   }, []);
 
@@ -296,7 +307,7 @@ export default function App() {
     setTechniquesSeen(next);
   }, [playing, techniquesSeen]);
   const askStats =
-    !demo && !statsAnswered && route.name === "home" && !rulesOpen && !openNote && !settingsOpen && !roomOpen && shouldAsk(clearedPuzzleIds(save).size);
+    !demo && !statsAnswered && route.name === "home" && !rulesOpen && !openNote && !gift && !settingsOpen && !roomOpen && shouldAsk(clearedPuzzleIds(save).size);
 
   if (ACCESSORY_SHEET && hash === "#/debug/accessories") return <AccessoryDebug />;
 
@@ -443,6 +454,27 @@ export default function App() {
         />
       )}
       {openNote ? <WhatsNew note={openNote} onClose={() => setOpenNote(null)} /> : null}
+      {gift && !openNote && !rulesOpen && !demo ? (
+        <GiftNotice
+          honor={gift}
+          onWear={() => {
+            shop(
+              (file) => {
+                const item = accessoryById(gift.accessory);
+                if (!item || file.accessories.equipped[item.slot] === item.id) return false;
+                return toggleAccessory(file, item.id);
+              },
+              () => setSave(loadSave()),
+            );
+            giftSeen();
+            setGift(null);
+          }}
+          onClose={() => {
+            giftSeen();
+            setGift(null);
+          }}
+        />
+      ) : null}
       {askStats ? (
         <StatsConsent
           onDone={(yes) => {

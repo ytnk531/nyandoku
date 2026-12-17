@@ -119,6 +119,32 @@ export const SCENES: Scene[] = [
       await expect(page.getByTestId("ranking-me")).toContainText("位");
     },
   },
+  {
+    // An honored player's one-time gift (src/ranking/honors.ts), and their badge on the ranking.
+    name: "贈り物のお知らせ",
+    covers: ["GiftNotice"],
+    open: async (page) => {
+      await page.addInitScript((entries) => {
+        if (sessionStorage.getItem("gift-seeded")) return;
+        localStorage.setItem("nyandoku-fake-ranking", entries);
+        localStorage.setItem("nyandoku-fake-ranking-anon", "fake-honoree");
+        localStorage.setItem("nyandoku-ranking-v1", JSON.stringify({ sent: "" }));
+        sessionStorage.setItem("gift-seeded", "1");
+      }, JSON.stringify({ "fake-honoree": { cat: "hachiware", tag: 401, points: 11_000, clears: 145, at: 0 } }));
+      await visit(page, "/#/");
+      await expect(page.getByTestId("gift-notice")).toBeVisible();
+    },
+  },
+  {
+    name: "ランキング 表彰のしるし",
+    open: async (page) => {
+      await page.addInitScript((entries) => {
+        if (!localStorage.getItem("nyandoku-fake-ranking")) localStorage.setItem("nyandoku-fake-ranking", entries);
+      }, JSON.stringify({ ...JSON.parse(rankingEntries(5)), "fake-honoree": { cat: "blue", tag: 999, points: 11_999, clears: 145, at: 0 } }));
+      await visit(page, "/#/ranking");
+      await expect(page.getByTestId("ranking-badge")).toBeVisible();
+    },
+  },
   { name: "今日の1問", covers: ["route:daily"], open: (page) => visitPlay(page, "/#/daily", saveWith(LADDER.slice(0, 5))) },
   {
     name: "今日の1問 クリア",

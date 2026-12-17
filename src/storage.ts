@@ -1,6 +1,6 @@
 import { EXTRA_FROM, type Chapter } from "./game/chapters.ts";
 import aliasesData from "./data/puzzle-aliases.json";
-import { accessoryById, type Equipped } from "./game/accessories.ts";
+import { accessoryById, isExclusive, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
 import { dailyId, dailyPoints, isDailyId, streak, type DailyDay } from "./game/daily.ts";
@@ -421,8 +421,16 @@ export function selectAvatar(save: SaveFile, id: string): boolean {
 
 export function buyAccessory(save: SaveFile, id: string): boolean {
   const item = accessoryById(id);
-  if (!item || save.accessories.owned.includes(id) || save.wallet.points < item.price) return false;
+  if (!item || isExclusive(id) || save.accessories.owned.includes(id) || save.wallet.points < item.price) return false;
   save.wallet.points -= item.price;
+  save.accessories.owned.push(id);
+  save.updatedAt = new Date().toISOString();
+  return true;
+}
+
+/** Adds an item that is given, not bought (src/ranking/honors.ts). False when it is already there. */
+export function grantAccessory(save: SaveFile, id: string): boolean {
+  if (!accessoryById(id) || save.accessories.owned.includes(id)) return false;
   save.accessories.owned.push(id);
   save.updatedAt = new Date().toISOString();
   return true;
