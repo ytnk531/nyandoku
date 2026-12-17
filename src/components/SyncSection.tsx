@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { deleteCloudSave, onSyncStatus, signInAndLink, signOutOfSync, syncNow, syncStatus, type FirstLinkChoice, type FirstLinkQuestion, type SyncStatus } from "../sync/sync.ts";
+import { deleteCloudSave, onSyncStatus, resumeServerCopy, signInAndLink, signOutOfSync, syncNow, syncStatus, type FirstLinkChoice, type FirstLinkQuestion, type SyncStatus } from "../sync/sync.ts";
 
 /**
  * 「ほかの端末と引き継ぐ」 in settings: Google sign-in, then automatic sync (src/sync/sync.ts).
  * The first sign-in on a device that already has progress asks before joining it with the cloud.
+ * Without Google, it says the progress is also kept on the server (anonymously) and lets the
+ * player delete that copy, or turn it back on.
  */
 export function SyncSection() {
   const [status, setStatus] = useState<SyncStatus>(syncStatus);
@@ -55,7 +57,33 @@ export function SyncSection() {
     setMessage(error ? { text: error, failed: true } : { text: "クラウドのデータを消しました。この端末のセーブはそのままです。", failed: false });
   }
 
-  const linked = status.state !== "off";
+  async function resume() {
+    setBusy(true);
+    setMessage(null);
+    await resumeServerCopy();
+    setBusy(false);
+  }
+
+  const linked = status.state !== "off" && status.account === "google";
+  const deleteControls = confirmDelete ? (
+    <div className="mt-2 grid gap-2">
+      <p className="text-xs leading-5 font-bold text-[#a33a4d]">
+        {linked ? "クラウドのデータを消すと、ほかの端末へ引き継げなくなります。この端末のセーブは残ります。" : "サーバーの記録を消すと、ランキングからも外れます。この端末のセーブは残ります。"}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" data-testid="sync-delete-confirm" disabled={busy} className="h-10 rounded-full bg-[#a33a4d] text-xs font-black text-white disabled:opacity-60" onClick={() => void removeCloud()}>
+          消す
+        </button>
+        <button type="button" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => setConfirmDelete(false)}>
+          やめる
+        </button>
+      </div>
+    </div>
+  ) : (
+    <button type="button" data-testid="sync-delete" className="mt-2 text-xs font-bold text-[#7a635c] underline" onClick={() => setConfirmDelete(true)}>
+      {linked ? "クラウドのデータを消す" : "サーバーの記録を消す"}
+    </button>
+  );
   return (
     <section data-testid="sync" aria-labelledby="sync-title" className="mt-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-[#f0e4dc]">
       <h3 id="sync-title" className="text-sm font-black">
@@ -93,23 +121,7 @@ export function SyncSection() {
               ログアウト
             </button>
           </div>
-          {confirmDelete ? (
-            <div className="mt-2 grid gap-2">
-              <p className="text-xs leading-5 font-bold text-[#a33a4d]">クラウドのデータを消すと、ほかの端末へ引き継げなくなります。この端末のセーブは残ります。</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" data-testid="sync-delete-confirm" disabled={busy} className="h-10 rounded-full bg-[#a33a4d] text-xs font-black text-white disabled:opacity-60" onClick={() => void removeCloud()}>
-                  消す
-                </button>
-                <button type="button" className="h-10 rounded-full bg-white text-xs font-black ring-1 ring-[#e7dacf]" onClick={() => setConfirmDelete(false)}>
-                  やめる
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" data-testid="sync-delete" className="mt-2 text-xs font-bold text-[#7a635c] underline" onClick={() => setConfirmDelete(true)}>
-              クラウドのデータを消す
-            </button>
-          )}
+          {deleteControls}
         </>
       ) : (
         <>
@@ -118,6 +130,24 @@ export function SyncSection() {
             Google でログインして引き継ぐ
           </button>
           <p className="mt-1 text-[11px] leading-5 font-bold text-[#7a635c]">クラウド（Google の Firebase）に置くのはセーブだけです。名前やメールアドレスはセーブに入れません。</p>
+          {status.state === "off" ? (
+            <div className="mt-2">
+              <p data-testid="server-copy-state" className="text-[11px] leading-5 font-bold text-[#7a635c]">
+                サーバーへの保存は止めています。
+              </p>
+              <button type="button" data-testid="server-copy-resume" disabled={busy} className="mt-1 text-xs font-bold text-[#7a635c] underline disabled:opacity-60" onClick={() => void resume()}>
+                サーバーにも保存する
+              </button>
+            </div>
+          ) : (
+            <div className="mt-2">
+              <p data-testid="server-copy-state" className="text-[11px] leading-5 font-bold text-[#7a635c]">
+                ログインしていなくても、進み具合（クリア・ポイント・ねこ・途中の盤）は、だれのものか分からない形でサーバーにも保存しています。
+                {status.state === "failed" ? status.message : lastSyncText(status.lastSyncAt).replace("同期しました", "保存しました")}
+              </p>
+              {deleteControls}
+            </div>
+          )}
         </>
       )}
       <div role="status">

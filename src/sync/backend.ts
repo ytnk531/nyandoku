@@ -3,8 +3,12 @@
  * (src/sync/firebase.ts); e2e builds swap in src/sync/fake.ts so no test reaches the network.
  */
 export type Backend = {
-  /** Opens the Google sign-in and returns the player's id. Throws SignInCancelled when they close it. */
-  signIn(): Promise<string>;
+  /**
+   * Opens the Google sign-in. Throws SignInCancelled when they close it. `keptAnonymous` is true
+   * when this device's anonymous account became the Google account (an account Google had not
+   * used here before), so the cloud copy it finds is this device's own server copy.
+   */
+  signIn(): Promise<{ id: string; keptAnonymous: boolean }>;
   /** The signed-in player's id, or null. */
   currentUser(): Promise<string | null>;
   signOut(): Promise<void>;
@@ -13,8 +17,16 @@ export type Backend = {
    * as one transaction: if another device wrote in between, the whole step runs again.
    */
   exchange(update: (remote: string | null) => Promise<string | null>): Promise<void>;
+  /**
+   * The same exchange for a player who has not signed in with Google: under this device's
+   * anonymous account, made on first use (docs/server-data.md). Throws NotSignedIn when a Google
+   * account is signed in here, so a device never joins its save into one without asking.
+   */
+  exchangeAnonymous(update: (remote: string | null) => Promise<string | null>): Promise<void>;
   /** Removes the cloud copy and the sign-in account. */
   deleteCloud(): Promise<void>;
+  /** Removes this device's anonymous server copy, its ranking entry and the anonymous account. */
+  deleteAnonymous(): Promise<void>;
 };
 
 /** A ranking entry as stored, with when it was last written (ms). */

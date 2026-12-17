@@ -90,3 +90,53 @@ test("ログアウトとクラウドのデータの削除では、この端末�
   expect(await page.evaluate((key) => localStorage.getItem(key), CLOUD)).toBeNull();
   expect(await clears(page)).toBe(3);
 });
+
+// Every player's progress also goes to the server (docs/server-data.md), under an anonymous
+// account when they have not signed in with Google.
+const ANON_CLOUD = "nyandoku-fake-cloud-anon";
+const anonCopy = (page: Page) => page.evaluate((key) => localStorage.getItem(key), ANON_CLOUD);
+
+test("ログインしていなくても、進み具合はサーバーにも保存される", async ({ page }) => {
+  await openDevice(page, saveWith(LADDER.slice(0, 3)));
+  await expect(page.getByTestId("server-copy-state")).toContainText("サーバーにも保存しています");
+  await expect.poll(() => anonCopy(page), { timeout: 15_000 }).toMatch(/^g1:/);
+  await expect(page.getByTestId("server-copy-state")).toContainText("保存しました");
+});
+
+test("まだ何も遊んでいない端末は、サーバーにアカウントを作らない", async ({ page }) => {
+  await openDevice(page, saveWith([]));
+  await page.waitForTimeout(6_000);
+  expect(await anonCopy(page)).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("nyandoku-fake-ranking-anon"))).toBeNull();
+});
+
+test("サーバーに保存していた端末で Google にログインすると、聞かずにそのまま引き継ぐ", async ({ page }) => {
+  await openDevice(page, saveWith(LADDER.slice(0, 3)));
+  await expect.poll(() => anonCopy(page), { timeout: 15_000 }).toMatch(/^g1:/);
+  await page.getByTestId("sync-sign-in").click();
+  await expect(page.getByTestId("sync-message")).toHaveText(/引き継ぎを始めました/);
+  await expect(page.getByTestId("sync-question")).toHaveCount(0);
+  expect(await anonCopy(page)).toBeNull();
+  expect(await page.evaluate((key) => localStorage.getItem(key), CLOUD)).toMatch(/^g1:/);
+  expect(await clears(page)).toBe(3);
+});
+
+test("サーバーの記録を消すと、また保存するまで送らない", async ({ page }) => {
+  await openDevice(page, saveWith(LADDER.slice(0, 3)));
+  await expect.poll(() => anonCopy(page), { timeout: 15_000 }).toMatch(/^g1:/);
+  await page.getByTestId("sync-delete").click();
+  await page.getByTestId("sync-delete-confirm").click();
+  await expect(page.getByTestId("sync-message")).toHaveText(/消しました/);
+  expect(await anonCopy(page)).toBeNull();
+  await expect(page.getByTestId("server-copy-state")).toHaveText("サーバーへの保存は止めています。");
+
+  // A reload and a while later, still nothing goes to the server.
+  await page.reload();
+  await page.getByTestId("settings").click();
+  await page.waitForTimeout(6_000);
+  expect(await anonCopy(page)).toBeNull();
+  expect(await clears(page)).toBe(3);
+
+  await page.getByTestId("server-copy-resume").click();
+  await expect.poll(() => anonCopy(page)).toMatch(/^g1:/);
+});

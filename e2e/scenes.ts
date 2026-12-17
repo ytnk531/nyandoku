@@ -230,6 +230,23 @@ export const SCENES: Scene[] = [
     },
   },
   {
+    // Not signed in with Google: about to delete the anonymous server copy.
+    name: "設定 サーバーの記録を消す確認",
+    open: async (page) => {
+      await fromHome(page, "settings");
+      await page.getByTestId("sync-delete").click();
+      await expect(page.getByTestId("sync-delete-confirm")).toBeVisible();
+    },
+  },
+  {
+    name: "設定 サーバーへの保存を止めた",
+    open: async (page) => {
+      await page.addInitScript(() => localStorage.setItem("nyandoku-server-copy-off", "2026-12-17T00:00:00.000Z"));
+      await fromHome(page, "settings");
+      await expect(page.getByTestId("server-copy-resume")).toBeVisible();
+    },
+  },
+  {
     name: "設定 Safari",
     open: async (page) => {
       await page.addInitScript(() => {
