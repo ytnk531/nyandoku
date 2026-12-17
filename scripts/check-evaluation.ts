@@ -21,7 +21,9 @@ const docs = process.env.NYANDOKU_WRITE_DOCS === "1" ? resolve(root, "docs") : r
 type Row = { puzzle: Puzzle; scores: Scores; human: ReturnType<typeof scoreHuman> };
 
 const packs = (["normal", "hard", "ultra"] as const).map((difficulty) => {
-  const puzzles = JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${difficulty}.json`), "utf8")) as Puzzle[];
+  const read = (name: string) => JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${name}.json`), "utf8")) as Puzzle[];
+  // 番外 boards (puzzles-extra.json) are normal-201… and checked with the normal pack.
+  const puzzles = difficulty === "normal" ? [...read("normal"), ...read("extra")] : read(difficulty);
   // Difficulty and fun come from the human-order solver. Substance and tier stay from deduce.ts.
   return puzzles.map((puzzle) => {
     const old = scorePuzzle(puzzle);

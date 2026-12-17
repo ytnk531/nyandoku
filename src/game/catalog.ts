@@ -1,7 +1,7 @@
 import indexData from "../data/catalog-index.json";
 import ladderData from "../data/ladder.json";
 import legacyData from "../data/legacy-map.json";
-import { CHAPTERS, type Chapter } from "./chapters.ts";
+import { CHAPTERS, EXTRA_FROM, type Chapter } from "./chapters.ts";
 import { EXTRA_ENTRIES } from "./extra-index.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
@@ -94,11 +94,40 @@ export function loadPack(difficulty: Difficulty): Promise<Puzzle[]> {
 }
 
 export function puzzleById(id: string): Puzzle | undefined {
-  for (const pack of packs.values()) {
+  for (const pack of [...packs.values(), extraPack ?? []]) {
     const found = pack.find((puzzle) => puzzle.id === id);
     if (found) return found;
   }
   return undefined;
+}
+
+/**
+ * The 番外 boards sit in their own chunk (puzzles-extra.json, 855 boards), so a player on level 1
+ * only waits for the 50-board normal pack. Ids stay normal-201… in the normal pack's numbering.
+ */
+let extraPack: Puzzle[] | null = null;
+let extraPending: Promise<Puzzle[]> | null = null;
+
+function loadExtraPack(): Promise<Puzzle[]> {
+  if (extraPack) return Promise.resolve(extraPack);
+  extraPending ??= import("../data/puzzles-extra.json").then(
+    (module) => {
+      extraPack = module.default as Puzzle[];
+      extraPending = null;
+      return extraPack;
+    },
+    (error: unknown) => {
+      extraPending = null;
+      throw error;
+    },
+  );
+  return extraPending;
+}
+
+/** The board behind a catalog entry, from whichever chunk holds it. */
+export async function loadPuzzle(meta: Pick<PuzzleMeta, "id" | "difficulty" | "level">): Promise<Puzzle | undefined> {
+  const pack = meta.difficulty === "normal" && meta.level >= EXTRA_FROM ? await loadExtraPack() : await loadPack(meta.difficulty);
+  return pack.find((puzzle) => puzzle.id === meta.id);
 }
 
 /** First 10 levels of the ladder are open. Every 10 clears opens the next 10. */

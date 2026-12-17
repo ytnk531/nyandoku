@@ -19,7 +19,7 @@ import { WhatsNew } from "./components/WhatsNew.tsx";
 import { RELEASE_NOTES, latestUnseen, noteToInterrupt, type ReleaseNote } from "./release/notes.ts";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
 import { flushOutbox } from "./feedback/flush.ts";
-import { chapterOf, loadPack } from "./game/catalog.ts";
+import { chapterOf, loadPuzzle } from "./game/catalog.ts";
 import type { Puzzle } from "./game/types.ts";
 import { newTechniques, parseSeen } from "./game/technique-intro.ts";
 import { StatsConsent } from "./components/StatsConsent.tsx";
@@ -127,9 +127,8 @@ export default function App() {
       });
       let cancel = false;
       setLoadFailed(false);
-      loadPack(meta.difficulty).then(
-        (pack) => {
-          const source = pack.find((item) => item.id === meta.id);
+      loadPuzzle(meta).then(
+        (source) => {
           if (!cancel) setPuzzle(source ? dailyPuzzle(day, source) : null);
         },
         () => {
@@ -191,9 +190,9 @@ export default function App() {
     }
     let cancel = false;
     setLoadFailed(false);
-    loadPack(meta.difficulty).then(
-      (pack) => {
-        if (!cancel) setPuzzle(pack.find((item) => item.id === meta.id) ?? null);
+    loadPuzzle(meta).then(
+      (source) => {
+        if (!cancel) setPuzzle(source ?? null);
       },
       () => {
         if (!cancel) setLoadFailed(true);

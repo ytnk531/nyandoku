@@ -12,7 +12,7 @@ import { orderLadder } from "../src/game/ladder-order.ts";
 import type { Puzzle } from "../src/game/types.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const puzzles = (["normal", "hard", "ultra"] as const).flatMap((pack) => JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${pack}.json`), "utf8")) as Puzzle[]);
+const puzzles = (["normal", "hard", "ultra", "extra"] as const).flatMap((pack) => JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${pack}.json`), "utf8")) as Puzzle[]);
 const rows = orderLadder(puzzles);
 // 番外 is not written here: catalog.ts appends it from extra-index.json in level order, which is
 // where orderLadder puts it too (tests/ladder.test.ts checks the two agree).

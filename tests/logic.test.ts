@@ -113,7 +113,8 @@ describe("solver", () => {
 
 describe("built-in puzzles", () => {
   const packs = {
-    normal: JSON.parse(readFileSync(new URL("../src/data/puzzles-normal.json", import.meta.url), "utf8")) as Puzzle[],
+    // 番外 boards (puzzles-extra.json) carry normal-201… ids.
+    normal: ["normal", "extra"].flatMap((name) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${name}.json`, import.meta.url), "utf8")) as Puzzle[]),
     hard: JSON.parse(readFileSync(new URL("../src/data/puzzles-hard.json", import.meta.url), "utf8")) as Puzzle[],
     ultra: JSON.parse(readFileSync(new URL("../src/data/puzzles-ultra.json", import.meta.url), "utf8")) as Puzzle[],
   };

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import levelScores from "../src/data/level-scores.json";
+import extraPack from "../src/data/puzzles-extra.json";
 import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
 import ultraPack from "../src/data/puzzles-ultra.json";
 import { extraEntry } from "../src/game/extra-index.ts";
 import { EXTRA_FROM, OFF_LADDER, orderLadder } from "../src/game/ladder-order.ts";
-import { CATALOG, CHAPTERS, LADDER, LADDER_METAS, metasForChapter, nextMeta, openLevelCount } from "../src/game/catalog.ts";
+import { CATALOG, CHAPTERS, LADDER, LADDER_METAS, loadPuzzle, metasForChapter, nextMeta, openLevelCount } from "../src/game/catalog.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
 import { canOpen, continueTarget, openSteps, opensOnClear, progressFor } from "../src/progress.ts";
 import { emptySave, isCleared, planLoad, recordClear, type SaveFile } from "../src/storage.ts";
@@ -42,6 +43,13 @@ describe("ladder", () => {
     }
   });
 
+  it("loads a 番外 board from its own chunk, and a normal one from the normal pack", async () => {
+    const extra = metasForChapter("extra")[0]!;
+    expect((await loadPuzzle(extra))?.id).toBe(extra.id);
+    expect((await loadPuzzle(CATALOG.find((meta) => meta.id === "normal-1")!))?.id).toBe("normal-1");
+    expect((normalPack as Puzzle[]).every((puzzle) => puzzle.level < EXTRA_FROM)).toBe(true);
+  });
+
   it("fills 番外 with normal-201… boards as hard as 中級, after every level that was there before", () => {
     const scores = levelScores as Record<string, { difficulty: number; key: string | null }>;
     const extra = metasForChapter("extra");
@@ -65,7 +73,7 @@ describe("ladder", () => {
 
   // Ordering traces every board in 8 orientations (stableSearchTime): do it once.
   let ordered: ReturnType<typeof orderLadder> | null = null;
-  const ladderRows = () => (ordered ??= orderLadder([...normalPack, ...hardPack, ...ultraPack] as Puzzle[]));
+  const ladderRows = () => (ordered ??= orderLadder([...normalPack, ...extraPack, ...hardPack, ...ultraPack] as Puzzle[]));
 
   it("is up to date with the packs (rerun scripts/build-ladder.ts after a pack rebuild)", { timeout: 90_000 }, () => {
     const rows = ladderRows();
