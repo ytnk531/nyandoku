@@ -8,13 +8,14 @@ import { isChapter, type Chapter } from "./game/chapters.ts";
  *   home ── levels/<chapter> ── play/<puzzle id>
  *     ├──── techniques (手筋集)
  *     ├──── ranking (ランキング)
- *     └──── daily (今日の1問)
+ *     ├──── daily (今日の1問)
+ *     └──── random (ランダム) ── random/<puzzle id>
  *
  * Each one has its own address in the URL hash, so the browser's and the phone's back
  * gesture move between them like the on-screen back button does, and a reload stays put.
  * Settings, the cat room and the rule guide are dialogs over whichever screen is open.
  */
-export type Route = { name: "home" } | { name: "techniques" } | { name: "ranking" } | { name: "daily" } | { name: "levels"; chapter: Chapter } | { name: "play"; id: string };
+export type Route = { name: "home" } | { name: "techniques" } | { name: "ranking" } | { name: "daily" } | { name: "random" } | { name: "levels"; chapter: Chapter } | { name: "play"; id: string } | { name: "randomPlay"; id: string };
 
 /**
  * What each history entry remembers: its position among the app's entries (the first one the
@@ -47,6 +48,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "techniques") return { name: "techniques" };
   if (parts[0] === "ranking") return { name: "ranking" };
   if (parts[0] === "daily") return { name: "daily" };
+  if (parts[0] === "random" && parts[1]) return { name: "randomPlay", id: decodeOrRaw(parts[1]) };
+  if (parts[0] === "random") return { name: "random" };
   if (parts[0] === "play" && parts[1]) return { name: "play", id: decodeOrRaw(parts[1]) };
   return HOME;
 }
@@ -56,6 +59,8 @@ export function routeHash(route: Route): string {
   if (route.name === "techniques") return "#/techniques";
   if (route.name === "ranking") return "#/ranking";
   if (route.name === "daily") return "#/daily";
+  if (route.name === "random") return "#/random";
+  if (route.name === "randomPlay") return `#/random/${encodeURIComponent(route.id)}`;
   if (route.name === "play") return `#/play/${encodeURIComponent(route.id)}`;
   return "#/";
 }
@@ -67,7 +72,8 @@ export function sameRoute(a: Route | null, b: Route | null): boolean {
 
 /** The screen one level up. Home has none. */
 export function parentOf(route: Route, chapterOf: (id: string) => Chapter | null): Route | null {
-  if (route.name === "levels" || route.name === "techniques" || route.name === "ranking" || route.name === "daily") return HOME;
+  if (route.name === "levels" || route.name === "techniques" || route.name === "ranking" || route.name === "daily" || route.name === "random") return HOME;
+  if (route.name === "randomPlay") return { name: "random" };
   if (route.name === "play") {
     const chapter = chapterOf(route.id);
     return chapter ? { name: "levels", chapter } : HOME;
@@ -105,7 +111,7 @@ export function currentRoute(): Route {
  */
 export function entryBack(): Route | null {
   const trail = readState()?.trail ?? [];
-  for (let i = trail.length - 1; i >= 0; i--) if (trail[i]!.route.name !== "play") return trail[i]!.route;
+  for (let i = trail.length - 1; i >= 0; i--) if (trail[i]!.route.name !== "play" && trail[i]!.route.name !== "randomPlay") return trail[i]!.route;
   return null;
 }
 

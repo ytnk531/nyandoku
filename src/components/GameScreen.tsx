@@ -45,6 +45,8 @@ type GameScreenProps = {
   onDaily?: () => void;
   /** 今日の1問: points its first clear gives today, and the streak that clear makes. */
   daily?: { points: number; streak: number };
+  /** ランダム: points its first clear gives, and whether another board can be drawn today (then 次の問題 calls onNext). */
+  random?: { points: number; label: string; more: boolean };
   onClear: (elapsedMs: number, hintsUsed: number, mistakes: number) => void;
   onRated: () => void;
   onOpenSettings: () => void;
@@ -67,10 +69,13 @@ type Drag = {
   mode: StrokeMode;
 };
 
-export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, onLevels, onNext, onDaily, onClear, onRated, onOpenSettings }: GameScreenProps) {
+export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp, backLabel, onBack, onLevels, onNext, onDaily, onClear, onRated, onOpenSettings }: GameScreenProps) {
   const initial = recordFor(save, puzzle);
   // Fixed when the board opens: the clear itself changes what the parent would pass.
   const [daily] = useState(dailyProp);
+  const [random] = useState(randomProp);
+  /** Not a ladder level: no unlocks, chapter goals, best times or ratings. */
+  const offLadder = Boolean(daily || random);
   const markGivens = save.settings.autoMarkGivens;
   // An untouched board (no moves yet) follows the setting; a board in play keeps what is on it.
   const untouched = initial.history.length === 0 && isStartingBoard(puzzle, initial.user);
@@ -405,11 +410,13 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     const frozen = fold(live.current).elapsedMs;
     setRunningSince(null);
     setElapsedMs(frozen);
-    const opened = daily ? 0 : opensOnClear(save, puzzle.id);
-    setBestBefore(daily ? null : bestTime(save, puzzle.id));
+    const opened = offLadder ? 0 : opensOnClear(save, puzzle.id);
+    setBestBefore(offLadder ? null : bestTime(save, puzzle.id));
     setStatus(
       daily
         ? "今日の1問をクリアしました。また明日も新しい1問が待っています。"
+        : random
+        ? "クリアしました。"
         : !wasCleared && opened > 0
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
         : "クリアしました。準備ができたら次のレベルへ進みましょう。",
@@ -838,10 +845,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
 
-  const newly = report.solved && !wasCleared && !daily ? opensOnClear(save, puzzle.id) : 0;
-  const upcoming = daily ? undefined : nextMeta(puzzle.id);
-  const toUnlock = report.solved && !daily ? clearsToNextUnlock(save) : null;
-  const standing = report.solved && !daily ? chapterStanding(save, puzzle.id) : null;
+  const newly = report.solved && !wasCleared && !offLadder ? opensOnClear(save, puzzle.id) : 0;
+  const upcoming = offLadder ? undefined : nextMeta(puzzle.id);
+  const toUnlock = report.solved && !offLadder ? clearsToNextUnlock(save) : null;
+  const standing = report.solved && !offLadder ? chapterStanding(save, puzzle.id) : null;
   const chapterLine =
     standing === null
       ? null
@@ -862,8 +869,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
   // the next 10 levels are more than 3 clears away and no chapter end is in sight. Not during
   // the first 10 clears, when a new player should keep going up the ladder.
   const dailyPending =
-    report.solved && !daily && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
-  const gained = daily ? (report.solved ? daily.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
+    report.solved && !offLadder && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
+  const gained = daily ? (report.solved ? daily.points : 0) : random ? (report.solved ? random.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
   // How long a stall means stuck depends on how hard the next cat is to find from the right cats.
   const rightKey = cats.filter((cell) => puzzle.solution[Math.floor(cell / puzzle.size)] === cell % puzzle.size).sort((a, b) => a - b).join(",");
@@ -970,12 +977,12 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
         }
       >
         <h1 className="leading-none">
-          <span className="sr-only">{daily ? "今日の1問" : levelTitle(puzzle)}</span>
+          <span className="sr-only">{daily ? "今日の1問" : random ? `ランダム ${random.label}` : levelTitle(puzzle)}</span>
           <span aria-hidden="true" className="block text-xs font-black" data-testid="difficulty-label">
-            {daily ? `連続${daily.streak}日目` : chapterLabel(puzzle)}
+            {daily ? `連続${daily.streak}日目` : random ? random.label : chapterLabel(puzzle)}
           </span>
           <span aria-hidden="true" className="mt-0.5 block text-2xl font-black whitespace-nowrap">
-            {daily ? "今日の1問" : `レベル ${stepOf(puzzle)}`}
+            {daily ? "今日の1問" : random ? "ランダム" : `レベル ${stepOf(puzzle)}`}
           </span>
         </h1>
       </ScreenHeader>
@@ -1127,22 +1134,22 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
                 新たに{newly}個のレベルが解放されました。
               </p>
             ) : null}
-            {dailyPending && !playing && !daily && onDaily ? (
+            {dailyPending && !playing && !offLadder && onDaily ? (
               <button type="button" data-testid="daily-nudge" className="mx-auto min-h-6 text-center text-[11px] font-black leading-4 text-[#b04a30] underline underline-offset-2" onClick={onDaily}>
                 今日の1問がまだです。ひと息つきに行く
               </button>
             ) : null}
-            {!playing && !daily && newly === 0 && toUnlock !== null && !chapterLine && !dailyPending ? (
+            {!playing && !offLadder && newly === 0 && toUnlock !== null && !chapterLine && !dailyPending ? (
               <p data-testid="next-unlock" className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
                 あと{toUnlock}面クリアで、次の10レベルが開きます。
               </p>
             ) : null}
-            {!playing && !upcomingOpen && !daily ? (
+            {!playing && !upcomingOpen && !offLadder ? (
               <p className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
                 {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
               </p>
             ) : null}
-            {playing || daily ? null : (
+            {playing || offLadder ? null : (
               <RatingBar
                 value={currentRating?.rating ?? null}
                 reasons={currentRating?.reasons ?? []}
@@ -1167,7 +1174,25 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
             ) : null}
             {daily && !playing ? <IosInstallHint text="共有ボタンの「ホーム画面に追加」で、明日もすぐ開けます。" /> : null}
             <div className="flex gap-2">
-              {daily ? (
+              {random ? (
+                <>
+                  <button
+                    type="button"
+                    data-testid="clear-to-random"
+                    aria-label="ランダムの一覧へ"
+                    className={`flex h-12 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8] ${random.more ? "w-28 shrink-0" : "flex-1"}`}
+                    onClick={onLevels}
+                  >
+                    <List className="h-5 w-5" aria-hidden="true" />
+                    {random.more ? "一覧" : "ランダムの一覧へ"}
+                  </button>
+                  {random.more ? (
+                    <button type="button" data-testid="random-next" className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white" onClick={() => onNext("")}>
+                      次の問題
+                    </button>
+                  ) : null}
+                </>
+              ) : daily ? (
                 <button type="button" data-testid="clear-to-home" className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white" onClick={onLevels}>
                   ホームへ
                 </button>
@@ -1202,7 +1227,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, backLabel, onBack, 
           elapsed={cheer.elapsed}
           burstAt={marks.burstAt}
           titleAt={marks.titleAt}
-          fancy={!daily && chapterOf(puzzle.id) === "group"}
+          fancy={!offLadder && chapterOf(puzzle.id) === "group"}
           reduced={reduced}
           seed={puzzle.level + cats.length}
           points={gained}

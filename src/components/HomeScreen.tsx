@@ -1,7 +1,8 @@
-import { Bell, BookOpen, CalendarDays, Check, ChevronRight, Lightbulb, Lock, Play, Settings as Gear, Trophy } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, Check, ChevronRight, Lightbulb, Lock, Play, Settings as Gear, Shuffle, Trophy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CHAPTER_LABEL, chapterNumber, type Chapter } from "../game/chapters.ts";
 import { dayKey, streak } from "../game/daily.ts";
+import { effectiveDay, randomLeft } from "../game/random-pool.ts";
 import { CHAPTERS, continueTarget, progressFor } from "../progress.ts";
 import { AWAY_DAYS, boardProgress, daysAway, type SaveFile } from "../storage.ts";
 import { CatFace, PawPrint } from "./CatFace.tsx";
@@ -13,6 +14,8 @@ type HomeScreenProps = {
   save: SaveFile;
   onContinue: (id: string) => void;
   onDaily: () => void;
+  /** ランダム: up to 10 new boards a day. */
+  onRandom?: () => void;
   onChapter: (chapter: Chapter) => void;
   onRoom: () => void;
   onRules: () => void;
@@ -25,7 +28,7 @@ type HomeScreenProps = {
 };
 
 /** The first screen: carry on with one tap, or pick a chapter to see its levels. */
-export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRules, onTechniques, onRanking, onSettings, newNote = null, onNote }: HomeScreenProps) {
+export function HomeScreen({ save, onContinue, onDaily, onRandom, onChapter, onRoom, onRules, onTechniques, onRanking, onSettings, newNote = null, onNote }: HomeScreenProps) {
   const target = continueTarget(save);
   // An unfinished board pulls harder when it shows how far it got.
   const progress = target && !target.fresh ? boardProgress(save, target.meta) : null;
@@ -35,6 +38,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
   // Back after a few days away: today's puzzle is the gentle way back in, before the ladder.
   const [away] = useState(() => daysAway(save, new Date()) >= AWAY_DAYS);
   const kept = useSaveKept();
+  const randomToday = randomLeft(save.random, effectiveDay(save.random, today));
   return (
     <main data-testid="home-screen" className="relative mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#8d5e4a]">
       {newNote && onNote ? (
@@ -100,7 +104,26 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
         <ChevronRight className="h-5 w-5 shrink-0 opacity-60" aria-hidden="true" />
       </button>
 
-      <h2 className="mt-7 [@media(max-height:700px)]:mt-4 mb-2 px-1 text-sm font-black">章からえらぶ</h2>
+      {onRandom ? (
+        // One slim line: home has to fit a 640px-tall phone with everything on it.
+        <button
+          type="button"
+          data-testid="random"
+          className="mt-2 [@media(max-height:700px)]:mt-1.5 flex min-h-11 w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-1 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
+          onClick={onRandom}
+        >
+          <Shuffle className="ml-2 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 text-base leading-tight font-black">
+            ランダム
+            <span className="ml-2 text-xs font-bold" data-testid="random-note">
+              {randomToday > 0 ? `今日あと${randomToday}問` : "今日の分はおしまい"}
+            </span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 opacity-60" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      <h2 className="mt-7 [@media(max-height:700px)]:mt-3 mb-2 px-1 text-sm font-black">章からえらぶ</h2>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         {CHAPTERS.map((chapter) => {
           const { choice, levels } = progressFor(save, chapter);
@@ -112,7 +135,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
               type="button"
               data-testid={`home-chapter-${chapter}`}
               data-locked={choice.locked ? "true" : "false"}
-              className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-1.5 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
+              className="flex min-h-14 [@media(max-height:700px)]:min-h-12 w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-1.5 [@media(max-height:700px)]:py-1 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
               onClick={() => onChapter(chapter)}
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fff1ea] text-sm font-black tabular-nums" aria-hidden="true">
@@ -140,7 +163,7 @@ export function HomeScreen({ save, onContinue, onDaily, onChapter, onRoom, onRul
         })}
       </div>
 
-      <div className="mt-6 [@media(max-height:700px)]:mt-4 grid grid-cols-[repeat(auto-fit,minmax(3.6rem,1fr))] gap-1.5">
+      <div className="mt-6 [@media(max-height:700px)]:mt-3 grid grid-cols-[repeat(auto-fit,minmax(3.6rem,1fr))] gap-1.5">
         <HomeTool label="ねこ部屋" testId="cat-room-open" onClick={onRoom}>
           <span className="flex items-center gap-1">
             <PawPrint className="h-5 w-5 text-[#e07a5f]" />

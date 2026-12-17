@@ -12,6 +12,8 @@ export function screenTitle(route: Route, stepOf: (id: string) => number | undef
   if (route.name === "techniques") return `手筋集 | ${APP}`;
   if (route.name === "ranking") return `ランキング | ${APP}`;
   if (route.name === "daily") return `今日の1問 | ${APP}`;
+  if (route.name === "random") return `ランダム | ${APP}`;
+  if (route.name === "randomPlay") return `ランダムの問題 | ${APP}`;
   if (route.name === "levels") return `${CHAPTER_LABEL[route.chapter]}のレベル | ${APP}`;
   const step = stepOf(route.id);
   return step === undefined ? APP : `レベル ${step} | ${APP}`;

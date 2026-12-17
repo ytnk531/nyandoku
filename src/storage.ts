@@ -5,6 +5,7 @@ import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
 import { dailyId, dailyPoints, isDailyId, streak, type DailyDay } from "./game/daily.ts";
 import { awardFor, CHAPTER_CLEAR_BONUS, chapterBonusId } from "./game/points.ts";
+import { drawRandom, effectiveDay, isRandomId, listedBoards, parseRandomId, RANDOM_KEEP, randomId, randomLeft, randomPoints, type RandomEntry, type RandomTier } from "./game/random-pool.ts";
 import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
 import { LEGACY_SAVE_KEY, STORAGE_KEY } from "./env.ts";
@@ -33,6 +34,7 @@ const KNOWN_TOP = new Set([
   "lastPuzzleId",
   "games",
   "daily",
+  "random",
 ]);
 
 export type Settings = {
@@ -168,6 +170,8 @@ export type SaveFile = {
   games: Record<string, GameRecord>;
   /** 今日の1問, by local day (YYYY-MM-DD): which ladder level it was made from, and the clear. */
   daily: Record<string, DailyDay>;
+  /** ランダム: boards drawn from the pool (src/game/random-pool.ts), by puzzle id. */
+  random: Record<string, RandomEntry>;
 };
 
 export type LoadPlan = {
@@ -210,6 +214,7 @@ export function emptySave(now = new Date().toISOString()): SaveFile {
     lastPuzzleId: null,
     games: {},
     daily: {},
+    random: {},
   };
 }
 
@@ -276,6 +281,46 @@ export function recordDailyClear(save: SaveFile, day: string, elapsedMs: number,
   save.wallet.points += points;
   save.wallet.earnedLog.push({ puzzleId: dailyId(day), points, at: now });
   save.updatedAt = now;
+  return points;
+}
+
+/**
+ * A new ランダム board for today, or null when today's RANDOM_PER_DAY are used up (or the pool is
+ * empty). The day never runs backwards (effectiveDay), so turning the clock back does not hand out
+ * another day's boards. Old entries beyond RANDOM_KEEP are dropped, with their boards.
+ */
+export function drawRandomBoard(save: SaveFile, tier: RandomTier, poolSize: number, now = new Date(), random: () => number = Math.random): string | null {
+  const day = effectiveDay(save.random, now);
+  if (randomLeft(save.random, day) <= 0) return null;
+  const order = Object.entries(save.random).sort((a, b) => (a[1].at < b[1].at ? -1 : a[1].at > b[1].at ? 1 : 0));
+  const draw = drawRandom(tier, poolSize, order.map(([id]) => id), random);
+  if (!draw) return null;
+  let id = randomId(draw);
+  // The same board, turn and colours twice is all but impossible; never let it reuse an entry.
+  for (let bump = 1; save.random[id]; bump += 1) id = randomId({ ...draw, colors: draw.colors + bump });
+  save.random[id] = { day, at: now.toISOString() };
+  for (const [old] of order.slice(0, Math.max(0, order.length + 1 - RANDOM_KEEP))) delete save.random[old];
+  // Only boards the list still shows keep their board in the save: every move rewrites the whole
+  // save, and a board is about 1 kB. The draw itself stays, so the board is not given again soon.
+  const listed = new Set(listedBoards(save.random, day).map(([listedId]) => listedId));
+  for (const gameId of Object.keys(save.games)) if (isRandomId(gameId) && parseRandomId(gameId) && !listed.has(gameId)) delete save.games[gameId];
+  save.updatedAt = now.toISOString();
+  return id;
+}
+
+/** First clear of a ランダム board: a few points by tier, once per board. Returns the points given. */
+export function recordRandomClear(save: SaveFile, id: string, elapsedMs: number, now = new Date().toISOString()): number {
+  const entry = save.random[id];
+  const draw = parseRandomId(id);
+  if (!entry || !draw || entry.clearedAt) return 0;
+  entry.clearedAt = now;
+  entry.ms = elapsedMs;
+  save.updatedAt = now;
+  // The log pays an id once, also when two devices merge (merge-saves joinLog).
+  if (save.wallet.earnedLog.some((item) => item.puzzleId === id)) return 0;
+  const points = randomPoints(draw.tier);
+  save.wallet.points += points;
+  save.wallet.earnedLog.push({ puzzleId: id, points, at: now });
   return points;
 }
 
@@ -775,6 +820,7 @@ function normalizeCurrent(raw: Record<string, unknown>, now: string, ladder = tr
   save.lastPuzzleId = readId(raw.lastPuzzleId);
   save.games = readGames(raw.games);
   save.daily = readDaily(raw.daily);
+  save.random = readRandom(raw.random);
   const progress = asRecord(raw.progress);
   const cleared = asRecord(progress?.cleared) ?? asRecord(raw.cleared) ?? {};
   for (const [id, value] of Object.entries(cleared)) {
@@ -1072,6 +1118,23 @@ function readDaily(value: unknown): Record<string, DailyDay> {
     } as DailyDay;
   }
   return days;
+}
+
+function readRandom(value: unknown): Record<string, RandomEntry> {
+  const raw = asRecord(value);
+  if (!raw) return {};
+  const entries: Record<string, RandomEntry> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    const item = asRecord(value);
+    if (!item || !isRandomId(id) || typeof item.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(item.day) || typeof item.at !== "string") continue;
+    entries[id] = {
+      day: item.day,
+      at: item.at,
+      ...(typeof item.clearedAt === "string" ? { clearedAt: item.clearedAt } : {}),
+      ...(typeof item.ms === "number" ? { ms: item.ms } : {}),
+    };
+  }
+  return entries;
 }
 
 function readGames(value: unknown): Record<string, GameRecord> {

@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 import { CHAPTERS } from "../src/game/chapters.ts";
 import { dailyPuzzle, pickSource } from "../src/game/daily.ts";
+import { randomPuzzle, type RandomPool } from "../src/game/random-pool.ts";
 import { finishCelebration, hashOf, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
 import { QUIET_SEEN_ID, type Skip } from "./seen.ts";
 
@@ -20,6 +21,7 @@ const LADDER_CHAPTERS = JSON.parse(readFileSync(new URL("../src/data/ladder.json
 const first = byId(LADDER[0]!);
 const largest = LADDER.map(byId).reduce((big, puzzle) => (puzzle.size > big.size ? puzzle : big));
 const EVERYTHING_OPEN = saveWith(LADDER);
+const RANDOM_POOL = JSON.parse(readFileSync(new URL("../src/data/random-pool.json", import.meta.url), "utf8")) as RandomPool;
 
 export type Scene = {
   name: string;
@@ -131,6 +133,39 @@ export const SCENES: Scene[] = [
       await placeSolution(page, daily);
       await finishCelebration(page);
       await expect(page.getByTestId("daily-streak")).toBeVisible();
+    },
+  },
+  {
+    name: "ランダム 出した問題の一覧",
+    covers: ["route:random"],
+    open: async (page) => {
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const random: Record<string, { day: string; at: string; clearedAt?: string }> = {};
+      for (let i = 0; i < 4; i += 1) random[`random-pair-${i}-1-${i}`] = { day, at: `2026-01-01T00:00:0${i}.000Z`, ...(i % 2 ? { clearedAt: "2026-01-01T01:00:00.000Z" } : {}) };
+      random["random-pair-9-2-9"] = { day: "2026-01-01", at: "2025-12-31T00:00:00.000Z" };
+      await visit(page, "/#/random", saveWith(LADDER.slice(0, 60), { random }));
+      await expect(page.getByTestId("random-board")).toHaveCount(5);
+    },
+  },
+  {
+    name: "ランダム 1問",
+    covers: ["route:randomPlay"],
+    open: async (page) => {
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      await visitPlay(page, "/#/random/random-pair-0-3-7", saveWith(LADDER.slice(0, 60), { random: { "random-pair-0-3-7": { day, at: new Date().toISOString() } } }));
+    },
+  },
+  {
+    name: "ランダム クリア",
+    open: async (page) => {
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      await visitPlay(page, "/#/random/random-pair-0-3-7", saveWith(LADDER.slice(0, 60), { random: { "random-pair-0-3-7": { day, at: new Date().toISOString() } } }));
+      await placeSolution(page, randomPuzzle({ tier: "pair", board: 0, turn: 3, colors: 7 }, RANDOM_POOL)!);
+      await finishCelebration(page);
+      await expect(page.getByTestId("random-next")).toBeVisible();
     },
   },
   { name: "プレイ 最初の問題", covers: ["route:play"], open: (page) => visitPlay(page, `/#/play/${first.id}`) },

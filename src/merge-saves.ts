@@ -1,6 +1,7 @@
 import { accessoryById } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
 import type { DailyDay } from "./game/daily.ts";
+import type { RandomEntry } from "./game/random-pool.ts";
 import type { ClearEntry, EarnEntry, GameRecord, OutboxItem, RatingRecord, SaveFile } from "./storage.ts";
 
 /**
@@ -56,6 +57,9 @@ export function mergeSaves(a: SaveFile, b: SaveFile, now = new Date().toISOStrin
     lastPuzzleId: newer.lastPuzzleId ?? older.lastPuzzleId,
     games: joinRecords(older.games, newer.games, (x, y) => (y ?? x) as GameRecord),
     daily: joinRecords(left.daily, right.daily, mergeDay),
+    // Draws from both devices are kept: a day drawn on two devices offline can show more than 10,
+    // and no more are drawn that day. A board's points are paid once by the log (joinLog).
+    random: joinRecords(left.random ?? {}, right.random ?? {}, mergeRandom),
   };
   merged.wallet.points = balance(merged);
   if (merged.wallet.points < 0) {
@@ -173,4 +177,12 @@ function mergeDay(x: DailyDay | undefined, y: DailyDay | undefined): DailyDay {
   if (x.clearedAt) return x;
   if (y.clearedAt) return y;
   return x.source <= y.source ? x : y;
+}
+
+function mergeRandom(x: RandomEntry | undefined, y: RandomEntry | undefined): RandomEntry {
+  if (!x) return y!;
+  if (!y) return x;
+  const first = x.at <= y.at ? x : y;
+  const cleared = !x.clearedAt ? y : !y.clearedAt ? x : x.clearedAt <= y.clearedAt ? x : y;
+  return { day: first.day, at: first.at, ...(cleared.clearedAt ? { clearedAt: cleared.clearedAt } : {}), ...(cleared.ms !== undefined ? { ms: cleared.ms } : {}) };
 }

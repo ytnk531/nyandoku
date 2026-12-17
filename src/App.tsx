@@ -12,6 +12,9 @@ import { startRankingPublish } from "./ranking/ranking.ts";
 import { RuleGuide } from "./components/RuleGuide.tsx";
 import { TechniquesScreen } from "./components/TechniquesScreen.tsx";
 import { RankingScreen } from "./components/RankingScreen.tsx";
+import { RandomScreen } from "./components/RandomScreen.tsx";
+import { isRandomId, loadRandomPool, parseRandomId, randomPuzzle, RANDOM_TIERS, RANDOM_POINTS, effectiveDay, randomLeft, type RandomTier } from "./game/random-pool.ts";
+import { CHAPTER_LABEL } from "./game/chapters.ts";
 import { WhatsNew } from "./components/WhatsNew.tsx";
 import { RELEASE_NOTES, latestUnseen, noteToInterrupt, type ReleaseNote } from "./release/notes.ts";
 import { LEGACY_SAVE_KEY, NOTES_KEY, RULES_KEY, STORAGE_KEY, TECHNIQUES_KEY } from "./env.ts";
@@ -27,6 +30,7 @@ import { screenTitle } from "./screen-title.ts";
 import { goBackTo, HOME, navigate, parentOf, routeHash, useRoute, type Route } from "./nav.ts";
 import { canOpen, chapterStanding, dailySourceId, metaById, shop } from "./progress.ts";
 import { dailyPoints, dailyPuzzle, dayKey, isDailyId, streak } from "./game/daily.ts";
+import { drawRandomBoard, recordRandomClear } from "./storage.ts";
 import { buyAccessory, buyAvatar, clearedPuzzleIds, ensureLegacyPacks, loadSave, mergeIntoSave, openDaily, recordChapterClear, recordClear, recordDailyClear, replaceSave, rescueDone, undoImport, canUndoImport, lastImportBackup, saveNeedsRescue, selectAvatar, toggleAccessory, updateSave, type SaveFile, type Settings } from "./storage.ts";
 
 // The play screen (and the solver behind its hints) is its own chunk, so home and the level list
@@ -36,7 +40,7 @@ const loadGameScreen = () => import("./components/GameScreen.tsx");
 const GameScreen = lazy(() => loadGameScreen().then((module) => ({ default: module.GameScreen })));
 // Opened straight on a level (a reload, a shared link): start fetching the play screen now,
 // alongside the first render, rather than after it.
-if (typeof window !== "undefined" && /^#\/(play|daily)/.test(window.location.hash)) void loadGameScreen().catch(() => undefined);
+if (typeof window !== "undefined" && /^#\/(play|daily|random\/)/.test(window.location.hash)) void loadGameScreen().catch(() => undefined);
 function prefetchPlay() {
   const start = () => void loadGameScreen().catch(() => undefined);
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 2000 });
@@ -71,10 +75,12 @@ export default function App() {
   const [openNote, setOpenNote] = useState<ReleaseNote | null>(null);
   const [techniquesSeen, setTechniquesSeen] = useState(() => parseSeen(readItem(TECHNIQUES_KEY)));
   const [hash, setHash] = useState(() => window.location.hash);
+  // ランダム: boards in each tier of the pool, once its chunk is in.
+  const [poolSizes, setPoolSizes] = useState<Record<RandomTier, number> | null>(null);
 
   // A home-screen app comes back from the background without reloading. When the date has
   // changed meanwhile, render again so home shows the new day's 1問 and streak.
-  const [, setToday] = useState(() => dayKey(new Date()));
+  const [today, setToday] = useState(() => dayKey(new Date()));
   useEffect(() => {
     const check = () => {
       if (document.visibilityState === "hidden") return;
@@ -125,6 +131,45 @@ export default function App() {
         (pack) => {
           const source = pack.find((item) => item.id === meta.id);
           if (!cancel) setPuzzle(source ? dailyPuzzle(day, source) : null);
+        },
+        () => {
+          if (!cancel) setLoadFailed(true);
+        },
+      );
+      return () => {
+        cancel = true;
+      };
+    }
+    if (route.name === "random") {
+      let cancel = false;
+      setLoadFailed(false);
+      loadRandomPool().then(
+        (pool) => {
+          if (!cancel) setPoolSizes(Object.fromEntries(RANDOM_TIERS.map((tier) => [tier, pool[tier]?.length ?? 0])) as Record<RandomTier, number>);
+        },
+        () => {
+          if (!cancel) setLoadFailed(true);
+        },
+      );
+      return () => {
+        cancel = true;
+      };
+    }
+    if (route.name === "randomPlay") {
+      const id = route.id;
+      // Only boards this save drew can be opened: a typed address does not get around the 10 a day.
+      if (!loadSave().random[id] || !parseRandomId(id)) {
+        goBackTo({ name: "random" });
+        return;
+      }
+      let cancel = false;
+      setLoadFailed(false);
+      loadRandomPool().then(
+        (pool) => {
+          // A board drawn on a device with a newer pool: its board was kept in the save.
+          const made = randomPuzzle(parseRandomId(id)!, pool) ?? loadSave().games[id]?.custom ?? null;
+          if (!cancel) setPuzzle(made);
+          if (!cancel && !made) goBackTo({ name: "random" });
         },
         () => {
           if (!cancel) setLoadFailed(true);
@@ -239,7 +284,7 @@ export default function App() {
     setDemo(null);
   }
 
-  const playing = (route.name === "play" && puzzle?.id === route.id) || (route.name === "daily" && puzzle && isDailyId(puzzle.id)) ? puzzle : null;
+  const playing = (route.name === "play" && puzzle?.id === route.id) || (route.name === "daily" && puzzle && isDailyId(puzzle.id)) || (route.name === "randomPlay" && puzzle?.id === route.id) ? puzzle : null;
   const newNote = demo ? null : latestUnseen(readItem(NOTES_KEY));
   // A technique counts as met (手筋集) once a puzzle that needs it is opened. It is not
   // introduced on the spot: naming the technique before the puzzle gives the find away.
@@ -274,6 +319,7 @@ export default function App() {
           save={save}
           onContinue={(id) => navigate({ name: "play", id })}
           onDaily={() => navigate({ name: "daily" })}
+          onRandom={() => navigate({ name: "random" })}
           onChapter={(chapter) => navigate({ name: "levels", chapter })}
           onRoom={() => setRoomOpen(true)}
           onRules={() => setRulesOpen(true)}
@@ -287,6 +333,23 @@ export default function App() {
         <TechniquesScreen seen={techniquesSeen} onBack={() => goBackTo(HOME)} />
       ) : route.name === "ranking" ? (
         <RankingScreen onBack={() => goBackTo(HOME)} />
+      ) : route.name === "random" && !loadFailed ? (
+        <RandomScreen
+          save={save}
+          today={today}
+          pool={poolSizes}
+          onBack={() => goBackTo(HOME)}
+          onDraw={(tier) => {
+            let id: string | null = null;
+            setSave(
+              updateSave((file) => {
+                id = drawRandomBoard(file, tier, poolSizes?.[tier] ?? 0);
+              }),
+            );
+            if (id) navigate({ name: "randomPlay", id });
+          }}
+          onOpen={(id) => navigate({ name: "randomPlay", id })}
+        />
       ) : route.name === "levels" ? (
         <LevelsScreen
           key={route.chapter}
@@ -314,6 +377,8 @@ export default function App() {
         <main aria-busy="true" className="px-6 py-16 text-center text-sm font-bold text-[#7a635c]">
           <h1>問題を読み込んでいます。</h1>
         </main>
+      ) : isRandomId(playing.id) && route.name === "randomPlay" ? (
+        <RandomRoute puzzle={playing} today={today} save={save} setSave={setSave} onOpenSettings={() => setSettingsOpen(true)} />
       ) : isDailyId(playing.id) ? (
         <DailyRoute puzzle={playing} save={save} setSave={setSave} onOpenSettings={() => setSettingsOpen(true)} />
       ) : (
@@ -441,6 +506,49 @@ function DailyRoute({ puzzle, save, setSave, onOpenSettings }: { puzzle: Puzzle;
         onClear={(elapsedMs) => {
           updateSave((file) => {
             recordDailyClear(file, day, elapsedMs);
+          });
+          setSave(loadSave());
+        }}
+        onRated={() => setSave(loadSave())}
+        onOpenSettings={onOpenSettings}
+      />
+    </Suspense>
+  );
+}
+
+/** ランダム: no ladder; the clear pays once, and 次の問題 draws the next board of the same tier while today has any left. */
+function RandomRoute({ puzzle, today, save, setSave, onOpenSettings }: { puzzle: Puzzle; today: string; save: SaveFile; setSave: (save: SaveFile) => void; onOpenSettings: () => void }) {
+  const draw = parseRandomId(puzzle.id)!;
+  const done = Boolean(save.random[puzzle.id]?.clearedAt);
+  const list: Route = { name: "random" };
+  const [poolSize, setPoolSize] = useState(0);
+  useEffect(() => {
+    void loadRandomPool().then((pool) => setPoolSize(pool[draw.tier]?.length ?? 0), () => undefined);
+  }, [draw.tier]);
+  const more = poolSize > 0 && randomLeft(save.random, effectiveDay(save.random, today)) > 0;
+  return (
+    <Suspense fallback={null}>
+      <GameScreen
+        key={puzzle.id}
+        puzzle={puzzle}
+        save={save}
+        random={{ points: done ? 0 : RANDOM_POINTS[draw.tier], label: CHAPTER_LABEL[draw.tier], more }}
+        backLabel="ランダム"
+        onBack={() => goBackTo(list)}
+        onLevels={() => goBackTo(list)}
+        onNext={() => {
+          let id: string | null = null;
+          setSave(
+            updateSave((file) => {
+              id = drawRandomBoard(file, draw.tier, poolSize);
+            }),
+          );
+          if (id) navigate({ name: "randomPlay", id });
+          else goBackTo(list);
+        }}
+        onClear={(elapsedMs) => {
+          updateSave((file) => {
+            recordRandomClear(file, puzzle.id, elapsedMs);
           });
           setSave(loadSave());
         }}
