@@ -147,8 +147,8 @@ describe("built-in puzzles", () => {
       expect(keys.has(key), puzzle.id).toBe(false);
       keys.add(key);
       const meta = CATALOG.find((item) => item.id === puzzle.id);
-      // 番外 boards carry a short digest of the key (canonical.ts shortHash).
-      expect(meta?.hash).toBe(puzzle.level >= EXTRA_FROM ? shortHash(key) : key);
+      // 番外 boards: the first 100 carry a short digest of the key, later ones their id (extra-index.ts).
+      expect(meta?.hash).toBe(puzzle.level < EXTRA_FROM ? key : puzzle.level < EXTRA_FROM + 100 ? shortHash(key) : puzzle.id);
     }
   }, 180_000);
 

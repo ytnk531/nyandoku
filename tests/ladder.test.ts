@@ -3,6 +3,7 @@ import levelScores from "../src/data/level-scores.json";
 import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
 import ultraPack from "../src/data/puzzles-ultra.json";
+import { extraEntry } from "../src/game/extra-index.ts";
 import { EXTRA_FROM, OFF_LADDER, orderLadder } from "../src/game/ladder-order.ts";
 import { CATALOG, CHAPTERS, LADDER, LADDER_METAS, metasForChapter, nextMeta, openLevelCount } from "../src/game/catalog.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
@@ -44,17 +45,18 @@ describe("ladder", () => {
   it("fills 番外 with normal-201… boards as hard as 中級, after every level that was there before", () => {
     const scores = levelScores as Record<string, { difficulty: number; key: string | null }>;
     const extra = metasForChapter("extra");
+    const extraDifficulty = (id: string) => extraEntry(id)!.difficulty;
     expect(extra.length % 100).toBe(0);
     expect(extra.map((meta) => meta.level)).toEqual(extra.map((_, i) => EXTRA_FROM + i));
     for (const meta of extra) {
       expect(meta.difficulty).toBe("normal");
       expect(meta.level).toBeGreaterThanOrEqual(EXTRA_FROM);
-      expect(scores[meta.id]!.key).toBe("count-2");
+      expect(scores[meta.id]).toBeUndefined();
     }
     const pair = metasForChapter("pair").map((meta) => scores[meta.id]!.difficulty);
     for (const meta of extra) {
-      expect(scores[meta.id]!.difficulty).toBeGreaterThanOrEqual(Math.min(...pair));
-      expect(scores[meta.id]!.difficulty).toBeLessThanOrEqual(Math.max(...pair));
+      expect(extraDifficulty(meta.id)).toBeGreaterThanOrEqual(Math.min(...pair));
+      expect(extraDifficulty(meta.id)).toBeLessThanOrEqual(Math.max(...pair));
     }
     // Added last: the steps of the 145 levels before it did not move.
     expect(extra[0]!.step).toBe(LADDER_METAS.length - extra.length + 1);

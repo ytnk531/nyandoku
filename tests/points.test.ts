@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import ladder from "../src/data/ladder.json";
+import { LADDER } from "../src/game/catalog.ts";
+import { extraEntry } from "../src/game/extra-index.ts";
 import scores from "../src/data/level-scores.json";
 import { awardFor, difficultyBonus } from "../src/game/points.ts";
 
-const table = scores as Record<string, { difficulty: number; tier: string }>;
-const rows = ladder as { id: string; chapter: string }[];
+const levelTable = scores as Record<string, { difficulty: number; tier: string }>;
+// 番外 boards keep their difficulty in extra-index.ts.
+const table = new Proxy(levelTable, { get: (target, id: string) => target[id] ?? (extraEntry(id) ? { difficulty: extraEntry(id)!.difficulty, tier: "contra" } : undefined) });
+const rows = LADDER as { id: string; chapter: string }[];
 
 describe("points follow measured difficulty", () => {
   it("pays more for a harder level of the same size in the same chapter", () => {

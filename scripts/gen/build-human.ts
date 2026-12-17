@@ -134,13 +134,9 @@ function merge() {
       index.push({ id: puzzle.id, difficulty, level: puzzle.level, size: puzzle.size, hash: canonicalKey(puzzle) });
       return puzzle;
     });
-    // 番外 boards (normal-201…) keep their ids and boards: they are not rebuilt here.
-    for (const puzzle of current.filter((item) => item.level >= EXTRA_FROM)) {
-      const row = rowOf(puzzle, 0);
-      levelScores[puzzle.id] = { difficulty: row.human.difficulty, substance: row.old.substance, tier: row.old.tier, key: row.human.key, fun: row.human.fun };
-      index.push({ id: puzzle.id, difficulty, level: puzzle.level, size: puzzle.size, hash: canonicalKey(puzzle) });
-      puzzles.push(puzzle);
-    }
+    // 番外 boards (normal-201…) keep their ids and boards: they are not rebuilt here, and their
+    // index and scores live in extra-index.json (scripts/gen/build-extra.ts).
+    for (const puzzle of current.filter((item) => item.level >= EXTRA_FROM)) puzzles.push(puzzle);
     writeFileSync(resolve(data, `puzzles-${difficulty}.json`), JSON.stringify(puzzles));
   }
   writeFileSync(resolve(data, "catalog-index.json"), JSON.stringify(index));
@@ -160,7 +156,7 @@ function rescore() {
   const packs: Record<Difficulty, Row[]> = { normal: [], hard: [], ultra: [] };
   for (const difficulty of ["normal", "hard", "ultra"] as const) {
     const puzzles = (JSON.parse(readFileSync(resolve(data, `puzzles-${difficulty}.json`), "utf8")) as Puzzle[]).sort((a, b) => a.level - b.level);
-    packs[difficulty] = puzzles.map((puzzle) => rowOf(puzzle, 0));
+    packs[difficulty] = puzzles.filter((puzzle) => puzzle.level < EXTRA_FROM).map((puzzle) => rowOf(puzzle, 0));
     for (const row of packs[difficulty]) {
       const entry = levelScores[row.puzzle.id];
       if (!entry) throw new Error(`level-scores.json has no ${row.puzzle.id}`);

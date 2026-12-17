@@ -2,6 +2,7 @@ import indexData from "../data/catalog-index.json";
 import ladderData from "../data/ladder.json";
 import legacyData from "../data/legacy-map.json";
 import { CHAPTERS, type Chapter } from "./chapters.ts";
+import { EXTRA_ENTRIES } from "./extra-index.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
 export type PuzzleMeta = {
@@ -20,11 +21,16 @@ export type PuzzleMeta = {
 type PackEntry = Omit<PuzzleMeta, "step" | "chapter">;
 export type LadderEntry = { id: string; chapter: Chapter };
 
-export const LADDER = ladderData as LadderEntry[];
+/** ladder.json holds the technique chapters; 番外 follows in level order (extra-index.ts). */
+export const LADDER: LadderEntry[] = [...(ladderData as LadderEntry[]), ...EXTRA_ENTRIES.map((entry) => ({ id: entry.id, chapter: "extra" as const }))];
 const PLACE = new Map(LADDER.map((entry, index) => [entry.id, { step: index + 1, chapter: entry.chapter }]));
 
 /** Every puzzle, with its place on the ladder (scripts/build-ladder.ts writes ladder.json). */
-export const CATALOG: PuzzleMeta[] = (indexData as PackEntry[]).map((meta) => ({ ...meta, ...(PLACE.get(meta.id) ?? { step: 0, chapter: "intro" }) }));
+const PACK_ENTRIES: PackEntry[] = [
+  ...(indexData as PackEntry[]),
+  ...EXTRA_ENTRIES.map((entry) => ({ id: entry.id, difficulty: "normal" as const, level: entry.level, size: entry.size, hash: entry.hash })),
+];
+export const CATALOG: PuzzleMeta[] = PACK_ENTRIES.map((meta) => ({ ...meta, ...(PLACE.get(meta.id) ?? { step: 0, chapter: "intro" }) }));
 
 /** All puzzles in ladder order. */
 export const LADDER_METAS: PuzzleMeta[] = CATALOG.filter((meta) => meta.step > 0).sort((a, b) => a.step - b.step);

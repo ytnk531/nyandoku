@@ -1,5 +1,5 @@
 /**
- * The 番外 chapter: about 100 extra boards with the feel of the start of 中級 (the player,
+ * The 番外 chapter: batches of 100 boards (toward 1000 puzzles in all, the player 2026-12-17) with the feel of the start of 中級 (the player,
  * 2026-12-17: 「中級の序盤が解きごたえがあってよかった」). Each board is 8×8–10×10, built
  * around 2色の数え上げ (count-2) used at least twice with a climax, no trial, the older tier
  * "contra", ねこ心拍 fun at least FUN_MIN, and a simulated search time inside the band the
@@ -7,6 +7,8 @@
  *
  * The boards go in the normal pack as normal-201… (ids no catalog has used, so no old save
  * has a clear or a board under them) and on the ladder after 上級 (ladder-order.ts EXTRA_FROM).
+ * Their list entry (size, difficulty, fun) goes in src/data/extra-index.json (extra-index.ts),
+ * not in catalog-index / ladder / level-scores, so the entry chunk stays small.
  *
  *   PART=0 MINUTES=40 npx tsx scripts/gen/build-extra.ts make   # one of 4 workers, resumable
  *   COUNT=100 npx tsx scripts/gen/build-extra.ts apply   # appends a batch of COUNT spread over search
@@ -14,9 +16,10 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { canonicalKey, shortHash } from "../../src/game/canonical.ts";
+import { canonicalKey } from "../../src/game/canonical.ts";
 import { scorePuzzle } from "../../src/game/evaluate.ts";
 import { EXTRA_SPEC, scoreHuman } from "../../src/game/human-score.ts";
+import { encodeExtra } from "../../src/game/extra-index.ts";
 import { EXTRA_FROM } from "../../src/game/ladder-order.ts";
 import { decodePoolBoard } from "../../src/game/random-pool.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
@@ -154,22 +157,18 @@ function apply() {
   // batch the boards go from the least searching to the most (ladder-order.ts keeps pack order).
   picks.sort((a, b) => a.search - b.search);
   const normal = readJson<Puzzle[]>(resolve(data, "puzzles-normal.json"));
-  const index = readJson<{ id: string; difficulty: Difficulty; level: number; size: number; hash: string }[]>(resolve(data, "catalog-index.json"));
-  const levelScores = readJson<Record<string, { difficulty: number; substance: number; tier: string; key: string | null; fun: number }>>(resolve(data, "level-scores.json"));
-  const start = Math.max(EXTRA_FROM - 1, ...normal.map((puzzle) => puzzle.level)) + 1;
+  const codes = readJson<string[]>(resolve(data, "extra-index.json"));
+  const start = EXTRA_FROM + codes.length;
+  if (normal.some((puzzle) => puzzle.level >= start)) throw new Error(`puzzles-normal.json already has levels from ${start}`);
   picks.forEach((item, position) => {
     const level = start + position;
     const puzzle: Puzzle = { ...item.puzzle, id: `normal-${level}`, difficulty: "normal", level };
     normal.push(puzzle);
-    const hash = shortHash(canonicalKey(puzzle));
-    if (index.some((meta) => meta.hash === hash)) throw new Error(`${puzzle.id}: short hash ${hash} is taken`);
-    index.push({ id: puzzle.id, difficulty: "normal", level, size: puzzle.size, hash });
-    const old = scorePuzzle(puzzle);
-    levelScores[puzzle.id] = { difficulty: item.difficulty, substance: old.substance, tier: old.tier, key: "count-2", fun: item.fun };
+    // A new 番外 board's catalog hash is its id (extra-index.ts), so the list stays small.
+    codes.push(encodeExtra({ size: puzzle.size, difficulty: item.difficulty, fun: item.fun, hash: puzzle.id }, puzzle.id));
   });
   writeFileSync(resolve(data, "puzzles-normal.json"), JSON.stringify(normal));
-  writeFileSync(resolve(data, "catalog-index.json"), JSON.stringify(index));
-  writeFileSync(resolve(data, "level-scores.json"), JSON.stringify(levelScores));
+  writeFileSync(resolve(data, "extra-index.json"), `[\n${codes.map((code) => JSON.stringify(code)).join(",\n")}\n]\n`);
   const sizes = new Map<number, number>();
   for (const item of picks) sizes.set(item.puzzle.size, (sizes.get(item.puzzle.size) ?? 0) + 1);
   const funs = picks.map((item) => item.fun).sort((a, b) => a - b);

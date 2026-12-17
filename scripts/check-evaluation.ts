@@ -2,7 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { canonicalKey } from "../src/game/canonical.ts";
+import { canonicalKey, shortHash } from "../src/game/canonical.ts";
+import { extraEntry } from "../src/game/extra-index.ts";
+import { LADDER } from "../src/game/catalog.ts";
 import { regionsAreConnected } from "../src/game/generate.ts";
 import { scorePuzzle, type Scores } from "../src/game/evaluate.ts";
 import { EXTRA_SPEC, HUMAN_FUN_MIN, scoreHuman, specFor, specGap } from "../src/game/human-score.ts";
@@ -51,14 +53,14 @@ for (const rows of packs) {
 // Players meet the puzzles in ladder order (src/data/ladder.json), so that is the order that
 // must climb: no big difficulty drop from one level to the next, and rising band medians.
 const byId = new Map(packs.flat().map((row) => [row.puzzle.id, row]));
-const ladder = (JSON.parse(readFileSync(resolve(root, "src/data/ladder.json"), "utf8")) as { id: string; chapter: string }[]).map((entry) => {
+const ladder = LADDER.map((entry) => {
   const row = byId.get(entry.id);
   if (!row) throw new Error(`ladder.json names ${entry.id}, which is in no pack`);
   return { ...row, scores: { ...row.scores, substance: row.scores.difficulty }, key: canonicalKey(row.puzzle) };
 });
 // 番外 (extra) comes after 上級 on purpose at 中級's level, so it climbs on its own: the main
 // ladder and the extra chapter are each checked for drops and rising bands.
-const chapterOf = new Map((JSON.parse(readFileSync(resolve(root, "src/data/ladder.json"), "utf8")) as { id: string; chapter: string }[]).map((entry) => [entry.id, entry.chapter]));
+const chapterOf = new Map(LADDER.map((entry) => [entry.id, entry.chapter]));
 const main = ladder.filter((row) => chapterOf.get(row.puzzle.id) !== "extra");
 const extra = ladder.filter((row) => chapterOf.get(row.puzzle.id) === "extra");
 if (extra.some((row) => !isExtra(row.puzzle))) problems.push("ladder: a board outside normal-201… is in 番外");
@@ -74,6 +76,9 @@ if (extra.length > 0) {
   for (const [batch, rows] of batches) for (const problem of orderProblems(rows)) problems.push(`番外 batch ${batch + 1} ${problem}`);
   // The chapter is meant to feel like the start of 中級: 2色の数え上げ at least twice, with a climax.
   for (const row of extra) {
+    const entry = extraEntry(row.puzzle.id);
+    if (!entry || entry.difficulty !== row.human.difficulty || entry.fun !== row.human.fun) problems.push(`${row.puzzle.id}: extra-index.json says ${entry?.difficulty}/${entry?.fun}, the board scores ${row.human.difficulty}/${row.human.fun}`);
+    if (entry && entry.hash !== row.puzzle.id && entry.hash !== shortHash(canonicalKey(row.puzzle))) problems.push(`${row.puzzle.id}: extra-index.json hash is not this board's`);
     if (specGap(row.human, EXTRA_SPEC) !== 0) problems.push(`${row.puzzle.id}: 番外 needs count-2 x2 and a climax, has ${row.human.key} x${row.human.keyMoves}, climaxes ${row.human.climaxes}`);
   }
   console.log(`番外 bands ${substanceBands(extra.map((row) => row.scores.difficulty)).join(",")}`);

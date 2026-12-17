@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import scores from "../data/level-scores.json";
 import summaryData from "../data/feedback-summary.json";
+import { extraEntry } from "../game/extra-index.ts";
 import type { Tier } from "../game/rate.ts";
 import { useReducedMotion } from "../components/useReducedMotion.ts";
 import type { LevelChoice, LevelSamplerProps } from "./types.ts";
@@ -17,6 +18,12 @@ const TIER_LABEL: Record<Tier, string> = {
 
 type Score = { difficulty: number; substance: number; tier: Tier; fun?: number };
 const TABLE = scores as Record<string, Score>;
+
+/** level-scores.json holds the technique chapters; 番外 boards keep theirs in extra-index.ts (all "contra"). */
+function scoreOf(id: string): Score | undefined {
+  const extra = extraEntry(id);
+  return TABLE[id] ?? (extra ? { difficulty: extra.difficulty, substance: extra.difficulty, tier: "contra", fun: extra.fun } : undefined);
+}
 
 export function LevelSampler({ title, levels, currentId, clearedIds, ratingOf, onEditRating, editing, onPick }: LevelSamplerProps): ReactNode {
   const min = levels[0]?.level ?? 1;
@@ -121,7 +128,7 @@ function LevelRow({
   onEdit?: (id: string) => void;
   onPick: (puzzle: LevelChoice) => void;
 }) {
-  const score = TABLE[level.id];
+  const score = scoreOf(level.id);
   const tier = score ? TIER_LABEL[score.tier] : "—";
   return (
     <div className="flex items-center gap-1">

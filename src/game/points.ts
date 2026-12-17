@@ -1,6 +1,7 @@
 import scores from "../data/level-scores.json";
 import { chapterOf } from "./catalog.ts";
 import type { Chapter } from "./chapters.ts";
+import { extraEntry } from "./extra-index.ts";
 
 const TABLE = scores as Record<string, { difficulty?: number }>;
 
@@ -23,7 +24,7 @@ export const CHAPTER_CLEAR_BONUS: Record<Chapter, number> = { intro: 30, attack:
 export const chapterBonusId = (chapter: Chapter) => `chapter-${chapter}`;
 
 export function difficultyBonus(puzzleId: string): number {
-  const difficulty = TABLE[puzzleId]?.difficulty;
+  const difficulty = TABLE[puzzleId]?.difficulty ?? extraEntry(puzzleId)?.difficulty;
   return difficulty === undefined ? 0 : Math.max(0, Math.round((difficulty - DIFFICULTY_FLOOR) * POINTS_PER_DIFFICULTY));
 }
 
