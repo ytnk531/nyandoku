@@ -5,7 +5,7 @@ import { finishCelebration, LADDER, levelTitle, placeSolution, saveWith } from "
 import { skipIntros } from "./seen.ts";
 import { artifactShot } from "./shots.ts";
 
-const puzzles = (["normal", "hard", "ultra"] as const).flatMap(
+const puzzles = (["normal", "hard", "ultra", "extra"] as const).flatMap(
   (pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[],
 );
 const scores = JSON.parse(readFileSync(new URL("../src/data/level-scores.json", import.meta.url), "utf8")) as Record<string, { difficulty?: number }>;

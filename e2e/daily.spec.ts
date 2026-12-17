@@ -6,7 +6,7 @@ import { finishCelebration, LADDER, placeSolution, saveWith, storedPoints } from
 import { skipIntros } from "./seen.ts";
 import { artifactShot } from "./shots.ts";
 
-const all = (["normal", "hard", "ultra"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
+const all = (["normal", "hard", "ultra", "extra"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
 
 test("今日の1問をホームから遊び、クリアすると連続日数とポイントが付き、ホームでクリア済みになる", async ({ page }) => {
   await skipIntros(page);

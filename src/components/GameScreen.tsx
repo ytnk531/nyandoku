@@ -981,7 +981,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
           <span aria-hidden="true" className="block text-xs font-black" data-testid="difficulty-label">
             {daily ? `連続${daily.streak}日目` : random ? random.label : chapterLabel(puzzle)}
           </span>
-          <span aria-hidden="true" className="mt-0.5 block text-2xl font-black whitespace-nowrap">
+          {/* レベル 1000 (番外's last) is one digit wider: a step smaller keeps the gear on screen at large text. */}
+          <span aria-hidden="true" className={`mt-0.5 block font-black whitespace-nowrap ${!daily && !random && stepOf(puzzle) >= 1000 ? "text-xl" : "text-2xl"}`}>
             {daily ? "今日の1問" : random ? "ランダム" : `レベル ${stepOf(puzzle)}`}
           </span>
         </h1>

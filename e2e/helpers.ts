@@ -3,9 +3,15 @@ import { expect, type Page } from "@playwright/test";
 import type { Puzzle } from "../src/game/types.ts";
 
 type Meta = { id: string; hash: string; size: number; difficulty: string; level: number };
-const CATALOG = JSON.parse(readFileSync(new URL("../src/data/catalog-index.json", import.meta.url), "utf8")) as Meta[];
+/** 番外 boards (normal-201…) are listed in extra-index.json, as src/game/extra-index.ts reads it. */
+const EXTRA = (JSON.parse(readFileSync(new URL("../src/data/extra-index.json", import.meta.url), "utf8")) as string[]).map((code, position): Meta => {
+  const [size, , , hash] = code.split(".");
+  const level = 201 + position;
+  return { id: `normal-${level}`, hash: hash || `normal-${level}`, size: Number(size), difficulty: "normal", level };
+});
+const CATALOG = [...(JSON.parse(readFileSync(new URL("../src/data/catalog-index.json", import.meta.url), "utf8")) as Meta[]), ...EXTRA];
 /** Puzzle ids in ladder order: index + 1 is the level number players see. */
-export const LADDER = (JSON.parse(readFileSync(new URL("../src/data/ladder.json", import.meta.url), "utf8")) as { id: string; chapter: string }[]).map((entry) => entry.id);
+export const LADDER = [...(JSON.parse(readFileSync(new URL("../src/data/ladder.json", import.meta.url), "utf8")) as { id: string; chapter: string }[]).map((entry) => entry.id), ...EXTRA.map((meta) => meta.id)];
 
 export function stepOf(id: string): number {
   const index = LADDER.indexOf(id);
