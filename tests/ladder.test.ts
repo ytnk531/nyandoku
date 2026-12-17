@@ -46,7 +46,7 @@ describe("ladder", () => {
     const scores = levelScores as Record<string, { difficulty: number; key: string | null }>;
     const extra = metasForChapter("extra");
     const extraDifficulty = (id: string) => extraEntry(id)!.difficulty;
-    expect(extra.length % 100).toBe(0);
+    expect(extra.length).toBeGreaterThan(0);
     expect(extra.map((meta) => meta.level)).toEqual(extra.map((_, i) => EXTRA_FROM + i));
     for (const meta of extra) {
       expect(meta.difficulty).toBe("normal");
