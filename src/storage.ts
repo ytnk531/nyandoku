@@ -1,4 +1,4 @@
-import type { Chapter } from "./game/chapters.ts";
+import { EXTRA_FROM, type Chapter } from "./game/chapters.ts";
 import aliasesData from "./data/puzzle-aliases.json";
 import { accessoryById, type Equipped } from "./game/accessories.ts";
 import { catById } from "./game/avatars.ts";
@@ -935,7 +935,8 @@ function convertPack(save: SaveFile, now: string): void {
   for (const difficulty of ["normal", "hard", "ultra"] as const) {
     const cleared = counts[difficulty];
     floor[difficulty] = Math.min(50, legacyOpen(totals[difficulty], cleared));
-    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty).sort((a, b) => a.level - b.level);
+    // The pack as it was then: the 番外 boards came later, so old clears never count for them.
+    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty && meta.level < EXTRA_FROM).sort((a, b) => a.level - b.level);
     for (const meta of metas.slice(0, Math.min(cleared, metas.length))) {
       if (!save.progress.cleared[meta.hash]) save.progress.cleared[meta.hash] = { firstClearedAt: now };
     }
@@ -958,7 +959,7 @@ function carryPack(save: SaveFile, from: readonly PackMeta[], to: readonly PackM
     if (save.progress.cleared[meta.hash]) counts[meta.difficulty] += 1;
   }
   for (const difficulty of ["normal", "hard", "ultra"] as const) {
-    const metas = to.filter((meta) => meta.difficulty === difficulty).sort((a, b) => Number(a.id.split("-")[1]) - Number(b.id.split("-")[1]));
+    const metas = to.filter((meta) => meta.difficulty === difficulty && Number(meta.id.split("-")[1]) < EXTRA_FROM).sort((a, b) => Number(a.id.split("-")[1]) - Number(b.id.split("-")[1]));
     for (const meta of metas.slice(0, Math.min(counts[difficulty], metas.length))) {
       if (!save.progress.cleared[meta.hash]) save.progress.cleared[meta.hash] = { firstClearedAt: now };
     }
@@ -995,7 +996,7 @@ function placeOnLadder(save: SaveFile): void {
   const cleared = clearedPuzzleIds(save);
   let floor = save.progress.ladderFloor ?? 0;
   for (const difficulty of ["normal", "hard", "ultra"] as const) {
-    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty);
+    const metas = CATALOG.filter((meta) => meta.difficulty === difficulty && meta.level < EXTRA_FROM);
     const done = metas.filter((meta) => cleared.has(meta.id)).length;
     if (done === 0) continue;
     const open = openLevelCount(metas.length, done, false, save.progress.unlockFloor[difficulty] ?? 0);

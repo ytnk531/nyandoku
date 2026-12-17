@@ -34,6 +34,7 @@ export const TIME_BAND: Record<Chapter, [number, number]> = {
   attack: [120, 420],
   pair: [240, 720],
   group: [420, 1200],
+  extra: [240, 720],
 };
 
 export type LevelRow = { id: string; chapter: Chapter; seconds: number; effort: number; size: number };

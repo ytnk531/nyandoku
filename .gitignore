@@ -35,3 +35,4 @@ blob-report
 .artifacts/
 .polish-build/
 .random-build/
+.extra-build/

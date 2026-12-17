@@ -8,7 +8,7 @@ const rows = ladder as { id: string; chapter: string }[];
 
 describe("points follow measured difficulty", () => {
   it("pays more for a harder level of the same size in the same chapter", () => {
-    for (const chapter of ["attack", "pair", "group"]) {
+    for (const chapter of ["attack", "pair", "group", "extra"]) {
       const levels = rows.filter((row) => row.chapter === chapter).map((row) => row.id);
       const sorted = [...levels].sort((a, b) => table[a]!.difficulty - table[b]!.difficulty);
       for (let i = 1; i < sorted.length; i += 1) expect(difficultyBonus(sorted[i]!)).toBeGreaterThanOrEqual(difficultyBonus(sorted[i - 1]!));

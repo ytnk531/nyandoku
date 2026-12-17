@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import catalogV3 from "../src/data/catalog-v3.json";
 import catalogV4 from "../src/data/catalog-v4.json";
 import { CATALOG, openLevelCount } from "../src/game/catalog.ts";
+import { EXTRA_FROM } from "../src/game/chapters.ts";
 import { migrateSave } from "../src/storage.ts";
 import type { Difficulty } from "../src/game/types.ts";
 
@@ -48,6 +49,8 @@ describe("50-pack migration", () => {
     expect(save.progress.packVersion).toBe(4);
     expect(save.progress.unlockFloor[difficulty]).toBe(floor);
     expect(newClears(save, difficulty)).toBe(granted);
+    // The 番外 boards came after every old pack: no old clear counts for them.
+    for (const meta of CATALOG.filter((item) => item.level >= EXTRA_FROM)) expect(save.progress.cleared[meta.hash]).toBeUndefined();
     expect(openLevelCount(50, granted, false, save.progress.unlockFloor[difficulty] ?? 0)).toBe(floor);
     const again = migrateSave(JSON.parse(JSON.stringify(save)), {}, CATALOG, now);
     expect(again.wallet.points).toBe(80);

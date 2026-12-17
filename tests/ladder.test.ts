@@ -3,7 +3,7 @@ import levelScores from "../src/data/level-scores.json";
 import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
 import ultraPack from "../src/data/puzzles-ultra.json";
-import { OFF_LADDER, orderLadder } from "../src/game/ladder-order.ts";
+import { EXTRA_FROM, OFF_LADDER, orderLadder } from "../src/game/ladder-order.ts";
 import { CATALOG, CHAPTERS, LADDER, LADDER_METAS, metasForChapter, nextMeta, openLevelCount } from "../src/game/catalog.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
 import { canOpen, continueTarget, openSteps, opensOnClear, progressFor } from "../src/progress.ts";
@@ -32,26 +32,48 @@ describe("ladder", () => {
 
   it("never gets easier from one chapter to the next", () => {
     const scores = levelScores as Record<string, { difficulty: number }>;
-    for (let index = 1; index < CHAPTERS.length; index += 1) {
-      const before = Math.max(...metasForChapter(CHAPTERS[index - 1]!).map((meta) => scores[meta.id]!.difficulty));
-      const after = Math.min(...metasForChapter(CHAPTERS[index]!).map((meta) => scores[meta.id]!.difficulty));
+    // 番外 (extra) comes after 上級 at 中級's level on purpose; the technique chapters climb.
+    const climbing = CHAPTERS.filter((chapter) => chapter !== "extra");
+    for (let index = 1; index < climbing.length; index += 1) {
+      const before = Math.max(...metasForChapter(climbing[index - 1]!).map((meta) => scores[meta.id]!.difficulty));
+      const after = Math.min(...metasForChapter(climbing[index]!).map((meta) => scores[meta.id]!.difficulty));
       expect(after).toBeGreaterThan(before);
     }
+  });
+
+  it("fills 番外 with normal-201… boards as hard as 中級, after every level that was there before", () => {
+    const scores = levelScores as Record<string, { difficulty: number; key: string | null }>;
+    const extra = metasForChapter("extra");
+    expect(extra.length % 100).toBe(0);
+    expect(extra.map((meta) => meta.level)).toEqual(extra.map((_, i) => EXTRA_FROM + i));
+    for (const meta of extra) {
+      expect(meta.difficulty).toBe("normal");
+      expect(meta.level).toBeGreaterThanOrEqual(EXTRA_FROM);
+      expect(scores[meta.id]!.key).toBe("count-2");
+    }
+    const pair = metasForChapter("pair").map((meta) => scores[meta.id]!.difficulty);
+    for (const meta of extra) {
+      expect(scores[meta.id]!.difficulty).toBeGreaterThanOrEqual(Math.min(...pair));
+      expect(scores[meta.id]!.difficulty).toBeLessThanOrEqual(Math.max(...pair));
+    }
+    // Added last: the steps of the 145 levels before it did not move.
+    expect(extra[0]!.step).toBe(LADDER_METAS.length - extra.length + 1);
+    expect(LADDER_METAS.filter((meta) => meta.chapter !== "extra").every((meta) => meta.level < EXTRA_FROM || meta.difficulty !== "normal")).toBe(true);
   });
 
   // Ordering traces every board in 8 orientations (stableSearchTime): do it once.
   let ordered: ReturnType<typeof orderLadder> | null = null;
   const ladderRows = () => (ordered ??= orderLadder([...normalPack, ...hardPack, ...ultraPack] as Puzzle[]));
 
-  it("is up to date with the packs (rerun scripts/build-ladder.ts after a pack rebuild)", { timeout: 30_000 }, () => {
+  it("is up to date with the packs (rerun scripts/build-ladder.ts after a pack rebuild)", { timeout: 90_000 }, () => {
     const rows = ladderRows();
     expect(rows.map(({ id, chapter }) => ({ id, chapter }))).toEqual(LADDER);
   });
 
-  it("starts each chapter with the puzzles that take the least searching", { timeout: 30_000 }, () => {
+  it("starts each chapter with the puzzles that take the least searching", { timeout: 90_000 }, () => {
     // Old normal 6–10 (attack and lock, 12–16 findings) right after 6×6 singles felt hard in play.
     const rows = ladderRows();
-    for (const chapter of CHAPTERS) {
+    for (const chapter of CHAPTERS.filter((item) => item !== "extra")) {
       const searches = rows.filter((row) => row.chapter === chapter).map((row) => row.search);
       expect([...searches].sort((a, b) => a - b)).toEqual(searches);
     }

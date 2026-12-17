@@ -7,7 +7,7 @@ const TABLE = scores as Record<string, { difficulty?: number }>;
 export const POINT_BASE = 10;
 export const CLEAN_BONUS = 5;
 /** Later chapters pay more. */
-export const CHAPTER_BONUS: Record<Chapter, number> = { intro: 0, attack: 0, pair: 10, group: 20 };
+export const CHAPTER_BONUS: Record<Chapter, number> = { intro: 0, attack: 0, pair: 10, group: 20, extra: 10 };
 /**
  * Harder levels pay more: points per measured difficulty above the floor of the easiest levels
  * (level-scores.json, from the simulated search time in src/game/search-time.ts). Difficulty runs
@@ -19,7 +19,7 @@ export const DIFFICULTY_FLOOR = 20;
 export const POINTS_PER_DIFFICULTY = 0.6;
 export const SIZE_STEP = 3;
 /** Once per chapter, when its last level is cleared: a milestone worth several levels. */
-export const CHAPTER_CLEAR_BONUS: Record<Chapter, number> = { intro: 30, attack: 50, pair: 150, group: 200 };
+export const CHAPTER_CLEAR_BONUS: Record<Chapter, number> = { intro: 30, attack: 50, pair: 150, group: 200, extra: 200 };
 export const chapterBonusId = (chapter: Chapter) => `chapter-${chapter}`;
 
 export function difficultyBonus(puzzleId: string): number {

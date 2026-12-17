@@ -36,7 +36,7 @@ service cloud.firestore {
       // the game could have paid: a ceiling that rises by a day of 今日の1問 per day, and a limit on
       // how far one write may climb since the last.
       function cap() {
-        return 12000 + ((request.time - timestamp.date(2026, 12, 1)).seconds() / 86400) * 40;
+        return 60000 + ((request.time - timestamp.date(2026, 12, 1)).seconds() / 86400) * 40;
       }
       function wellFormed() {
         let next = request.resource.data;

@@ -1,4 +1,4 @@
-import { chapterForKey, CHAPTERS, type Chapter } from "./chapters.ts";
+import { chapterForKey, CHAPTERS, EXTRA_FROM, type Chapter } from "./chapters.ts";
 import { scoreHuman } from "./human-score.ts";
 import { traceHuman } from "./human.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
@@ -13,6 +13,12 @@ const ORDER: Record<Difficulty, number> = { normal: 0, hard: 1, ultra: 2 };
  * one 1列そろい: solved at a glance, and the player said that many of them in a row made them want
  * to quit (2026-12-07). normal-1 still teaches the rules; the 8×8 boards with several 1列そろい follow.
  */
+export { EXTRA_FROM };
+
+export function isExtra(puzzle: Pick<Puzzle, "difficulty" | "level">): boolean {
+  return puzzle.difficulty === "normal" && puzzle.level >= EXTRA_FROM;
+}
+
 export const OFF_LADDER: ReadonlySet<string> = new Set(["normal-2", "normal-3", "normal-4", "normal-5", "hard-2"]);
 
 /**
@@ -29,13 +35,15 @@ export function orderLadder(puzzles: readonly Puzzle[]): LadderRow[] {
     if (!scores.solved || scores.key === null) throw new Error(`${puzzle.id} does not solve with human techniques`);
     return {
       id: puzzle.id,
-      chapter: chapterForKey(scores.key),
+      chapter: isExtra(puzzle) ? ("extra" as const) : chapterForKey(scores.key),
       search: scores.search,
       difficulty: scores.difficulty,
-      origin: ORDER[puzzle.difficulty] * 1000 + puzzle.level,
+      origin: ORDER[puzzle.difficulty] * 100_000 + puzzle.level,
     };
   });
-  const within = (row: (typeof rows)[number]) => row.search;
+  // 番外 keeps pack order: each batch of build-extra.ts climbs by search, and a later batch goes
+  // after the earlier ones so no board a player has open moves.
+  const within = (row: (typeof rows)[number]) => (row.chapter === "extra" ? row.origin : row.search);
   rows.sort((a, b) => CHAPTERS.indexOf(a.chapter) - CHAPTERS.indexOf(b.chapter) || within(a) - within(b) || a.search - b.search || a.difficulty - b.difficulty || a.origin - b.origin);
   return rows.map(({ id, chapter, search, difficulty }) => ({ id, chapter, search, difficulty }));
 }

@@ -11,8 +11,12 @@ import type { SaveFile } from "../storage.ts";
  * tests/ranking-score.test.ts reads the rules and checks that both say the same.
  */
 
-/** Points a fresh entry may start with, and the ceiling on the first day (2026-12-01). */
-export const POINTS_BASE = 12_000;
+/**
+ * Points a fresh entry may start with, and the ceiling on the first day (2026-12-01). It was
+ * 12,000; the 番外 boards (2026-12-17, planned up to 1000 levels in all) pay far more than that,
+ * so it leaves room for the whole planned ladder. tests/ranking-score.test.ts checks the ladder fits.
+ */
+export const POINTS_BASE = 60_000;
 /** The ceiling then rises by the most a day of 今日の1問 can pay, with room to spare. */
 export const POINTS_PER_DAY = 40;
 export const CAP_FROM = Date.UTC(2026, 11, 1);

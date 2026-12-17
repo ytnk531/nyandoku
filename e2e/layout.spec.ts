@@ -87,7 +87,7 @@ for (const viewport of VIEWPORTS) {
     await page.goto("/#/");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByTestId("home-screen")).toBeVisible();
-    for (const id of ["continue", "home-chapter-intro", "home-chapter-group", "cat-room-open", "rules", "techniques", "settings"]) {
+    for (const id of ["continue", "home-chapter-intro", "home-chapter-group", "home-chapter-extra", "cat-room-open", "rules", "techniques", "settings"]) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, id).toBeTruthy();
       expect(box!.x, `${id} が左にはみ出している`).toBeGreaterThanOrEqual(-0.5);

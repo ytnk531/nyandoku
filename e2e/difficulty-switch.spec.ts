@@ -26,7 +26,7 @@ test("ホームから2タップで別の章の問題が開き、360×640でも44
   const introBox = await intro.boundingBox();
   expect(introBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   await intro.click();
-  for (const chapter of ["intro", "attack", "pair", "group"]) {
+  for (const chapter of ["intro", "attack", "pair", "group", "extra"]) {
     const tabBox = await page.getByTestId(`chapter-${chapter}`).boundingBox();
     expect(tabBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   }

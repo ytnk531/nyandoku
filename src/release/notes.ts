@@ -58,6 +58,7 @@ import rankingNote from "../../docs/release-notes/2026-12-08-ranking.json" with 
 import smallPolishNote from "../../docs/release-notes/2026-12-10-small-polish.json" with { type: "json" };
 import ahaAtMarkNote from "../../docs/release-notes/2026-12-13-aha-at-mark.json" with { type: "json" };
 import randomNote from "../../docs/release-notes/2026-12-17-random.json" with { type: "json" };
+import extraChapterNote from "../../docs/release-notes/2026-12-17-extra-chapter.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -126,6 +127,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   smallPolishNote,
   ahaAtMarkNote,
   randomNote,
+  extraChapterNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

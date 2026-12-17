@@ -123,8 +123,10 @@ export function HomeScreen({ save, onContinue, onDaily, onRandom, onChapter, onR
         </button>
       ) : null}
 
-      <h2 className="mt-7 [@media(max-height:700px)]:mt-3 mb-2 px-1 text-sm font-black">章からえらぶ</h2>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      {/* On a short phone the heading stays for screen readers only, so five chapters, ランダム and the tools fit 640px. */}
+      <h2 className="mt-7 [@media(max-height:700px)]:mt-3 mb-2 px-1 text-sm font-black [@media(max-height:700px)]:sr-only">章からえらぶ</h2>
+      {/* Five chapters since 番外: on a short phone the rows tighten so the tools below stay on screen. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 [@media(max-height:860px)]:gap-1.5">
         {CHAPTERS.map((chapter) => {
           const { choice, levels } = progressFor(save, chapter);
           const first = levels[0]?.step ?? 0;
@@ -135,7 +137,7 @@ export function HomeScreen({ save, onContinue, onDaily, onRandom, onChapter, onR
               type="button"
               data-testid={`home-chapter-${chapter}`}
               data-locked={choice.locked ? "true" : "false"}
-              className="flex min-h-14 [@media(max-height:700px)]:min-h-12 w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-1.5 [@media(max-height:700px)]:py-1 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)]"
+              className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-1.5 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)] [@media(max-height:860px)]:min-h-11 [@media(max-height:860px)]:py-0.5"
               onClick={() => onChapter(chapter)}
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fff1ea] text-sm font-black tabular-nums" aria-hidden="true">

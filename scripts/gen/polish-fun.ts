@@ -17,6 +17,7 @@ import { canonicalKey } from "../../src/game/canonical.ts";
 import { scorePuzzle, shapeScore } from "../../src/game/evaluate.ts";
 import { traceHuman } from "../../src/game/human.ts";
 import { scoreHuman, specFor, specGap } from "../../src/game/human-score.ts";
+import { EXTRA_FROM } from "../../src/game/chapters.ts";
 import { minRegionFor } from "../../src/game/opening.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Difficulty, Puzzle } from "../../src/game/types.ts";
@@ -78,7 +79,8 @@ function make() {
   const part = Number(process.env.PART ?? 0);
   const all = PACKS.flatMap((difficulty) => packOf(difficulty));
   const taken = new Set(all.map((puzzle) => canonicalKey(puzzle)));
-  const slots = all.filter((puzzle) => puzzle.level > 5 && !PLAYTESTED.has(puzzle.id));
+  // 番外 boards (normal-201…) are built to EXTRA_SPEC by scripts/gen/build-extra.ts, not polished here.
+  const slots = all.filter((puzzle) => puzzle.level > 5 && puzzle.level < EXTRA_FROM && !PLAYTESTED.has(puzzle.id));
   // Written after every slot, so a worker that dies can be restarted where it stopped.
   const out = resolve(work, `part${part}.json`);
   const made: Made[] = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")) as Made[]) : [];

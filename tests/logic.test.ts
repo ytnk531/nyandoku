@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canonicalKey } from "../src/game/canonical.ts";
+import { canonicalKey, shortHash } from "../src/game/canonical.ts";
 import { CATALOG, LEGACY_MAP, unlockedCount } from "../src/game/catalog.ts";
+import { EXTRA_FROM } from "../src/game/chapters.ts";
 import { nextGuidance, tracePuzzle } from "../src/game/deduce.ts";
 import { attemptPuzzle, generateUnique, regionsAreConnected, singletonCount, SPECS } from "../src/game/generate.ts";
 import { QUOTAS, quotaTotal } from "../src/game/quotas.ts";
@@ -119,7 +120,11 @@ describe("built-in puzzles", () => {
 
   it("follows the size ladder, the unlock rule, and has no rotated duplicates", () => {
     expect(quotaTotal()).toBe(150);
-    expect(CATALOG).toHaveLength(150);
+    // 150 in the three packs, plus the 番外 boards (normal-201…, scripts/gen/build-extra.ts).
+    expect(CATALOG.filter((meta) => meta.level < EXTRA_FROM)).toHaveLength(150);
+    const extra = CATALOG.filter((meta) => meta.level >= EXTRA_FROM).map((meta) => meta.id);
+    expect(extra.length % 100).toBe(0);
+    expect(extra).toEqual(Array.from({ length: extra.length }, (_, i) => `normal-${EXTRA_FROM + i}`));
     expect(unlockedCount(50, 0)).toBe(10);
     expect(unlockedCount(50, 1)).toBe(10);
     expect(unlockedCount(50, 10)).toBe(20);
@@ -127,6 +132,7 @@ describe("built-in puzzles", () => {
     const keys = new Set<string>();
     const tallies = new Map<string, number>();
     for (const puzzle of [...packs.normal, ...packs.hard, ...packs.ultra]) {
+      if (puzzle.level >= EXTRA_FROM) continue;
       const tier = ratePuzzle(puzzle).tier;
       const key = `${puzzle.difficulty}:${puzzle.size}:${puzzle.givens.length}:${tier}`;
       tallies.set(key, (tallies.get(key) ?? 0) + 1);
@@ -141,7 +147,8 @@ describe("built-in puzzles", () => {
       expect(keys.has(key), puzzle.id).toBe(false);
       keys.add(key);
       const meta = CATALOG.find((item) => item.id === puzzle.id);
-      expect(meta?.hash).toBe(key);
+      // 番外 boards carry a short digest of the key (canonical.ts shortHash).
+      expect(meta?.hash).toBe(puzzle.level >= EXTRA_FROM ? shortHash(key) : key);
     }
   }, 180_000);
 

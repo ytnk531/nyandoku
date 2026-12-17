@@ -73,3 +73,21 @@ function signature(size: number, regions: readonly number[], givens: readonly nu
     .sort((a, b) => a - b);
   return `${relabeled.join(",")}#${movedGivens.join(",")}`;
 }
+
+/**
+ * The catalog hash of a 番外 board (normal-201…, scripts/gen/build-extra.ts): a short digest of
+ * its canonical key instead of the key itself. Saves, clears and stats only compare hashes, so a
+ * short one works the same, and it keeps catalog-index.json (in the entry chunk) small as the
+ * chapter grows toward 1000 levels. "x" + 16 hex letters never looks like an older hash, which
+ * starts with a digit. Two 32-bit FNV-1a passes with different seeds: 64 bits.
+ */
+export function shortHash(key: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193 ^ 0x5bd1e995;
+  for (let index = 0; index < key.length; index += 1) {
+    const code = key.charCodeAt(index);
+    a = Math.imul(a ^ code, 0x01000193);
+    b = Math.imul(b ^ code, 0x01000193) ^ (b >>> 13);
+  }
+  return `x${(a >>> 0).toString(16).padStart(8, "0")}${(b >>> 0).toString(16).padStart(8, "0")}`;
+}

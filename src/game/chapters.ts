@@ -4,8 +4,20 @@ import type { KeyTechnique } from "./human-score.ts";
  * The game is one ladder of levels. Chapters cut it by the technique a puzzle is built
  * around, in the order a player learns them.
  */
-export const CHAPTERS = ["intro", "attack", "pair", "group"] as const;
+/**
+ * "extra" (番外) comes after 上級: boards with the feel of the start of 中級, added 2026-12-17
+ * (scripts/gen/build-extra.ts). It goes last so no level a player has open or cleared moves.
+ */
+export const CHAPTERS = ["intro", "attack", "pair", "group", "extra"] as const;
 export type Chapter = (typeof CHAPTERS)[number];
+
+/**
+ * The 番外 boards are normal-201 and up (scripts/gen/build-extra.ts), put after 上級 so every
+ * level a save has open or cleared keeps its step. The ids start at 201 because no catalog
+ * (catalog-v3 went to normal-161) ever used them, so no old save holds a clear or a board
+ * under them. Pack conversions of old saves (storage.ts) leave them out.
+ */
+export const EXTRA_FROM = 201;
 
 /**
  * What players see is how hard a chapter is, never the technique it is built around: a name
@@ -17,9 +29,10 @@ export const CHAPTER_LABEL: Record<Chapter, string> = {
   attack: "初級",
   pair: "中級",
   group: "上級",
+  extra: "番外",
 };
 
-/** Fits a quarter of a phone-width tab bar. */
+/** Fits a fifth of a phone-width tab bar. */
 export const CHAPTER_SHORT: Record<Chapter, string> = CHAPTER_LABEL;
 
 export const CHAPTER_NOTE: Record<Chapter, string> = {
@@ -27,6 +40,7 @@ export const CHAPTER_NOTE: Record<Chapter, string> = {
   attack: "8×8から。ひと工夫いる盤",
   pair: "じっくり考える盤",
   group: "いちばん手ごわい盤",
+  extra: "中級の手ごたえを、もっと",
 };
 
 export function chapterNumber(chapter: Chapter): number {

@@ -15,6 +15,7 @@ import { canonicalKey } from "../../src/game/canonical.ts";
 import { scorePuzzle } from "../../src/game/evaluate.ts";
 import { HUMAN_LABEL } from "../../src/game/human.ts";
 import { HUMAN_FUN_MIN, scoreHuman, specFor, specGap, type HumanScores } from "../../src/game/human-score.ts";
+import { EXTRA_FROM } from "../../src/game/chapters.ts";
 import { minRegionFor } from "../../src/game/opening.ts";
 import type { Difficulty, Puzzle } from "../../src/game/types.ts";
 import { craftPuzzle } from "./generators.ts";
@@ -50,7 +51,8 @@ function make(difficulty: Difficulty, fixOnly = false) {
   const part = Number(process.env.PART ?? 0);
   const missed = previous.filter((item) => item.relaxed).map((item) => item.slot);
   for (const slot of current) {
-    if (slot.level <= 5) continue;
+    // 番外 boards (normal-201…) have their own builder, scripts/gen/build-extra.ts.
+    if (slot.level <= 5 || slot.level >= EXTRA_FROM) continue;
     const kept = previous.find((item) => item.slot === slot.level && !item.relaxed);
     if (kept) {
       made.push(kept);
@@ -132,6 +134,13 @@ function merge() {
       index.push({ id: puzzle.id, difficulty, level: puzzle.level, size: puzzle.size, hash: canonicalKey(puzzle) });
       return puzzle;
     });
+    // 番外 boards (normal-201…) keep their ids and boards: they are not rebuilt here.
+    for (const puzzle of current.filter((item) => item.level >= EXTRA_FROM)) {
+      const row = rowOf(puzzle, 0);
+      levelScores[puzzle.id] = { difficulty: row.human.difficulty, substance: row.old.substance, tier: row.old.tier, key: row.human.key, fun: row.human.fun };
+      index.push({ id: puzzle.id, difficulty, level: puzzle.level, size: puzzle.size, hash: canonicalKey(puzzle) });
+      puzzles.push(puzzle);
+    }
     writeFileSync(resolve(data, `puzzles-${difficulty}.json`), JSON.stringify(puzzles));
   }
   writeFileSync(resolve(data, "catalog-index.json"), JSON.stringify(index));
@@ -160,7 +169,7 @@ function rescore() {
   }
   writeFileSync(resolve(data, "level-scores.json"), JSON.stringify(levelScores));
   writeBands(packs);
-  console.log("rescored 150 puzzles");
+  console.log("rescored every puzzle in the packs");
 }
 
 function rowOf(puzzle: Puzzle, stage: number): Row {

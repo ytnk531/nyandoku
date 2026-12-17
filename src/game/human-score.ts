@@ -159,6 +159,9 @@ export function specFor(difficulty: Difficulty, level: number): HumanSpec | null
   return { key: "count-n", minKeyMoves: 4, minClimaxes: 2, minWidest: 4 };
 }
 
+/** The 番外 chapter (normal-201…, scripts/gen/build-extra.ts): the start of 中級, count-2 used twice. */
+export const EXTRA_SPEC: HumanSpec = { key: "count-2", minKeyMoves: 2, minClimaxes: 1 };
+
 /** 0 when the puzzle meets its spec, otherwise how far it is (lower is worse). */
 export function specGap(scores: HumanScores, spec: HumanSpec): number {
   if (!scores.solved || scores.key === null) return -100;
