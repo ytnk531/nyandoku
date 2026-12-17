@@ -71,6 +71,7 @@ import extraBatch10Note from "../../docs/release-notes/2026-12-17-extra-10.json"
 import serverCopyNote from "../../docs/release-notes/2026-12-17-server-copy.json" with { type: "json" };
 import extraBatch11Note from "../../docs/release-notes/2026-12-17-extra-11.json" with { type: "json" };
 import extraBatch12Note from "../../docs/release-notes/2026-12-17-extra-12.json" with { type: "json" };
+import extraBatch13Note from "../../docs/release-notes/2026-12-17-extra-13.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -152,6 +153,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   serverCopyNote,
   extraBatch11Note,
   extraBatch12Note,
+  extraBatch13Note,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 
