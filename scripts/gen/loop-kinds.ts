@@ -23,7 +23,7 @@ export const KINDS: Record<LoopKind, KindSpec> = {
   pair11: { spec: { key: "count-2", minKeyMoves: 3, minClimaxes: 2 }, size: 11, craft: "hard", givens: () => 0, minRegion: 4, search: [85, 160], funMin: 64 },
   group10: { spec: { key: "count-n", minKeyMoves: 3, minClimaxes: 2 }, size: 10, craft: "ultra", givens: () => 0, minRegion: 4, search: [74, 170], funMin: 60 },
   group11: { spec: { key: "count-n", minKeyMoves: 3, minClimaxes: 2 }, size: 11, craft: "ultra", givens: () => 0, minRegion: 4, search: [98, 400], funMin: 60 },
-  boss: { spec: { key: "count-n", minKeyMoves: 4, minClimaxes: 2 }, size: 11, craft: "ultra", givens: () => 0, minRegion: 4, search: [120, 400], funMin: 60 },
+  boss: { spec: { key: "count-n", minKeyMoves: 3, minClimaxes: 2 }, size: 11, craft: "ultra", givens: () => 0, minRegion: 4, search: [98, 400], funMin: 60 },
 };
 
 export type Candidate = { puzzle: Puzzle; fun: number; search: number; difficulty: number };

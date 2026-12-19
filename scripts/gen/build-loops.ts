@@ -5,7 +5,7 @@
  * boards built around 大きな組 (count-n), with an 11×11 大物 closing every round.
  *
  *   KIND=group11 PART=0 MINUTES=60 npx tsx scripts/gen/build-loops.ts make   # resumable; 4 workers per kind
- *   npx tsx scripts/gen/build-loops.ts apply   # writes puzzles-extra-3.json + extra-index.json
+ *   SECTION=0 npx tsx scripts/gen/build-loops.ts apply   # appends a section's boards to puzzles-extra-3.json + extra-index.json
  *
  * New boards are normal-2056… (ids no catalog has used), one contiguous run per kind, in the
  * order of LOOP_KINDS, each run sorted by search so later rounds get the weightier boards.
@@ -15,7 +15,7 @@ import { resolve } from "node:path";
 import { canonicalKey } from "../../src/game/canonical.ts";
 import { encodeExtra } from "../../src/game/extra-index.ts";
 import { EXTRA_FROM } from "../../src/game/chapters.ts";
-import { LOOP_COUNTS, LOOP_KINDS, LOOP_NEW_FROM, type LoopKind } from "../../src/game/loops.ts";
+import { LOOP_KINDS, SECTIONS, sectionCount, type LoopKind } from "../../src/game/loops.ts";
 import { decodePoolBoard } from "../../src/game/random-pool.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Puzzle } from "../../src/game/types.ts";
@@ -130,40 +130,52 @@ function poolFor(kind: LoopKind, seen: Set<string>): Candidate[] {
 function status() {
   if (!existsSync(work)) return console.log("nothing made yet");
   for (const kind of LOOP_KINDS) {
-    const pool = poolFor(kind, new Set<string>());
-    console.log(`${kind}: ${pool.length}/${LOOP_COUNTS[kind]} search ${pool.map((item) => Math.round(item.search)).sort((a, b) => a - b).join(",")}`);
+    const pool = poolFor(kind, takenKeys());
+    console.log(`${kind}: ${pool.length}/${SECTIONS.map((section) => sectionCount(section, kind)).join("+")} search ${pool.map((item) => Math.round(item.search)).sort((a, b) => a - b).join(",")}`);
   }
 }
 
 function apply() {
+  // SECTION is the index in loops.ts SECTIONS whose new boards to add (they go after the list's end).
+  const section = SECTIONS[Number(process.env.SECTION ?? -1)];
+  if (!section) throw new Error(`SECTION must be 0–${SECTIONS.length - 1}`);
   const codes = readJson<string[]>(resolve(data, "extra-index.json"));
-  if (EXTRA_FROM + codes.length !== LOOP_NEW_FROM) throw new Error(`extra-index ends at ${EXTRA_FROM + codes.length - 1}; loops expect new boards from ${LOOP_NEW_FROM}`);
+  if (EXTRA_FROM + codes.length !== section.newFrom) throw new Error(`extra-index ends at ${EXTRA_FROM + codes.length - 1}; the section expects new boards from ${section.newFrom}`);
+  const packPath = resolve(data, "puzzles-extra-3.json");
+  const pack = readJson<Puzzle[]>(packPath);
   const seen = takenKeys();
   const chosen = new Map<LoopKind, Candidate[]>();
-  // 大物 first, so they take the weightiest 11×11 boards before 大きな組 spreads over the rest.
-  for (const kind of ["boss", ...LOOP_KINDS.filter((one) => one !== "boss")] as LoopKind[]) {
-    const count = LOOP_COUNTS[kind];
+  const spread = (fresh: Candidate[], count: number) => {
+    // Equal slices of the pool sorted by search, the most fun board of each slice.
+    fresh.sort((a, b) => a.search - b.search);
+    const picks: Candidate[] = [];
+    for (let slot = 0; slot < count; slot += 1) {
+      const from = Math.floor((slot * fresh.length) / count);
+      const to = Math.floor(((slot + 1) * fresh.length) / count);
+      picks.push(fresh.slice(from, Math.max(to, from + 1)).sort((a, b) => b.fun - a.fun)[0]!);
+    }
+    return picks.sort((a, b) => a.search - b.search);
+  };
+  for (const kind of LOOP_KINDS.filter((one) => one !== "group11" && one !== "boss")) {
+    const count = sectionCount(section, kind);
     const fresh = poolFor(kind, seen);
     if (fresh.length < count) throw new Error(`${kind}: only ${fresh.length} of ${count} boards pass; run make longer`);
-    fresh.sort((a, b) => a.search - b.search);
-    let picks: Candidate[];
-    if (kind === "boss") {
-      picks = fresh.slice(-count);
-    } else {
-      // Spread over the band: equal slices of the sorted pool, the most fun board of each slice.
-      picks = [];
-      for (let slot = 0; slot < count; slot += 1) {
-        const from = Math.floor((slot * fresh.length) / count);
-        const to = Math.floor(((slot + 1) * fresh.length) / count);
-        picks.push(fresh.slice(from, Math.max(to, from + 1)).sort((a, b) => b.fun - a.fun)[0]!);
-      }
-    }
-    // Boards poolFor took but apply did not pick go back for the kinds after this one.
+    const picks = spread(fresh, count);
     for (const item of fresh) if (!picks.includes(item)) seen.delete(canonicalKey(item.puzzle));
-    chosen.set(kind, picks.sort((a, b) => a.search - b.search));
+    chosen.set(kind, picks);
   }
+  // Every round's 19th and 20th levels are a pair of 11×11 大きな組 boards: spread picks taken two by
+  // two, the lighter one for slot 19 and the weightier one, the round's 大物, for slot 20. The pairs
+  // climb from round to round, so the 大物 do too.
+  const rounds = sectionCount(section, "boss");
+  if (sectionCount(section, "group11") !== rounds) throw new Error("a round needs one 11×11 大きな組 board and one 大物");
+  const eleven = poolFor("group11", seen).filter((item) => judge("boss", item.puzzle));
+  if (eleven.length < 2 * rounds) throw new Error(`11×11 大きな組: only ${eleven.length} of ${2 * rounds} boards pass; run make longer`);
+  const pairs = spread(eleven, 2 * rounds);
+  chosen.set("group11", pairs.filter((_, index) => index % 2 === 0));
+  chosen.set("boss", pairs.filter((_, index) => index % 2 === 1));
   const boards: Puzzle[] = [];
-  let level = LOOP_NEW_FROM;
+  let level = section.newFrom;
   for (const kind of LOOP_KINDS) {
     const picks = chosen.get(kind)!;
     for (const item of picks) {
@@ -174,6 +186,6 @@ function apply() {
     }
     console.log(`${kind}: ${picks.length} boards, search ${picks[0]!.search.toFixed(0)}–${picks.at(-1)!.search.toFixed(0)}, fun ${Math.min(...picks.map((p) => p.fun))}–${Math.max(...picks.map((p) => p.fun))}`);
   }
-  writeFileSync(resolve(data, "puzzles-extra-3.json"), JSON.stringify(boards));
+  writeFileSync(packPath, JSON.stringify([...pack, ...boards]));
   writeFileSync(resolve(data, "extra-index.json"), `[\n${codes.map((code) => JSON.stringify(code)).join(",\n")}\n]\n`);
 }

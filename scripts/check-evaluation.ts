@@ -3,13 +3,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { canonicalKey, shortHash } from "../src/game/canonical.ts";
-import { extraEntry } from "../src/game/extra-index.ts";
+import { EXTRA_ENTRIES, extraEntry } from "../src/game/extra-index.ts";
 import { LADDER } from "../src/game/catalog.ts";
 import { regionsAreConnected } from "../src/game/generate.ts";
 import { scorePuzzle, type Scores } from "../src/game/evaluate.ts";
 import { EXTRA_SPEC, HUMAN_FUN_MIN, scoreHuman, specFor, specGap } from "../src/game/human-score.ts";
 import { EXTRA2_FROM, EXTRA3_FROM } from "../src/game/chapters.ts";
-import { LOOP_FIRST_STEP, ROUND_SLOTS, roundOf } from "../src/game/loops.ts";
+import { EXTRA_FIRST_STEP, roundOf, sectionIds, sectionLength, SECTIONS } from "../src/game/loops.ts";
 import { judge } from "./gen/loop-kinds.ts";
 import { EXTRA_FROM, isExtra } from "../src/game/ladder-order.ts";
 import { orderProblems, substanceBands } from "../src/game/order.ts";
@@ -73,10 +73,18 @@ if (extra.some((row) => !isExtra(row.puzzle))) problems.push("ladder: a board ou
 for (const problem of orderProblems(main)) problems.push(`ladder ${problem}`);
 console.log(`ladder bands ${substanceBands(main.map((row) => row.scores.difficulty)).join(",")}`);
 if (extra.length > 0) {
-  // Up to レベル1000 each batch of 100 (scripts/gen/build-extra.ts apply) climbs by itself.
-  const plain = extra.slice(0, LOOP_FIRST_STEP - 1 - main.length);
+  // 番外 goes round in 20-level rounds (src/game/loops.ts), section by section. A section whose new
+  // boards are not made yet keeps its boards in level order, where each batch of 100
+  // (scripts/gen/build-extra.ts apply) climbs by itself.
+  const plainRows: typeof extra = [];
+  let at = 0;
+  for (const section of SECTIONS) {
+    const rows = extra.slice(at, at + sectionLength(section));
+    at += sectionLength(section);
+    if (!sectionIds(EXTRA_ENTRIES, section)) plainRows.push(...rows);
+  }
   const batches = new Map<number, typeof extra>();
-  for (const row of plain) {
+  for (const row of plainRows) {
     // Batches of 100 from EXTRA_FROM, the last one before EXTRA2_FROM was 55; then 100s again.
     const level = row.puzzle.level;
     const batch = level >= EXTRA2_FROM ? 100 + Math.floor((level - EXTRA2_FROM) / 100) : Math.floor((level - EXTRA_FROM) / 100);
@@ -90,20 +98,25 @@ if (extra.length > 0) {
     if (entry && entry.hash !== row.puzzle.id && entry.hash !== shortHash(canonicalKey(row.puzzle))) problems.push(`${row.puzzle.id}: extra-index.json hash is not this board's`);
     if (row.puzzle.level < EXTRA3_FROM && specGap(row.human, EXTRA_SPEC) !== 0) problems.push(`${row.puzzle.id}: 番外 needs count-2 x2 and a climax, has ${row.human.key} x${row.human.keyMoves}, climaxes ${row.human.climaxes}`);
   }
-  // レベル1001〜 go round in 20-level rounds (src/game/loops.ts): every slot holds its kind of board,
-  // and the 大物 that close the rounds never get lighter from one round to the next.
-  const rounds = extra.slice(plain.length);
+  // In the rounds every slot holds its kind of board, an "old" slot one of its section's earlier
+  // 番外 boards, and the 大物 that close the rounds never get lighter from one round to the next
+  // inside a section.
   let lastBoss = 0;
-  rounds.forEach((row, index) => {
-    const place = roundOf(LOOP_FIRST_STEP + index);
-    const slot = place ? ROUND_SLOTS[place.slot - 1] : undefined;
-    if (!place || !slot) return problems.push(`${row.puzzle.id}: past the last round`);
-    if (slot === "old") {
-      if (row.puzzle.level < EXTRA2_FROM || row.puzzle.level >= EXTRA3_FROM) problems.push(`${row.puzzle.id}: round ${place.round} slot ${place.slot} wants a normal-1056…2055 board`);
+  extra.forEach((row, index) => {
+    const step = EXTRA_FIRST_STEP + index;
+    const place = roundOf(step);
+    const section = SECTIONS.find((one) => step >= one.firstStep && step < one.firstStep + sectionLength(one));
+    if (!place || !section) return problems.push(`${row.puzzle.id}: step ${step} is in no round`);
+    if (plainRows.includes(row)) return;
+    // Each section climbs on its own (the 大物 of レベル1001〜 were made first, 2026-12-19).
+    if (step === section.firstStep) lastBoss = 0;
+    const where = `round ${place.round} slot ${place.position}`;
+    if (place.slot === "old") {
+      if (row.puzzle.level < section.old[0] || row.puzzle.level >= section.old[1]) problems.push(`${row.puzzle.id}: ${where} wants a board from normal-${section.old[0]}…${section.old[1] - 1}`);
       return;
     }
-    if (!judge(slot, row.puzzle)) problems.push(`${row.puzzle.id}: round ${place.round} slot ${place.slot} is not a ${slot} board`);
-    if (slot === "boss") {
+    if (!judge(place.slot, row.puzzle)) problems.push(`${row.puzzle.id}: ${where} is not a ${place.slot} board`);
+    if (place.slot === "boss") {
       if (row.human.search < lastBoss) problems.push(`${row.puzzle.id}: round ${place.round}'s 大物 is lighter than the one before`);
       lastBoss = row.human.search;
     }

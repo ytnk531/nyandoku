@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { LOOP_FIRST_STEP, LOOP_NEW_FROM, loopIds } from "../src/game/loops.ts";
+import { extraLadderIds } from "../src/game/loops.ts";
 import type { Puzzle } from "../src/game/types.ts";
 
 type Meta = { id: string; hash: string; size: number; difficulty: string; level: number };
@@ -14,11 +14,8 @@ const EXTRA_ENTRIES = EXTRA_CODES.map((code, position) => {
 const EXTRA = EXTRA_ENTRIES.map((entry): Meta => ({ id: entry.id, hash: entry.hash, size: entry.size, difficulty: "normal", level: entry.level }));
 const CATALOG = [...(JSON.parse(readFileSync(new URL("../src/data/catalog-index.json", import.meta.url), "utf8")) as Meta[]), ...EXTRA];
 const TECHNIQUE = (JSON.parse(readFileSync(new URL("../src/data/ladder.json", import.meta.url), "utf8")) as { id: string; chapter: string }[]).map((entry) => entry.id);
-/** As catalog.ts extraLadder: 番外 in id order up to レベル1000, then the 20-level rounds (loops.ts). */
-const ROUNDS = loopIds(EXTRA_ENTRIES);
-const PLAIN = EXTRA.filter((meta) => meta.level < LOOP_NEW_FROM).map((meta) => meta.id);
-/** Puzzle ids in ladder order: index + 1 is the level number players see. */
-export const LADDER = [...TECHNIQUE, ...(ROUNDS ? [...PLAIN.slice(0, LOOP_FIRST_STEP - 1 - TECHNIQUE.length), ...ROUNDS] : PLAIN)];
+/** Puzzle ids in ladder order: index + 1 is the level number players see (as catalog.ts: 番外 in rounds, loops.ts). */
+export const LADDER = [...TECHNIQUE, ...extraLadderIds(EXTRA_ENTRIES)];
 
 export function stepOf(id: string): number {
   const index = LADDER.indexOf(id);

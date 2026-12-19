@@ -3,7 +3,7 @@ import ladderData from "../data/ladder.json";
 import legacyData from "../data/legacy-map.json";
 import { CHAPTERS, EXTRA2_FROM, EXTRA3_FROM, EXTRA_FROM, type Chapter } from "./chapters.ts";
 import { EXTRA_ENTRIES } from "./extra-index.ts";
-import { LOOP_FIRST_STEP, LOOP_NEW_FROM, loopIds } from "./loops.ts";
+import { extraLadderIds } from "./loops.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
 export type PuzzleMeta = {
@@ -23,17 +23,12 @@ type PackEntry = Omit<PuzzleMeta, "step" | "chapter">;
 export type LadderEntry = { id: string; chapter: Chapter };
 
 /**
- * ladder.json holds the technique chapters; 番外 follows in level order (extra-index.ts) up to
- * レベル1000, then レベル1001〜2000 go round in 20-level rounds (loops.ts). 番外 boards the rounds
- * leave out stay in the catalog off the ladder (step 0): clears and points on them are kept.
+ * ladder.json holds the technique chapters; 番外 follows, going round in 20-level rounds (loops.ts).
+ * 番外 boards the rounds leave out stay in the catalog off the ladder (step 0): clears and points
+ * on them are kept.
  */
 function extraLadder(): LadderEntry[] {
-  const technique = (ladderData as LadderEntry[]).length;
-  const plain = EXTRA_ENTRIES.filter((entry) => entry.level < LOOP_NEW_FROM).map((entry) => ({ id: entry.id, chapter: "extra" as const }));
-  const rounds = loopIds(EXTRA_ENTRIES);
-  if (!rounds) return plain;
-  const before = plain.slice(0, LOOP_FIRST_STEP - 1 - technique);
-  return [...before, ...rounds.map((id) => ({ id, chapter: "extra" as const }))];
+  return extraLadderIds(EXTRA_ENTRIES).map((id) => ({ id, chapter: "extra" as const }));
 }
 export const LADDER: LadderEntry[] = [...(ladderData as LadderEntry[]), ...extraLadder()];
 const PLACE = new Map<string, { step: number; chapter: Chapter }>(LADDER.map((entry, index) => [entry.id, { step: index + 1, chapter: entry.chapter }]));

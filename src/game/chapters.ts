@@ -49,7 +49,7 @@ export const CHAPTER_NOTE: Record<Chapter, string> = {
   attack: "8×8から。ひと工夫いる盤",
   pair: "じっくり考える盤",
   group: "いちばん手ごわい盤",
-  extra: "中級の手ごたえを、もっと。1001からは20問の巡",
+  extra: "20問ずつの巡。巡の終わりに大物",
 };
 
 export function chapterNumber(chapter: Chapter): number {

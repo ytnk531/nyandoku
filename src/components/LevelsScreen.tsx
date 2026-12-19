@@ -2,7 +2,7 @@ import { Check, Crown, Lock } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { CHAPTER_LABEL, CHAPTER_NOTE, CHAPTER_SHORT, chapterNumber, type Chapter } from "../game/chapters.ts";
-import { ROUND_LENGTH, roundOf } from "../game/loops.ts";
+import { roundOf } from "../game/loops.ts";
 import { lockReason } from "../game/switch-target.ts";
 import { CHAPTERS, progressFor, saveRating } from "../progress.ts";
 import { ratingFor, stablePuzzleId, type RatingValue, type SaveFile } from "../storage.ts";
@@ -203,7 +203,7 @@ function LevelGrid({
             const round = roundOf(level.level);
             return (
               <Fragment key={level.id}>
-                {round?.slot === 1 ? <RoundHeader round={round.round} levels={levels} at={level.level} clearedIds={clearedIds} /> : null}
+                {round?.position === 1 ? <RoundHeader round={round.round} length={round.length} levels={levels} at={level.level} clearedIds={clearedIds} /> : null}
                 <div className="flex flex-col gap-1">
                   <button
                     type="button"
@@ -260,9 +260,9 @@ function LevelGrid({
   );
 }
 
-/** レベル1001〜 go round in 20-level rounds (loops.ts): a full-width line opens each one. */
-function RoundHeader({ round, levels, at, clearedIds }: { round: number; levels: { id: string; level: number }[]; at: number; clearedIds: Set<string> }) {
-  const inRound = levels.filter((level) => level.level >= at && level.level < at + ROUND_LENGTH);
+/** 番外 goes round in 20-level rounds (loops.ts): a full-width line opens each one. */
+function RoundHeader({ round, length, levels, at, clearedIds }: { round: number; length: number; levels: { id: string; level: number }[]; at: number; clearedIds: Set<string> }) {
+  const inRound = levels.filter((level) => level.level >= at && level.level < at + length);
   const cleared = inRound.filter((level) => clearedIds.has(level.id)).length;
   return (
     <h3 data-testid={`round-${round}`} className="col-span-5 mt-2 flex items-center justify-between gap-2 border-b border-[#eadfd8] px-1 pb-1 text-sm font-black text-[#6b4f45]">

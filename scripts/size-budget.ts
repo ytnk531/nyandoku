@@ -9,8 +9,11 @@ import { gzipSync } from "node:zlib";
  * and say why in the message.
  */
 const BUDGET_KB = {
-  /** The entry chunk index.html loads first, gzipped. */
-  entry: 175,
+  /**
+   * The entry chunk index.html loads first, gzipped. 175 → 177 (2026-12-20): the 番外 rounds
+   * (loops.ts) list 930 new boards in extra-index.json, which the level list reads at start.
+   */
+  entry: 177,
   /** All CSS, gzipped. */
   css: 12,
   /** Any chunk loaded later (puzzle packs, old catalogs, demos), gzipped. */
