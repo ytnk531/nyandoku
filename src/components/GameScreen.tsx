@@ -120,12 +120,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     if (wrongTimer.current !== null) window.clearTimeout(wrongTimer.current);
   }, []);
   const [status, setStatus] = useState(() => openingStatus(puzzle, !untouched));
-  const [wasCleared] = useState(() => isCleared(save, puzzle.id));
+  // Read again on もう一度遊ぶ: a replay of a board cleared on this screen is a re-clear (no points shown).
+  const [wasCleared, setWasCleared] = useState(() => isCleared(save, puzzle.id));
   const [today] = useState(() => dayKey(new Date()));
-  const [hadChapterBonus] = useState(() => {
+  const chapterBonusIn = (file: SaveFile) => {
     const chapter = metaById(puzzle.id)?.chapter;
-    return chapter === undefined || hasChapterBonus(save, chapter);
-  });
+    return chapter === undefined || hasChapterBonus(file, chapter);
+  };
+  const [hadChapterBonus, setHadChapterBonus] = useState(() => chapterBonusIn(save));
   // The best time this save had for the puzzle just before this clear, read when it is solved
   // (a replay on the same screen after 最初から compares with the clear before it). Undefined
   // until solved; null when there was none (a first clear) or for today's puzzle.
@@ -845,6 +847,19 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
 
+  // もう一度遊ぶ on the clear screen: a fresh board for a cleared puzzle. The clear, its best time
+  // and its points stay in the save (recordClear and the daily/random records pay once); the
+  // replay only writes a new best time.
+  function replay() {
+    const latest = loadSave();
+    setWasCleared(isCleared(latest, puzzle.id));
+    setHadChapterBonus(chapterBonusIn(latest));
+    setBestBefore(undefined);
+    setBannerOpen(false);
+    reset();
+    setStatus("もう一度、最初から。クリアの記録はそのまま残ります。");
+  }
+
   const newly = report.solved && !wasCleared && !offLadder ? opensOnClear(save, puzzle.id) : 0;
   const upcoming = offLadder ? undefined : nextMeta(puzzle.id);
   const toUnlock = report.solved && !offLadder ? clearsToNextUnlock(save) : null;
@@ -872,6 +887,18 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     report.solved && !offLadder && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
   const gained = daily ? (report.solved ? daily.points : 0) : random ? (report.solved ? random.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
+  // A quiet line above the dock's buttons (not a third button in their row, which big text cuts off).
+  const replayButton = (
+    <button
+      type="button"
+      data-testid="replay"
+      className="mx-auto flex min-h-6 items-center gap-1 text-center text-[11px] font-black leading-4 text-[#8d5e4a] underline underline-offset-2"
+      onClick={replay}
+    >
+      <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      もう一度遊ぶ（クリアの記録は残ります）
+    </button>
+  );
   // How long a stall means stuck depends on how hard the next cat is to find from the right cats.
   const rightKey = cats.filter((cell) => puzzle.solution[Math.floor(cell / puzzle.size)] === cell % puzzle.size).sort((a, b) => a - b).join(",");
   const nudgeAfter = useMemo(() => nudgeAfterMs(puzzle, rightKey === "" ? [] : rightKey.split(",").map(Number)), [puzzle, rightKey]);
@@ -1174,6 +1201,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
               />
             ) : null}
             {daily && !playing ? <IosInstallHint text="共有ボタンの「ホーム画面に追加」で、明日もすぐ開けます。" /> : null}
+            {playing ? null : replayButton}
             <div className="flex gap-2">
               {random ? (
                 <>
