@@ -1,8 +1,9 @@
 import indexData from "../data/catalog-index.json";
 import ladderData from "../data/ladder.json";
 import legacyData from "../data/legacy-map.json";
-import { CHAPTERS, EXTRA2_FROM, EXTRA_FROM, type Chapter } from "./chapters.ts";
+import { CHAPTERS, EXTRA2_FROM, EXTRA3_FROM, EXTRA_FROM, type Chapter } from "./chapters.ts";
 import { EXTRA_ENTRIES } from "./extra-index.ts";
+import { LOOP_FIRST_STEP, LOOP_NEW_FROM, loopIds } from "./loops.ts";
 import type { Difficulty, Puzzle } from "./types.ts";
 
 export type PuzzleMeta = {
@@ -21,16 +22,31 @@ export type PuzzleMeta = {
 type PackEntry = Omit<PuzzleMeta, "step" | "chapter">;
 export type LadderEntry = { id: string; chapter: Chapter };
 
-/** ladder.json holds the technique chapters; 番外 follows in level order (extra-index.ts). */
-export const LADDER: LadderEntry[] = [...(ladderData as LadderEntry[]), ...EXTRA_ENTRIES.map((entry) => ({ id: entry.id, chapter: "extra" as const }))];
-const PLACE = new Map(LADDER.map((entry, index) => [entry.id, { step: index + 1, chapter: entry.chapter }]));
+/**
+ * ladder.json holds the technique chapters; 番外 follows in level order (extra-index.ts) up to
+ * レベル1000, then レベル1001〜2000 go round in 20-level rounds (loops.ts). 番外 boards the rounds
+ * leave out stay in the catalog off the ladder (step 0): clears and points on them are kept.
+ */
+function extraLadder(): LadderEntry[] {
+  const technique = (ladderData as LadderEntry[]).length;
+  const plain = EXTRA_ENTRIES.filter((entry) => entry.level < LOOP_NEW_FROM).map((entry) => ({ id: entry.id, chapter: "extra" as const }));
+  const rounds = loopIds(EXTRA_ENTRIES);
+  if (!rounds) return plain;
+  const before = plain.slice(0, LOOP_FIRST_STEP - 1 - technique);
+  return [...before, ...rounds.map((id) => ({ id, chapter: "extra" as const }))];
+}
+export const LADDER: LadderEntry[] = [...(ladderData as LadderEntry[]), ...extraLadder()];
+const PLACE = new Map<string, { step: number; chapter: Chapter }>(LADDER.map((entry, index) => [entry.id, { step: index + 1, chapter: entry.chapter }]));
+// 番外 boards the rounds leave out keep their chapter off the ladder (step 0): one opened before
+// the rounds can still be finished, and counts as 番外.
+for (const entry of EXTRA_ENTRIES) if (!PLACE.has(entry.id)) PLACE.set(entry.id, { step: 0, chapter: "extra" });
 
 /** Every puzzle, with its place on the ladder (scripts/build-ladder.ts writes ladder.json). */
 const PACK_ENTRIES: PackEntry[] = [
   ...(indexData as PackEntry[]),
   ...EXTRA_ENTRIES.map((entry) => ({ id: entry.id, difficulty: "normal" as const, level: entry.level, size: entry.size, hash: entry.hash })),
 ];
-export const CATALOG: PuzzleMeta[] = PACK_ENTRIES.map((meta) => ({ ...meta, ...(PLACE.get(meta.id) ?? { step: 0, chapter: "intro" }) }));
+export const CATALOG: PuzzleMeta[] = PACK_ENTRIES.map((meta) => ({ ...meta, ...(PLACE.get(meta.id) ?? { step: 0, chapter: "intro" as const }) }));
 
 /** All puzzles in ladder order. */
 export const LADDER_METAS: PuzzleMeta[] = CATALOG.filter((meta) => meta.step > 0).sort((a, b) => a.step - b.step);
@@ -103,18 +119,25 @@ export function puzzleById(id: string): Puzzle | undefined {
 
 /**
  * The 番外 boards sit in their own chunks (puzzles-extra.json up to normal-1055, then
- * puzzles-extra-2.json), so a player on level 1 only waits for the 50-board normal pack.
+ * puzzles-extra-2.json, and the rounds' new boards from normal-2056 in puzzles-extra-3.json), so a player on level 1 only waits for the 50-board normal pack.
  * Ids stay normal-201… in the normal pack's numbering.
  */
-const extraPacks = new Map<1 | 2, Puzzle[]>();
-const extraPending = new Map<1 | 2, Promise<Puzzle[]>>();
+type ExtraPart = 1 | 2 | 3;
+const extraPacks = new Map<ExtraPart, Puzzle[]>();
+const extraPending = new Map<ExtraPart, Promise<Puzzle[]>>();
 
-function loadExtraPack(part: 1 | 2): Promise<Puzzle[]> {
+function importExtra(part: ExtraPart) {
+  if (part === 1) return import("../data/puzzles-extra.json");
+  if (part === 2) return import("../data/puzzles-extra-2.json");
+  return import("../data/puzzles-extra-3.json");
+}
+
+function loadExtraPack(part: ExtraPart): Promise<Puzzle[]> {
   const cached = extraPacks.get(part);
   if (cached) return Promise.resolve(cached);
   const existing = extraPending.get(part);
   if (existing) return existing;
-  const job = (part === 1 ? import("../data/puzzles-extra.json") : import("../data/puzzles-extra-2.json")).then(
+  const job = importExtra(part).then(
     (module) => {
       const list = module.default as Puzzle[];
       extraPacks.set(part, list);
@@ -133,7 +156,7 @@ function loadExtraPack(part: 1 | 2): Promise<Puzzle[]> {
 /** The board behind a catalog entry, from whichever chunk holds it. */
 export async function loadPuzzle(meta: Pick<PuzzleMeta, "id" | "difficulty" | "level">): Promise<Puzzle | undefined> {
   const extra = meta.difficulty === "normal" && meta.level >= EXTRA_FROM;
-  const pack = extra ? await loadExtraPack(meta.level >= EXTRA2_FROM ? 2 : 1) : await loadPack(meta.difficulty);
+  const pack = extra ? await loadExtraPack(meta.level >= EXTRA3_FROM ? 3 : meta.level >= EXTRA2_FROM ? 2 : 1) : await loadPack(meta.difficulty);
   return pack.find((puzzle) => puzzle.id === meta.id);
 }
 

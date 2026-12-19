@@ -105,7 +105,7 @@ test("クリア後のおすすめから今日の1問へ移ると、ブラウザ�
   await home(page);
 });
 
-const PUZZLES = (["normal", "hard", "ultra", "extra", "extra-2"] as const).flatMap(
+const PUZZLES = (["normal", "hard", "ultra", "extra", "extra-2", "extra-3"] as const).flatMap(
   (pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[],
 );
 const ladder = (step: number) => PUZZLES.find((puzzle) => puzzle.id === LADDER[step])!;

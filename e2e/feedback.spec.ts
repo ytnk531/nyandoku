@@ -34,7 +34,7 @@ async function expectClearOnBoard(page: Page) {
   expect(intersects(bar!, next!)).toBe(false);
 }
 
-const puzzles = (["normal", "hard", "ultra", "extra", "extra-2"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
+const puzzles = (["normal", "hard", "ultra", "extra", "extra-2", "extra-3"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
 
 test("評価は残り、飛ばすと記録せず、次へは画面の中にある", async ({ page }) => {
   const first = puzzles.find((puzzle) => puzzle.id === "normal-1");

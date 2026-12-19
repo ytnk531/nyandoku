@@ -25,6 +25,9 @@ export const EXTRA_FROM = 201;
  */
 export const EXTRA2_FROM = 1056;
 
+/** The boards made for the rounds of レベル1001〜2000 (loops.ts) are a third chunk, puzzles-extra-3.json. */
+export const EXTRA3_FROM = 2056;
+
 /**
  * What players see is how hard a chapter is, never the technique it is built around: a name
  * like 「数え上げ」 next to the level tells the player how to solve it (the player, 2026-12-07).
@@ -46,7 +49,7 @@ export const CHAPTER_NOTE: Record<Chapter, string> = {
   attack: "8×8から。ひと工夫いる盤",
   pair: "じっくり考える盤",
   group: "いちばん手ごわい盤",
-  extra: "中級の手ごたえを、もっと",
+  extra: "中級の手ごたえを、もっと。1001からは20問の巡",
 };
 
 export function chapterNumber(chapter: Chapter): number {

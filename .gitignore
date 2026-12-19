@@ -36,3 +36,4 @@ blob-report
 .polish-build/
 .random-build/
 .extra-build/
+.loops-build/

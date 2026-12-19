@@ -5,7 +5,9 @@ import extraPack from "../src/data/puzzles-extra.json";
 import normalPack from "../src/data/puzzles-normal.json";
 import hardPack from "../src/data/puzzles-hard.json";
 import ultraPack from "../src/data/puzzles-ultra.json";
-import { extraEntry } from "../src/game/extra-index.ts";
+import { EXTRA2_FROM, EXTRA3_FROM } from "../src/game/chapters.ts";
+import { EXTRA_ENTRIES, extraEntry } from "../src/game/extra-index.ts";
+import { LOOP_FIRST_STEP, loopIds, ROUND_LENGTH, ROUND_SLOTS, ROUNDS, roundOf } from "../src/game/loops.ts";
 import { EXTRA_FROM, OFF_LADDER, orderLadder } from "../src/game/ladder-order.ts";
 import { CATALOG, CHAPTERS, LADDER, LADDER_METAS, loadPuzzle, metasForChapter, nextMeta, openLevelCount } from "../src/game/catalog.ts";
 import type { Difficulty, Puzzle } from "../src/game/types.ts";
@@ -13,13 +15,19 @@ import { canOpen, continueTarget, openSteps, opensOnClear, progressFor } from ".
 import { emptySave, isCleared, planLoad, recordClear, type SaveFile } from "../src/storage.ts";
 
 const now = "2026-12-06T12:00:00.000Z";
+/** レベル1001〜2000 as laid out 2026-12-19 (loops.ts): count, first, last and a digest of the ids. */
+const ROUND_ORDER = [1000, "normal-2056", "normal-2555", -1333213922];
 const KEYS = { current: "save", legacy: "old" };
 const hashOf = (id: string) => CATALOG.find((meta) => meta.id === id)!.hash;
 const stepOf = (id: string) => CATALOG.find((meta) => meta.id === id)!.step;
 
 describe("ladder", () => {
   it("places every puzzle but the ones taken off exactly once, numbered 1..N", () => {
-    const on = CATALOG.filter((meta) => !OFF_LADDER.has(meta.id));
+    // The rounds of レベル1001〜 (loops.ts) keep the most fun of normal-1056…2055; the rest are off too.
+    const rounds = new Set(loopIds(EXTRA_ENTRIES) ?? []);
+    const leftOut = (meta: (typeof CATALOG)[number]) => meta.level >= EXTRA2_FROM && meta.level < EXTRA3_FROM && !rounds.has(meta.id);
+    const on = CATALOG.filter((meta) => !OFF_LADDER.has(meta.id) && !leftOut(meta));
+    for (const meta of CATALOG.filter(leftOut)) expect(meta.step).toBe(0);
     expect(LADDER.length).toBe(on.length);
     expect(new Set(LADDER.map((entry) => entry.id)).size).toBe(on.length);
     expect(LADDER_METAS.map((meta) => meta.step)).toEqual(on.map((_, index) => index + 1));
@@ -55,14 +63,16 @@ describe("ladder", () => {
     const extra = metasForChapter("extra");
     const extraDifficulty = (id: string) => extraEntry(id)!.difficulty;
     expect(extra.length).toBeGreaterThan(0);
-    expect(extra.map((meta) => meta.level)).toEqual(extra.map((_, i) => EXTRA_FROM + i));
+    // Up to レベル1000 in id order; the rounds after it are checked below.
+    const plain = extra.filter((meta) => meta.step < LOOP_FIRST_STEP);
+    expect(plain.map((meta) => meta.level)).toEqual(plain.map((_, i) => EXTRA_FROM + i));
     for (const meta of extra) {
       expect(meta.difficulty).toBe("normal");
       expect(meta.level).toBeGreaterThanOrEqual(EXTRA_FROM);
       expect(scores[meta.id]).toBeUndefined();
     }
     const pair = metasForChapter("pair").map((meta) => scores[meta.id]!.difficulty);
-    for (const meta of extra) {
+    for (const meta of extra.filter((one) => one.level < EXTRA3_FROM)) {
       expect(extraDifficulty(meta.id)).toBeGreaterThanOrEqual(Math.min(...pair));
       expect(extraDifficulty(meta.id)).toBeLessThanOrEqual(Math.max(...pair));
     }
@@ -71,13 +81,68 @@ describe("ladder", () => {
     expect(LADDER_METAS.filter((meta) => meta.chapter !== "extra").every((meta) => meta.level < EXTRA_FROM || meta.difficulty !== "normal")).toBe(true);
   });
 
+  it("lays レベル1001〜2000 out as 50 rounds of 20, each in the same rhythm", () => {
+    const rounds = LADDER_METAS.filter((meta) => meta.step >= LOOP_FIRST_STEP);
+    expect(rounds).toHaveLength(ROUNDS * ROUND_LENGTH);
+    expect(rounds.at(-1)!.step).toBe(2000);
+    rounds.forEach((meta, index) => {
+      const place = roundOf(meta.step)!;
+      expect(place.round).toBe(Math.floor(index / ROUND_LENGTH) + 1);
+      const slot = ROUND_SLOTS[place.slot - 1];
+      if (slot === "old") expect(meta.level >= EXTRA2_FROM && meta.level < EXTRA3_FROM).toBe(true);
+      else expect(meta.level).toBeGreaterThanOrEqual(EXTRA3_FROM);
+      if (slot === "warmup") expect(meta.size).toBe(8);
+      if (slot === "pair11" || slot === "group11" || slot === "boss") expect(meta.size).toBe(11);
+      if (slot === "group10") expect(meta.size).toBe(10);
+    });
+    // Every round closes with an 11×11 大物 and has an 11×11 board before it.
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const sizes = rounds.slice((round - 1) * ROUND_LENGTH, round * ROUND_LENGTH).map((meta) => meta.size);
+      expect(sizes.filter((size) => size === 11).length).toBeGreaterThanOrEqual(3);
+    }
+    expect(roundOf(LOOP_FIRST_STEP - 1)).toBeNull();
+    expect(roundOf(2000)).toEqual({ round: 50, slot: 20, boss: true });
+  });
+
+  it("keeps a player's clears in the rounds when the order changes", () => {
+    // Clears are kept by board, so a board cleared before the rounds is still cleared wherever it went.
+    const boardInRound = LADDER_METAS.find((meta) => meta.step === LOOP_FIRST_STEP + 2)!;
+    const leftOut = CATALOG.find((meta) => meta.level >= EXTRA2_FROM && meta.level < EXTRA3_FROM && meta.step === 0)!;
+    const save = emptySave(now);
+    recordClear(save, boardInRound.id, 1000, 0, 0, now);
+    recordClear(save, leftOut.id, 1000, 0, 0, now);
+    expect(isCleared(save, boardInRound.id)).toBe(true);
+    expect(isCleared(save, leftOut.id)).toBe(true);
+    expect(canOpen(save, boardInRound)).toBe(true);
+  });
+
+  it("still finishes a 番外 board the rounds left out, when it was half done", () => {
+    const leftOut = CATALOG.find((meta) => meta.level >= EXTRA2_FROM && meta.level < EXTRA3_FROM && meta.step === 0)!;
+    expect(leftOut.chapter).toBe("extra");
+    const save = emptySave(now);
+    for (const meta of LADDER_METAS.slice(0, 20)) recordClear(save, meta.id, 1000, 0, 0, now);
+    save.lastPuzzleId = leftOut.id;
+    expect(continueTarget(save)?.meta.id).not.toBe(leftOut.id);
+    save.games[leftOut.id] = { cells: [], moves: 0, elapsedMs: 0 } as unknown as SaveFile["games"][string];
+    expect(continueTarget(save)?.meta.id).toBe(leftOut.id);
+  });
+
+  it("keeps the rounds' order fixed (a change would move levels players have open)", () => {
+    const ids = loopIds(EXTRA_ENTRIES)!;
+    let hash = 0;
+    for (const char of ids.join(",")) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+    expect([ids.length, ids[0], ids.at(-1), hash]).toEqual(ROUND_ORDER);
+  });
+
   // Ordering traces every board in 8 orientations (stableSearchTime): do it once.
   let ordered: ReturnType<typeof orderLadder> | null = null;
   const ladderRows = () => (ordered ??= orderLadder([...normalPack, ...extraPack, ...extraPack2, ...hardPack, ...ultraPack] as Puzzle[]));
 
   it("is up to date with the packs (rerun scripts/build-ladder.ts after a pack rebuild)", { timeout: 90_000 }, () => {
-    const rows = ladderRows();
-    expect(rows.map(({ id, chapter }) => ({ id, chapter }))).toEqual(LADDER);
+    const rows = ladderRows().map(({ id, chapter }) => ({ id, chapter }));
+    // 番外 is in level order up to レベル1000; the rounds after it are laid out by loops.ts.
+    const plain = LOOP_FIRST_STEP - 1;
+    expect(rows.slice(0, plain)).toEqual(LADDER.slice(0, plain));
   });
 
   it("starts each chapter with the puzzles that take the least searching", { timeout: 90_000 }, () => {

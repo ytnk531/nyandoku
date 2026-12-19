@@ -8,7 +8,9 @@ import { LADDER } from "../src/game/catalog.ts";
 import { regionsAreConnected } from "../src/game/generate.ts";
 import { scorePuzzle, type Scores } from "../src/game/evaluate.ts";
 import { EXTRA_SPEC, HUMAN_FUN_MIN, scoreHuman, specFor, specGap } from "../src/game/human-score.ts";
-import { EXTRA2_FROM } from "../src/game/chapters.ts";
+import { EXTRA2_FROM, EXTRA3_FROM } from "../src/game/chapters.ts";
+import { LOOP_FIRST_STEP, ROUND_SLOTS, roundOf } from "../src/game/loops.ts";
+import { judge } from "./gen/loop-kinds.ts";
 import { EXTRA_FROM, isExtra } from "../src/game/ladder-order.ts";
 import { orderProblems, substanceBands } from "../src/game/order.ts";
 import { QUOTAS } from "../src/game/quotas.ts";
@@ -24,7 +26,7 @@ type Row = { puzzle: Puzzle; scores: Scores; human: ReturnType<typeof scoreHuman
 const packs = (["normal", "hard", "ultra"] as const).map((difficulty) => {
   const read = (name: string) => JSON.parse(readFileSync(resolve(root, `src/data/puzzles-${name}.json`), "utf8")) as Puzzle[];
   // 番外 boards (puzzles-extra.json) are normal-201… and checked with the normal pack.
-  const puzzles = difficulty === "normal" ? [...read("normal"), ...read("extra"), ...read("extra-2")] : read(difficulty);
+  const puzzles = difficulty === "normal" ? [...read("normal"), ...read("extra"), ...read("extra-2"), ...read("extra-3")] : read(difficulty);
   // Difficulty and fun come from the human-order solver. Substance and tier stay from deduce.ts.
   return puzzles.map((puzzle) => {
     const old = scorePuzzle(puzzle);
@@ -40,7 +42,8 @@ for (const rows of packs) {
   const difficulty = rows[0]?.puzzle.difficulty ?? "normal";
   for (const row of rows) {
     if (!row.human.solved) problems.push(`${row.puzzle.id}: the human-order solver does not finish`);
-    const spec = specFor(row.puzzle.difficulty, row.puzzle.level);
+    // The rounds' new boards (normal-2056…) are checked by their kind below (scripts/gen/loop-kinds.ts).
+    const spec = row.puzzle.difficulty === "normal" && row.puzzle.level >= EXTRA3_FROM ? null : specFor(row.puzzle.difficulty, row.puzzle.level);
     if (spec) {
       if (specGap(row.human, spec) !== 0) problems.push(`${row.puzzle.id}: needs ${spec.key} x${spec.minKeyMoves}, has ${row.human.key} x${row.human.keyMoves}, climaxes ${row.human.climaxes}`);
       if (row.human.trials > 0) problems.push(`${row.puzzle.id}: needs a trial placement`);
@@ -70,9 +73,10 @@ if (extra.some((row) => !isExtra(row.puzzle))) problems.push("ladder: a board ou
 for (const problem of orderProblems(main)) problems.push(`ladder ${problem}`);
 console.log(`ladder bands ${substanceBands(main.map((row) => row.scores.difficulty)).join(",")}`);
 if (extra.length > 0) {
-  // Each batch of 100 (scripts/gen/build-extra.ts apply) climbs by itself.
+  // Up to レベル1000 each batch of 100 (scripts/gen/build-extra.ts apply) climbs by itself.
+  const plain = extra.slice(0, LOOP_FIRST_STEP - 1 - main.length);
   const batches = new Map<number, typeof extra>();
-  for (const row of extra) {
+  for (const row of plain) {
     // Batches of 100 from EXTRA_FROM, the last one before EXTRA2_FROM was 55; then 100s again.
     const level = row.puzzle.level;
     const batch = level >= EXTRA2_FROM ? 100 + Math.floor((level - EXTRA2_FROM) / 100) : Math.floor((level - EXTRA_FROM) / 100);
@@ -84,8 +88,26 @@ if (extra.length > 0) {
     const entry = extraEntry(row.puzzle.id);
     if (!entry || entry.difficulty !== row.human.difficulty || entry.fun !== row.human.fun) problems.push(`${row.puzzle.id}: extra-index.json says ${entry?.difficulty}/${entry?.fun}, the board scores ${row.human.difficulty}/${row.human.fun}`);
     if (entry && entry.hash !== row.puzzle.id && entry.hash !== shortHash(canonicalKey(row.puzzle))) problems.push(`${row.puzzle.id}: extra-index.json hash is not this board's`);
-    if (specGap(row.human, EXTRA_SPEC) !== 0) problems.push(`${row.puzzle.id}: 番外 needs count-2 x2 and a climax, has ${row.human.key} x${row.human.keyMoves}, climaxes ${row.human.climaxes}`);
+    if (row.puzzle.level < EXTRA3_FROM && specGap(row.human, EXTRA_SPEC) !== 0) problems.push(`${row.puzzle.id}: 番外 needs count-2 x2 and a climax, has ${row.human.key} x${row.human.keyMoves}, climaxes ${row.human.climaxes}`);
   }
+  // レベル1001〜 go round in 20-level rounds (src/game/loops.ts): every slot holds its kind of board,
+  // and the 大物 that close the rounds never get lighter from one round to the next.
+  const rounds = extra.slice(plain.length);
+  let lastBoss = 0;
+  rounds.forEach((row, index) => {
+    const place = roundOf(LOOP_FIRST_STEP + index);
+    const slot = place ? ROUND_SLOTS[place.slot - 1] : undefined;
+    if (!place || !slot) return problems.push(`${row.puzzle.id}: past the last round`);
+    if (slot === "old") {
+      if (row.puzzle.level < EXTRA2_FROM || row.puzzle.level >= EXTRA3_FROM) problems.push(`${row.puzzle.id}: round ${place.round} slot ${place.slot} wants a normal-1056…2055 board`);
+      return;
+    }
+    if (!judge(slot, row.puzzle)) problems.push(`${row.puzzle.id}: round ${place.round} slot ${place.slot} is not a ${slot} board`);
+    if (slot === "boss") {
+      if (row.human.search < lastBoss) problems.push(`${row.puzzle.id}: round ${place.round}'s 大物 is lighter than the one before`);
+      lastBoss = row.human.search;
+    }
+  });
   console.log(`番外 bands ${substanceBands(extra.map((row) => row.scores.difficulty)).join(",")}`);
 }
 

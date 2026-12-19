@@ -8,7 +8,7 @@ const intro = (JSON.parse(readFileSync(new URL("../src/data/ladder.json", import
   (entry) => entry.chapter === "intro",
 );
 const load = (id: string) =>
-  (["normal", "hard", "ultra", "extra", "extra-2"] as const)
+  (["normal", "hard", "ultra", "extra", "extra-2", "extra-3"] as const)
     .flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[])
     .find((puzzle) => puzzle.id === id)!;
 

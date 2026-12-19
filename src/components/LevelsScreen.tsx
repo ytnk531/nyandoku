@@ -1,7 +1,8 @@
-import { Check, Lock } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Check, Crown, Lock } from "lucide-react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { LevelSampler, SAMPLE_LEVELS } from "@nyandoku/level-sample";
 import { CHAPTER_LABEL, CHAPTER_NOTE, CHAPTER_SHORT, chapterNumber, type Chapter } from "../game/chapters.ts";
+import { ROUND_LENGTH, roundOf } from "../game/loops.ts";
 import { lockReason } from "../game/switch-target.ts";
 import { CHAPTERS, progressFor, saveRating } from "../progress.ts";
 import { ratingFor, stablePuzzleId, type RatingValue, type SaveFile } from "../storage.ts";
@@ -199,57 +200,77 @@ function LevelGrid({
             const cleared = clearedIds.has(level.id);
             const locked = isLocked(level);
             const rating = ratingOf?.(level.id) ?? null;
+            const round = roundOf(level.level);
             return (
-              <div key={level.id} className="flex flex-col gap-1">
-                <button
-                  type="button"
-                  data-testid={`level-${level.id}`}
-                  data-level={level.level}
-                  data-locked={locked ? "true" : "false"}
-                  aria-current={current ? "true" : undefined}
-                  className={`flex h-14 w-full items-center justify-center rounded-2xl font-black ${
-                    locked
-                      ? "bg-[#f6f1ee] text-[#6f5d55]"
-                      : current
-                        ? "bg-[#3d302c] text-white"
-                        : cleared
-                          ? "bg-[#e5f6ea] text-[#23735a] ring-1 ring-[#cfe9d7]"
-                          : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
-                  }`}
-                  onClick={() => onPick(level)}
-                >
-                  <span className="flex flex-col items-center leading-none">
-                    <span className="text-base">{level.level}</span>
-                    <span className="mt-1 flex items-center gap-0.5 text-[10px]" data-testid={`level-size-${level.id}`}>
-                      {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : cleared ? <Check data-testid="level-cleared-mark" className="h-2.5 w-2.5" strokeWidth={4} aria-hidden="true" /> : null}
-                      <span aria-hidden="true">
-                        {level.size}×{level.size}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="sr-only">
-                    {level.size}×{level.size}マス
-                  </span>
-                  {cleared ? <span className="sr-only">クリア済み</span> : null}
-                  {locked ? <span className="sr-only">ロック</span> : null}
-                </button>
-                {rating && onEditRating ? (
+              <Fragment key={level.id}>
+                {round?.slot === 1 ? <RoundHeader round={round.round} levels={levels} at={level.level} clearedIds={clearedIds} /> : null}
+                <div className="flex flex-col gap-1">
                   <button
                     type="button"
-                    data-testid={`rating-mark-${level.id}`}
-                    aria-label={`レベル${level.level}の評価「${rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}」を変える`}
-                    className="h-6 w-full truncate rounded-full bg-white px-1 text-[10px] font-black text-[#3d302c] ring-1 ring-[#f0e4dc]"
-                    onClick={() => onEditRating(level.id)}
+                    data-testid={`level-${level.id}`}
+                    data-level={level.level}
+                    data-locked={locked ? "true" : "false"}
+                    aria-current={current ? "true" : undefined}
+                    className={`flex h-14 w-full items-center justify-center rounded-2xl font-black ${
+                      locked
+                        ? "bg-[#f6f1ee] text-[#6f5d55]"
+                        : current
+                          ? "bg-[#3d302c] text-white"
+                          : cleared
+                            ? "bg-[#e5f6ea] text-[#23735a] ring-1 ring-[#cfe9d7]"
+                            : "bg-[#fff7f4] text-[#3d302c] ring-1 ring-[#f0e4dc]"
+                    }`}
+                    onClick={() => onPick(level)}
                   >
-                    {rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}
+                    <span className="flex flex-col items-center leading-none">
+                      <span className="text-base">{level.level}</span>
+                      <span className="mt-1 flex items-center gap-0.5 text-[10px]" data-testid={`level-size-${level.id}`}>
+                        {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : cleared ? <Check data-testid="level-cleared-mark" className="h-2.5 w-2.5" strokeWidth={4} aria-hidden="true" /> : null}
+                        {round?.boss ? <Crown data-testid="level-boss-mark" className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" /> : null}
+                        <span aria-hidden="true">
+                          {level.size}×{level.size}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="sr-only">
+                      {level.size}×{level.size}マス
+                    </span>
+                    {round?.boss ? <span className="sr-only">この巡の大物</span> : null}
+                    {cleared ? <span className="sr-only">クリア済み</span> : null}
+                    {locked ? <span className="sr-only">ロック</span> : null}
                   </button>
-                ) : null}
-              </div>
+                  {rating && onEditRating ? (
+                    <button
+                      type="button"
+                      data-testid={`rating-mark-${level.id}`}
+                      aria-label={`レベル${level.level}の評価「${rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}」を変える`}
+                      className="h-6 w-full truncate rounded-full bg-white px-1 text-[10px] font-black text-[#3d302c] ring-1 ring-[#f0e4dc]"
+                      onClick={() => onEditRating(level.id)}
+                    >
+                      {rating === "good" ? "GOOD" : rating === "bad" ? "BAD" : "ふつう"}
+                    </button>
+                  ) : null}
+                </div>
+              </Fragment>
             );
           })}
         </div>
       </div>
     </div>
+  );
+}
+
+/** レベル1001〜 go round in 20-level rounds (loops.ts): a full-width line opens each one. */
+function RoundHeader({ round, levels, at, clearedIds }: { round: number; levels: { id: string; level: number }[]; at: number; clearedIds: Set<string> }) {
+  const inRound = levels.filter((level) => level.level >= at && level.level < at + ROUND_LENGTH);
+  const cleared = inRound.filter((level) => clearedIds.has(level.id)).length;
+  return (
+    <h3 data-testid={`round-${round}`} className="col-span-5 mt-2 flex items-center justify-between gap-2 border-b border-[#eadfd8] px-1 pb-1 text-sm font-black text-[#6b4f45]">
+      <span>第{round}巡</span>
+      <span className="text-xs">
+        {cleared}/{inRound.length}
+      </span>
+    </h3>
   );
 }
 

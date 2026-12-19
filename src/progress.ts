@@ -67,7 +67,9 @@ export function canOpen(save: SaveFile, meta: PuzzleMeta): boolean {
 export function continueTarget(save: SaveFile): { meta: PuzzleMeta; fresh: boolean } | null {
   const last = save.lastPuzzleId ? metaById(save.lastPuzzleId) : undefined;
   // A puzzle taken off the ladder (step 0, catalog OFF_LADDER) is not resumed: go on up the ladder.
-  if (last && last.step > 0 && !isCleared(save, last.id) && canOpen(save, last)) return { meta: last, fresh: false };
+  // A 番外 board the rounds left out (loops.ts) is, while its board is half done: it was a level then.
+  const resumable = last && (last.step > 0 || (last.chapter === "extra" && save.games[last.id] !== undefined));
+  if (last && resumable && !isCleared(save, last.id) && canOpen(save, last)) return { meta: last, fresh: false };
   const open = openSteps(save);
   const cleared = clearedPuzzleIds(save);
   const playable = LADDER_METAS.filter((meta) => meta.step <= open && !cleared.has(meta.id));
