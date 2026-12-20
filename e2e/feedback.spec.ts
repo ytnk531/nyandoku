@@ -12,24 +12,18 @@ function intersects(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
-async function expectClearOnBoard(page: Page) {
+/** The result card, the rating and 次へ are all on screen, apart, in that order from the top. */
+async function expectClearLayout(page: Page) {
   const banner = await page.getByTestId("clear-banner").boundingBox();
-  const board = await page.getByTestId("board").boundingBox();
   const bar = await page.getByTestId("rating-row").boundingBox();
   const next = await page.getByTestId("next-level").boundingBox();
   const viewport = page.viewportSize();
-  expect(banner && board && bar && next && viewport).toBeTruthy();
-  const centerX = banner!.x + banner!.width / 2;
-  const centerY = banner!.y + banner!.height / 2;
-  expect(centerX).toBeGreaterThan(board!.x);
-  expect(centerX).toBeLessThan(board!.x + board!.width);
-  expect(centerY).toBeGreaterThan(board!.y);
-  expect(centerY).toBeLessThan(board!.y + board!.height);
+  expect(banner && bar && next && viewport).toBeTruthy();
   for (const box of [banner!, bar!, next!]) {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(viewport!.height + 1);
   }
-  expect(intersects(banner!, bar!)).toBe(false);
+  expect(banner!.y + banner!.height).toBeLessThanOrEqual(bar!.y);
   expect(intersects(banner!, next!)).toBe(false);
   expect(intersects(bar!, next!)).toBe(false);
 }
@@ -53,7 +47,7 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
   expect(box && viewport).toBeTruthy();
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
-  await expectClearOnBoard(page);
+  await expectClearLayout(page);
   await expect(page.getByTestId("clear-banner").locator("[data-testid=cat-sprite]")).toBeVisible();
   await page.screenshot({ path: artifactShot("clear-banner-pixel7.png") });
   await next.click();
@@ -72,7 +66,7 @@ test("評価は残り、飛ばすと記録せず、次へは画面の中にあ�
   await expect(page.getByTestId("next-level")).toBeVisible();
   const afterChips = await page.getByTestId("next-level").boundingBox();
   expect(afterChips!.y + afterChips!.height).toBeLessThanOrEqual(viewport!.height + 1);
-  await expectClearOnBoard(page);
+  await expectClearLayout(page);
   await page.waitForFunction(() => {
     const raw = localStorage.getItem("nyandoku-save-v3") ?? "";
     return raw.includes("spark") && raw.includes("ひらめいた");
@@ -102,7 +96,7 @@ test("360x640でも次へが画面の中にある", async ({ browser }) => {
   await expect(page.getByRole("heading", { name: levelTitle(puzzle!), exact: true })).toBeVisible();
   await placeSolution(page, puzzle!);
   await finishCelebration(page);
-  await expectClearOnBoard(page);
+  await expectClearLayout(page);
   await page.screenshot({ path: artifactShot("clear-banner-360.png") });
   await page.getByTestId("rate-good").click();
   await page.getByTestId("rate-text-toggle").click();
@@ -110,6 +104,6 @@ test("360x640でも次へが画面の中にある", async ({ browser }) => {
   const box = await next.boundingBox();
   expect(box).toBeTruthy();
   expect(box!.y + box!.height).toBeLessThanOrEqual(640);
-  await expectClearOnBoard(page);
+  await expectClearLayout(page);
   await context.close();
 });

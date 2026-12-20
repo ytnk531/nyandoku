@@ -60,7 +60,10 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       for (let node: Element | null = element; node && node !== document.documentElement; node = node.parentElement) {
         const style = getComputedStyle(node);
         const scrolls = (style.overflowY === "auto" || style.overflowY === "scroll") && node.scrollHeight > node.clientHeight;
-        if (style.overflowY !== "visible" && !scrolls) clip = intersect(clip, node.getBoundingClientRect());
+        // Text in a box that scrolls up and down can be scrolled into that box's view: boxes
+        // further out only cut the scroll box itself, which its own text and parts show.
+        if (scrolls) break;
+        if (style.overflowY !== "visible") clip = intersect(clip, node.getBoundingClientRect());
       }
       return clip;
     };

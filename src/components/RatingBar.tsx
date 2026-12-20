@@ -62,15 +62,15 @@ export function RatingBar({ value, reasons, text, onRate, onReasons, onText }: R
 
   return (
     <div data-testid="rating-row" className="w-full">
-      <div className="flex items-center gap-1">
-        <p className="shrink-0 text-[11px] font-black text-[#3d302c]">この問題どうだった？</p>
+      <p className="text-center text-[13px] font-black text-[#3d302c]">この問題どうだった？</p>
+      <div className="mt-1.5 flex items-center gap-2">
         {CHOICES.map((choice) => (
           <button
             key={choice.id}
             type="button"
             data-testid={choice.testId}
             aria-pressed={value === choice.id}
-            className={`h-8 min-w-0 flex-1 rounded-full text-[11px] font-black ${value === choice.id ? "bg-[#3d302c] text-white" : "bg-white text-[#3d302c] ring-1 ring-[#e7dacf]"}`}
+            className={`h-11 min-w-0 flex-1 rounded-full text-sm font-black ${value === choice.id ? "bg-[#3d302c] text-white" : "bg-white text-[#3d302c] ring-1 ring-[#e7dacf]"}`}
             onClick={() => onRate(choice.id)}
           >
             {choice.label}
@@ -78,20 +78,20 @@ export function RatingBar({ value, reasons, text, onRate, onReasons, onText }: R
         ))}
       </div>
       {value ? (
-        <div className="mt-1 flex flex-wrap items-center gap-1">
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
           {REASONS[value].map((reason) => (
             <button
               key={reason.id}
               type="button"
               data-testid={`reason-${reason.id}`}
               aria-pressed={draftReasons.includes(reason.id)}
-              className={`h-7 rounded-full px-2 text-[10px] font-black ${draftReasons.includes(reason.id) ? "bg-[#e5f6ea] text-[#1f7a52]" : "bg-white text-[#7a635c] ring-1 ring-[#e7dacf]"}`}
+              className={`h-9 rounded-full px-3 text-xs font-black ${draftReasons.includes(reason.id) ? "bg-[#e5f6ea] text-[#1f7a52]" : "bg-white text-[#7a635c] ring-1 ring-[#e7dacf]"}`}
               onClick={() => toggle(reason.id)}
             >
               {reason.label}
             </button>
           ))}
-          <button type="button" data-testid="rate-text-toggle" aria-expanded={textOpen} className="h-7 px-1 text-[10px] font-black text-[#7a635c] underline" onClick={() => setTextOpen((open) => !open)}>
+          <button type="button" data-testid="rate-text-toggle" aria-expanded={textOpen} className="h-9 px-1 text-xs font-black text-[#7a635c] underline" onClick={() => setTextOpen((open) => !open)}>
             ひとこと書く
           </button>
         </div>
@@ -103,7 +103,7 @@ export function RatingBar({ value, reasons, text, onRate, onReasons, onText }: R
           value={draftText}
           maxLength={200}
           placeholder="任意です"
-          className="mt-1 h-8 w-full rounded-full bg-white px-3 text-xs font-bold text-[#3d302c] ring-1 ring-[#e7dacf] outline-none focus:ring-2 focus:ring-[#8d5e4a]"
+          className="mt-2 h-10 w-full rounded-full bg-white px-4 text-sm font-bold text-[#3d302c] ring-1 ring-[#e7dacf] outline-none focus:ring-2 focus:ring-[#8d5e4a]"
           onChange={(event) => {
             const next = event.target.value.slice(0, 200);
             setDraftText(next);

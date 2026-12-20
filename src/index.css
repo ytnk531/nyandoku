@@ -158,19 +158,6 @@ img {
   animation: clear-pop 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.board-stage {
-  container-type: size;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.board-fit {
-  position: relative;
-  width: min(100cqw, 100cqh);
-  height: min(100cqw, 100cqh);
-}
-
 .clear-banner {
   animation: clear-banner 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

@@ -81,6 +81,7 @@ import extraBatch19Note from "../../docs/release-notes/2026-12-17-extra-19.json"
 import replayNote from "../../docs/release-notes/2026-12-19-replay.json" with { type: "json" };
 import roundsNote from "../../docs/release-notes/2026-12-19-rounds.json" with { type: "json" };
 import roundsAllNote from "../../docs/release-notes/2026-12-20-rounds-all.json" with { type: "json" };
+import clearScreenNote from "../../docs/release-notes/2026-12-20-clear-screen.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -172,6 +173,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   replayNote,
   roundsNote,
   roundsAllNote,
+  clearScreenNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

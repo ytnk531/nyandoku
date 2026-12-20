@@ -16,9 +16,10 @@ import { DOUBLE_TAP_MS, livesIn, mistakesIn, settleTap, STARTING_LIVES, tapResul
 import { conflictStatus, evaluateBoard, formatTime, placedCats } from "../game/rules.ts";
 import type { CellUser, Puzzle } from "../game/types.ts";
 import { STORAGE_KEY } from "../env.ts";
-import { bestTime, clearedPuzzleIds, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, stallOf, updateSave, type Change, type SaveFile } from "../storage.ts";
+import { bestTime, clearedPuzzleIds, freshUser, hasChapterBonus, isCleared, loadSave, pruneFinishedHistory, ratingFor, recordFor, stablePuzzleId, stallOf, updateSave, type Change, type GameRecord, type SaveFile } from "../storage.ts";
 import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openSteps, opensOnClear, playRef, saveRating } from "../progress.ts";
 import { ResetConfirm } from "./ResetConfirm.tsx";
+import { paintFor } from "../game/palette.ts";
 import { Board } from "./Board.tsx";
 import { CatFace, Niboshi } from "./CatFace.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
@@ -70,7 +71,12 @@ type Drag = {
 };
 
 export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp, backLabel, onBack, onLevels, onNext, onDaily, onClear, onRated, onOpenSettings }: GameScreenProps) {
-  const initial = recordFor(save, puzzle);
+  // A clear is an event (the move that completes the board), not a state of the board. A board
+  // that was solved and recorded before opens blank: nothing was cleared on this visit, so the
+  // clear screen has nothing to show. A solved board whose clear never reached the save (it
+  // should not happen) stays as it is and is recorded once on open.
+  const [opening] = useState(() => openingRecord(save, puzzle, dailyProp, randomProp));
+  const initial = opening.record;
   // Fixed when the board opens: the clear itself changes what the parent would pass.
   const [daily] = useState(dailyProp);
   const [random] = useState(randomProp);
@@ -132,19 +138,24 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   // (a replay on the same screen after 最初から compares with the clear before it). Undefined
   // until solved; null when there was none (a first clear) or for today's puzzle.
   const [bestBefore, setBestBefore] = useState<number | null | undefined>(undefined);
-  const [cheerFor, setCheerFor] = useState<string | null>(null);
-  const [bannerOpen, setBannerOpen] = useState(false);
+  /**
+   * play → (the cat that completes the board) → cheer → (the celebration ends or is skipped) → result.
+   * Only event handlers move it: a tap that places the last cat (finish), もう一度遊ぶ / reset (back
+   * to play), a board taken over from another tab. Never the board's state at render time.
+   */
+  const [phase, setPhaseState] = useState<"play" | "cheer" | "result">(opening.recover ? "result" : "play");
+  const phaseRef = useRef(phase);
+  const setPhase = (next: "play" | "cheer" | "result") => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  };
   const boardRef = useRef<HTMLDivElement>(null);
-  const dockRef = useRef<HTMLDivElement>(null);
-  const [dockHeight, setDockHeight] = useState(0);
   const drag = useRef<Drag | null>(null);
   const userRef = useRef(user);
   const livesRef = useRef(lives);
   const pendingTap = useRef<{ index: number; before: CellUser; at: number; timer: number } | null>(null);
-  const won = useRef(false);
 
   const reduced = useReducedMotion();
-  const seenUnsolved = useRef(false);
   const shown = elapsedMs + (runningSince ? Math.max(0, now - runningSince) : 0);
   const cats = placedCats(puzzle, user);
   const report = evaluateBoard(puzzle, cats);
@@ -166,35 +177,10 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   longestStall.current = rightCats > progress.count ? Math.max(progress.longest, shown - progress.at) : progress.longest;
   const conflictSet = new Set(report.conflictCells);
   const live = useRef({ user, history, elapsedMs, runningSince, hintsUsed, mistakes, lives, stall: { since: progress.at, longest: progress.longest } });
-  if (!report.solved) seenUnsolved.current = true;
-  if (!report.solved) {
-    if (cheerFor !== null) setCheerFor(null);
-  } else if (seenUnsolved.current && cheerFor !== puzzle.id && cheerFor !== `done:${puzzle.id}`) {
-    setCheerFor(puzzle.id);
-  }
-  const playing = cheerFor === puzzle.id;
-  const solvedLatch = useRef(false);
-  if (!report.solved) solvedLatch.current = false;
-  else if (!solvedLatch.current) {
-    solvedLatch.current = true;
-    if (!bannerOpen) setBannerOpen(true);
-  }
+  const playing = phase === "cheer";
+  /** The game has ended in a clear on this visit: the board takes no more moves. */
+  const finished = phase !== "play";
 
-  useLayoutEffect(() => {
-    const node = dockRef.current;
-    if (!node) {
-      setDockHeight(0);
-      return;
-    }
-    const measure = () => {
-      const height = Math.ceil(node.getBoundingClientRect().height);
-      setDockHeight((current) => (current === height ? current : height));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  });
   const life = useCatLife({
     size: puzzle.size,
     given: puzzle.givens,
@@ -209,7 +195,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     sound: save.settings.sound,
     vibrate: save.settings.vibrate,
     reduced,
-    onDone: () => setCheerFor(`done:${puzzle.id}`),
+    onDone: () => setPhase("result"),
   });
   const smiled = new Set(playing ? order.filter((_, index) => cheer.elapsed >= (marks.hops[index] ?? 0)) : []);
   const hopping = new Set(
@@ -382,6 +368,9 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
       setElapsedMs(record.elapsedMs);
       setRunningSince(running);
       setHint(null);
+      // The other tab cleared it (and recorded the clear), or started it again: follow without a celebration here.
+      const solvedThere = evaluateBoard(puzzle, placedCats(puzzle, record.user)).solved;
+      if (solvedThere !== (phaseRef.current !== "play")) setPhase(solvedThere ? "result" : "play");
       setStatus("別の画面で進めた盤面に合わせました。");
       return true;
     };
@@ -402,30 +391,42 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puzzle]);
 
-  useEffect(() => {
-    if (!report.solved) {
-      won.current = false;
-      return;
-    }
-    if (won.current) return;
-    won.current = true;
+  /**
+   * The clear, called from the tap that placed the last right cat (settle). It stops the clock,
+   * records the clear and writes the play log once, then starts the celebration. Undo and redo
+   * cannot complete a board: a solved board ends play, so no state before or after a move in the
+   * history was solved.
+   */
+  function finish(cheer: boolean) {
+    if (phaseRef.current !== "play") return;
+    setPhase(cheer ? "cheer" : "result");
     const frozen = fold(live.current).elapsedMs;
+    live.current = { ...live.current, elapsedMs: frozen, runningSince: null };
     setRunningSince(null);
     setElapsedMs(frozen);
-    const opened = offLadder ? 0 : opensOnClear(save, puzzle.id);
+    const opened = offLadder || wasCleared ? 0 : opensOnClear(save, puzzle.id);
     setBestBefore(offLadder ? null : bestTime(save, puzzle.id));
     setStatus(
       daily
         ? "今日の1問をクリアしました。また明日も新しい1問が待っています。"
         : random
         ? "クリアしました。"
-        : !wasCleared && opened > 0
+        : opened > 0
         ? `クリアしました。新たに${opened}個のレベルが解放されました。`
         : "クリアしました。準備ができたら次のレベルへ進みましょう。",
     );
     logPlay(playRef(puzzle), "w", Math.round(longestStall.current), frozen);
     onClear(frozen, live.current.hintsUsed, live.current.mistakes);
-  }, [puzzle, onClear, puzzle.id, report.solved, save.progress.cleared, wasCleared]);
+  }
+
+  // A solved board whose clear is not in the save: record it once (see openingRecord).
+  useEffect(() => {
+    if (!opening.recover) return;
+    phaseRef.current = "play";
+    finish(false);
+    // Once, on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The clock stops while the game is out of sight (another app, a locked phone) and goes on
   // when it comes back, so a puzzle left overnight does not get a clear time of hours.
@@ -433,7 +434,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
-        if (!live.current.runningSince || won.current) return;
+        if (!live.current.runningSince || phaseRef.current !== "play") return;
         const elapsed = fold(live.current).elapsedMs;
         pausedByHide.current = true;
         live.current = { ...live.current, elapsedMs: elapsed, runningSince: null };
@@ -441,7 +442,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
         setRunningSince(null);
       } else if (pausedByHide.current) {
         pausedByHide.current = false;
-        if (!won.current) setRunningSince((current) => current ?? Date.now());
+        if (phaseRef.current === "play") setRunningSince((current) => current ?? Date.now());
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
@@ -530,8 +531,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     }
     if (applied.cell === "cat") {
       primeCheerAudio();
-      life.noticeCat(index, placedCats(puzzle, userRef.current));
+      const placed = placedCats(puzzle, userRef.current);
+      life.noticeCat(index, placed);
       if (extras.length > 0) life.noticeMarks(extras.map((item) => item.index));
+      // The one move that can complete the board.
+      if (!applied.lostLife && evaluateBoard(puzzle, placed).solved) finish(true);
     } else if (applied.cell === "mark") {
       life.noticeMarks([index]);
       if (taps === 1) noticeMarkAha(prior, [index], DOUBLE_TAP_MS);
@@ -579,7 +583,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
 
   function tapCell(index: number, pointer = false) {
     setLateMark(null);
-    if (report.solved || livesRef.current <= 0) return;
+    if (phaseRef.current !== "play" || livesRef.current <= 0) return;
     if (puzzle.givens.includes(index)) {
       setStatus("固定ネコは動かせません。");
       return;
@@ -608,7 +612,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
       tapCell(index);
       return;
     }
-    if (report.solved || livesRef.current <= 0) return;
+    if (phaseRef.current !== "play" || livesRef.current <= 0) return;
     if (puzzle.givens.includes(index)) {
       setStatus("固定ネコは動かせません。");
       return;
@@ -618,7 +622,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   }
 
   function canPaint(index: number, mode: StrokeMode): boolean {
-    if (report.solved || puzzle.givens.includes(index)) return false;
+    if (phaseRef.current !== "play" || puzzle.givens.includes(index)) return false;
     const cell = userRef.current[index] ?? "empty";
     return mode === "erase" ? cell === "mark" : cell !== "cat";
   }
@@ -626,10 +630,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!boardRef.current || (event.pointerType === "mouse" && event.button !== 0)) return;
     if (livesRef.current <= 0) return;
-    if (report.solved) {
-      if (bannerOpen) setBannerOpen(false);
-      return;
-    }
+    if (phaseRef.current !== "play") return;
     const index = cellIndexFromPoint(boardRef.current, event.clientX, event.clientY);
     if (index === null) return;
     try {
@@ -717,6 +718,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
 
   undoRef.current = undo;
   function undo() {
+    if (phaseRef.current !== "play") return;
     if (livesRef.current <= 0) {
       setStatus("ゲームオーバーです。");
       return;
@@ -745,6 +747,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
 
   redoRef.current = redo;
   function redo() {
+    if (phaseRef.current !== "play") return;
     if (livesRef.current <= 0) {
       setStatus("ゲームオーバーです。");
       return;
@@ -773,7 +776,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
       setStatus("ゲームオーバーです。");
       return;
     }
-    if (report.solved) {
+    if (phaseRef.current !== "play") {
       setStatus("ボードはクリア済みです。");
       return;
     }
@@ -842,7 +845,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     ahaCovered.current = new Set();
     setShakeIndex(null);
     setHint(null);
-    won.current = false;
+    setPhase("play");
     life.touch();
     setStatus(puzzle.givens.length > 0 ? "ボードをリセットしました。固定ネコはそのままです。" : "ボードをリセットしました。今回は固定ネコがありません。");
   }
@@ -855,15 +858,14 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     setWasCleared(isCleared(latest, puzzle.id));
     setHadChapterBonus(chapterBonusIn(latest));
     setBestBefore(undefined);
-    setBannerOpen(false);
     reset();
     setStatus("もう一度、最初から。クリアの記録はそのまま残ります。");
   }
 
-  const newly = report.solved && !wasCleared && !offLadder ? opensOnClear(save, puzzle.id) : 0;
+  const newly = finished && !wasCleared && !offLadder ? opensOnClear(save, puzzle.id) : 0;
   const upcoming = offLadder ? undefined : nextMeta(puzzle.id);
-  const toUnlock = report.solved && !offLadder ? clearsToNextUnlock(save) : null;
-  const standing = report.solved && !offLadder ? chapterStanding(save, puzzle.id) : null;
+  const toUnlock = finished && !offLadder ? clearsToNextUnlock(save) : null;
+  const standing = finished && !offLadder ? chapterStanding(save, puzzle.id) : null;
   const chapterLine =
     standing === null
       ? null
@@ -879,24 +881,21 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
         : standing.left <= CHAPTER_COUNTDOWN
           ? `あと${standing.left}面で、第${chapterNumber(standing.chapter)}章「${CHAPTER_LABEL[standing.chapter]}」をすべてクリアです。`
           : null;
-  const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, report.solved ? puzzle.id : null) || isCleared(save, upcoming.id)));
+  const upcomingOpen = Boolean(upcoming && (upcoming.step <= openSteps(save, finished ? puzzle.id : null) || isCleared(save, upcoming.id)));
   // Cross-promote today's puzzle only when the clear screen has no nearer goal to show:
   // the next 10 levels are more than 3 clears away and no chapter end is in sight. Not during
   // the first 10 clears, when a new player should keep going up the ladder.
   const dailyPending =
-    report.solved && !offLadder && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
-  const gained = daily ? (report.solved ? daily.points : 0) : random ? (report.solved ? random.points : 0) : report.solved && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
+    finished && !offLadder && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
+  const gained = daily ? (finished ? daily.points : 0) : random ? (finished ? random.points : 0) : finished && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
   const over = lives <= 0;
-  // A quiet line above the dock's buttons (not a third button in their row, which big text cuts off).
+  const primary = "h-12 rounded-full bg-[#8d5e4a] px-3 text-base font-black text-white";
+  const secondary = "flex h-12 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-sm font-black whitespace-nowrap text-[#8d5e4a] ring-1 ring-[#eadfd8]";
+  // Between 一覧 and 次へ (the user's order): leave, play this one again, go on.
   const replayButton = (
-    <button
-      type="button"
-      data-testid="replay"
-      className="mx-auto flex min-h-6 items-center gap-1 text-center text-[11px] font-black leading-4 text-[#8d5e4a] underline underline-offset-2"
-      onClick={replay}
-    >
-      <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      もう一度遊ぶ（クリアの記録は残ります）
+    <button type="button" data-testid="replay" aria-label="もう一度遊ぶ（クリアの記録は残ります）" className={`${secondary} shrink-0`} onClick={replay}>
+      <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+      もう一度
     </button>
   );
   // How long a stall means stuck depends on how hard the next cat is to find from the right cats.
@@ -905,7 +904,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   // Right after ここから続ける the player has just run out of lives on this board: point at the
   // hint at once, until the next right cat or hint.
   const afterOver = continuedAt !== null && continuedAt === rightCats;
-  const stuck = !report.solved && !over && hintView === null && (afterOver || (runningSince !== null && shown - progress.at > nudgeAfter));
+  const stuck = !finished && !over && hintView === null && (afterOver || (runningSince !== null && shown - progress.at > nudgeAfter));
   useEffect(() => {
     if (!stuck) return;
     logPlay(playRef(puzzle), "n");
@@ -914,12 +913,15 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stuck, puzzle]);
   const currentRating = ratingFor(save, puzzle.id);
-  const showBanner = report.solved && !playing && bannerOpen;
-  const showClear = report.solved && !playing;
+  const showClear = finished && !playing;
   // A phone on its side has too little height for the board, the clear card and the dock
   // stacked: the dock moves to the right and the lives row steps aside.
   const shortLandscape = useMatchMedia(SIDE_DOCK_QUERY);
   const sideDock = shortLandscape && showClear;
+  // In the side dock (a phone on its side) the buttons stand in a column: full width, not growing.
+  // In a row, the main button takes the room left; on a very narrow screen or at large text it
+  // drops to a line of its own instead of squeezing its words.
+  const grow = sideDock ? "w-full" : "min-w-0 flex-[1_0_6.5rem]";
   // While playing on such a screen, the lives and the 戻す・ヒント・リセット buttons stand in a column
   // on the right, so the board gets the height instead of running below the fold.
   const sideTools = shortLandscape && !showClear;
@@ -930,8 +932,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   useEffect(() => {
     // Remember at the moment of the last move: the celebration may take focus before the
     // clear screen shows.
-    if (report.solved || over) endedFromBoard.current = Boolean(boardRef.current?.contains(document.activeElement));
-  }, [report.solved, over]);
+    if (finished || over) endedFromBoard.current = Boolean(boardRef.current?.contains(document.activeElement));
+  }, [finished, over]);
   useEffect(() => {
     if (!showClear && !over) return;
     if (!endedFromBoard.current) return;
@@ -970,8 +972,101 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   }, [showClear, puzzle.id, sideTools]);
 
 
+  const showChapterGoal = Boolean(chapterLine) && (newly === 0 || standing?.left === 0);
+  const showNextUnlock = !offLadder && newly === 0 && toUnlock !== null && !chapterLine && !dailyPending;
+  const showLocked = !upcomingOpen && !offLadder;
+  const hasNotes = showChapterGoal || newly > 0 || (dailyPending && Boolean(onDaily)) || showNextUnlock || showLocked || Boolean(daily);
+  // After the celebration the board gives way to one page about this clear: the result card (a
+  // small picture of the solved board, time, points), what the clear opened, and the rating.
+  // The buttons stay in the dock at the bottom.
+  const resultView = (
+    <section data-testid="win-screen" className="mx-auto mt-4 flex w-full max-w-[28rem] flex-col gap-3 pb-3">
+      <div data-testid="clear-banner" className="clear-banner rounded-[24px] bg-[#fffdf8] p-4 shadow-[0_10px_28px_rgba(61,48,44,0.10)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <SolvedThumb puzzle={puzzle} user={user} />
+          <div className="min-w-[12rem] flex-1">
+            <div className="flex items-center gap-1.5">
+              <CatFace mood="smile" className="h-11 w-11 shrink-0" sizes="44px" />
+              <h2 className="text-3xl font-black leading-none whitespace-nowrap">クリア！</h2>
+            </div>
+            <p className="mt-2 text-sm font-black text-[#8d5e4a]" data-testid="clear-time">
+              クリアタイム {formatTime(shown)}
+            </p>
+            <BestLine before={bestBefore} now={shown} />
+            {ahaCount > 0 ? (
+              <p className="mt-0.5 text-xs font-black text-[#96610f]" data-testid="clear-aha">
+                ひらめき {ahaCount}回
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {gained > 0 ? (
+          <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-[#eadfd8] pt-2">
+            <span className="text-xs font-bold text-[#6f5a52]">ポイント</span>
+            <span className="text-3xl font-black text-[#b84f33]" data-testid="awarded-points">
+              +{gained}
+            </span>
+          </div>
+        ) : null}
+      </div>
+      {hasNotes ? (
+        <div data-testid="clear-notes" className="flex flex-col gap-1 rounded-[18px] bg-white px-4 py-3 text-center text-[13px] leading-5 font-bold shadow-[0_4px_12px_rgba(120,80,60,0.06)]">
+          {showChapterGoal ? (
+            <p data-testid="chapter-goal" data-left={standing?.left} className="text-[#23735a]">
+              {chapterLine}
+            </p>
+          ) : null}
+          {newly > 0 ? (
+            <p data-testid="unlocked-note" className="text-[#23735a]">
+              新たに{newly}個のレベルが解放されました。
+            </p>
+          ) : null}
+          {dailyPending && onDaily ? (
+            <button type="button" data-testid="daily-nudge" className="mx-auto min-h-8 font-black text-[#b04a30] underline underline-offset-2" onClick={onDaily}>
+              今日の1問がまだです。ひと息つきに行く
+            </button>
+          ) : null}
+          {showNextUnlock ? (
+            <p data-testid="next-unlock" className="text-[#7a635c]">
+              あと{toUnlock}面クリアで、次の10レベルが開きます。
+            </p>
+          ) : null}
+          {showLocked ? (
+            <p className="text-[#7a635c]">
+              {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
+            </p>
+          ) : null}
+          {daily ? (
+            <p data-testid="daily-streak" className="text-sm font-black text-[#b04a30]">
+              {`連続${daily.streak}日・明日は +${dailyPoints(daily.streak + 1)}`}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {offLadder ? null : (
+        <RatingBar
+          value={currentRating?.rating ?? null}
+          reasons={currentRating?.reasons ?? []}
+          text={currentRating?.text ?? ""}
+          onRate={(rating) => saveRating(puzzle.id, { rating, reasons: [] }, shown, mistakes, onRated)}
+          onReasons={(reasons) => saveRating(puzzle.id, { reasons }, shown, mistakes, onRated)}
+          onText={(text) => saveRating(puzzle.id, { text }, shown, mistakes, onRated)}
+        />
+      )}
+      {daily ? (
+        // A return hook at the moment the player has just finished today's puzzle.
+        <InstallButton
+          label="ホーム画面に置いて、明日もすぐ開く"
+          testId="daily-install"
+          className="h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]"
+        />
+      ) : null}
+      {daily ? <IosInstallHint text="共有ボタンの「ホーム画面に追加」で、明日もすぐ開けます。" /> : null}
+    </section>
+  );
+
   const livesRow = (
-    <div className={`items-center gap-1.5 rounded-full bg-white shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideTools ? "flex flex-col px-1.5 py-2" : `mx-auto mt-2 px-4 py-1.5 ${sideDock ? "hidden" : "flex"}`} ${hintView !== null && !report.solved && !over && !sideTools ? "opacity-0" : ""}`} data-testid="lives" data-lives={lives}>
+    <div className={`items-center gap-1.5 rounded-full bg-white shadow-[0_4px_12px_rgba(120,80,60,0.08)] ${sideTools ? "flex flex-col px-1.5 py-2" : `mx-auto mt-2 px-4 py-1.5 ${sideDock ? "hidden" : "flex"}`} ${hintView !== null && !finished && !over && !sideTools ? "opacity-0" : ""}`} data-testid="lives" data-lives={lives}>
       {Array.from({ length: STARTING_LIVES }, (_, index) => {
         const filled = index < lives;
         const dropped = !filled && index === lives && shakeToken > 0;
@@ -984,13 +1079,13 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     <main
       data-testid="play-screen"
       data-side-dock={sideDock ? "true" : undefined}
-      className={`mx-auto flex w-full flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${sideDock || sideTools ? "" : "max-w-[560px]"} ${showClear ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
-      style={sideDock ? { paddingBottom: 8, paddingRight: `calc(${SIDE_DOCK_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : sideTools ? { paddingBottom: 8, paddingRight: `calc(${SIDE_TOOLS_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : { paddingBottom: showClear ? Math.max(dockHeight, 8) : 12 }}
+      className={`mx-auto flex w-full flex-col px-2 pt-[max(0.35rem,env(safe-area-inset-top))] ${sideDock || sideTools ? "" : "max-w-[560px]"} ${showClear ? "h-dvh" : "min-h-dvh"}`}
+      style={sideDock ? { paddingBottom: 8, paddingRight: `calc(${SIDE_DOCK_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : sideTools ? { paddingBottom: 8, paddingRight: `calc(${SIDE_TOOLS_REM + 0.5}rem + env(safe-area-inset-right))`, paddingLeft: "max(0.5rem, env(safe-area-inset-left))" } : { paddingBottom: showClear ? 0 : 12 }}
     >
       <ScreenHeader
         backLabel={backLabel}
         onBack={onBack}
-        covered={hintView !== null && !report.solved && !over}
+        covered={hintView !== null && !finished && !over}
         right={
           <button
             type="button"
@@ -1015,19 +1110,23 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
         </h1>
       </ScreenHeader>
 
-      {sideTools ? null : livesRow}
+      {sideTools || showClear ? null : livesRow}
 
-      <RuleStrip />
+      {showClear ? null : <RuleStrip />}
 
-      <section ref={sectionRef} className={`mt-5 ${showClear ? "flex min-h-0 flex-1 flex-col" : ""}`}>
-          <div ref={boardRef} className={showClear ? "board-stage min-h-0 flex-1" : undefined}>
-            <div ref={fitRef} className={showClear ? "board-fit" : "relative mx-auto w-full"} style={showClear || fitWidth === null ? undefined : { maxWidth: fitWidth }}>
+      {showClear ? (
+        // The result scrolls in its own box above the dock, so on a short screen nothing hides under the buttons.
+        <div data-testid="result-scroll" className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">{resultView}</div>
+      ) : (
+      <section ref={sectionRef} className="mt-5">
+          <div ref={boardRef}>
+            <div ref={fitRef} className="relative mx-auto w-full" style={fitWidth === null ? undefined : { maxWidth: fitWidth }}>
               <span className="sr-only" data-testid="progress">
                 {report.catCount}/{puzzle.size}
               </span>
               <div className="relative rounded-[22px] bg-white px-1.5 pt-2 pb-1.5 shadow-[0_8px_20px_rgba(120,80,60,0.08)]">
                 <div className="relative">
-                  <div className={showBanner || over ? "brightness-[0.72] blur-[1.5px]" : undefined}>
+                  <div className={over ? "brightness-[0.72] blur-[1.5px]" : undefined}>
                     <Board
                       puzzle={puzzle}
                       user={user}
@@ -1073,34 +1172,11 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
                       </div>
                     </div>
                   ) : null}
-                  {showBanner ? (
-                    <div data-testid="win-screen" data-layout-layer className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#3d302c]/20 p-2">
-                      <div data-testid="clear-banner" className="clear-banner pointer-events-none w-full max-w-[15rem] rounded-[28px] bg-[#fffdf8] px-4 py-3 text-center shadow-[0_16px_40px_rgba(61,48,44,0.18)]">
-                        <CatFace mood="smile" className="mx-auto mb-2 h-14 w-14" sizes="56px" />
-                        <h2 className="mt-1 text-3xl font-black whitespace-nowrap leading-none">クリア！</h2>
-                        {gained > 0 ? (
-                          <p className="mt-1 text-lg font-black text-[#b84f33]" data-testid="awarded-points">
-                            +{gained}
-                          </p>
-                        ) : null}
-                        <p className="mt-1 text-xs font-black text-[#8d5e4a]" data-testid="clear-time">
-                          クリアタイム {formatTime(shown)}
-                        </p>
-                        <BestLine before={bestBefore} now={shown} />
-                        {ahaCount > 0 ? (
-                          <p className="mt-0.5 text-xs font-black text-[#96610f]" data-testid="clear-aha">
-                            ひらめき {ahaCount}回
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
                 </div>
               </div>
             </div>
           </div>
-          {showClear ? null : (
-            <div
+          <div
               data-testid="play-tools"
               className={sideTools ? "fixed top-0 right-0 bottom-0 z-30 flex flex-col items-center justify-center gap-2" : "mt-3 flex items-start justify-center gap-4 sm:gap-8"}
               style={sideTools ? { width: `calc(${SIDE_TOOLS_REM}rem + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
@@ -1119,18 +1195,16 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
                 <RotateCcw className="h-6 w-6" />
               </RoundTool>
             </div>
-          )}
 
-        {report.solved && !playing ? null : (
           <p data-testid="status" aria-live="polite" data-tone={status === lostText.current && !conflictStatus(report) ? "miss" : undefined} className={`mt-2 text-center text-xs font-bold ${status === lostText.current && !conflictStatus(report) ? "text-[#a33a4d]" : "text-[#8d5e4a]"}`}>
             {conflictStatus(report) ?? status}
           </p>
-        )}
       </section>
+      )}
       {/* Always in the page, so screen readers hear each hint, and the clear, as they come: a live region that
           arrives together with its text is often not read out. */}
       <p className="sr-only" aria-live="polite" data-testid="announce">
-        {report.solved ? status : hintView && !over ? (hintView.step === 1 ? `ヒント。${hintView.data.look} ${HINT_AGAIN}` : `ヒント。${hintView.data.show}`) : ""}
+        {finished ? status : hintView && !over ? (hintView.step === 1 ? `ヒント。${hintView.data.look} ${HINT_AGAIN}` : `ヒント。${hintView.data.show}`) : ""}
       </p>
       {confirmReset ? (
         <ResetConfirm
@@ -1141,112 +1215,68 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
           }}
         />
       ) : null}
-      {hintView && !report.solved && !over ? (
+      {hintView && !finished && !over ? (
         <HintCard step={hintView.step} text={hintView.step === 1 ? hintView.data.look : hintView.data.show} onClose={putHintAway} />
       ) : null}
-      {report.solved ? (
+      {showClear ? (
         <div
-          ref={dockRef}
           data-testid="action-dock"
-          className={sideDock ? "fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-center overflow-y-auto bg-[#f7f2ef]" : "fixed inset-x-0 bottom-0 z-40 bg-[#f7f2ef]"}
+          className={sideDock ? "fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-center overflow-y-auto bg-[#f7f2ef]" : "-mx-2 shrink-0 border-t border-[#efe5de]"}
           style={sideDock ? { width: `calc(${SIDE_DOCK_REM}rem + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
         >
-          <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            {!playing && chapterLine && (newly === 0 || standing?.left === 0) ? (
-              <p data-testid="chapter-goal" data-left={standing?.left} className="text-center text-[11px] font-bold leading-4 text-[#23735a]">
-                {chapterLine}
-              </p>
-            ) : null}
-            {!playing && newly > 0 ? (
-              <p data-testid="unlocked-note" className="text-center text-[11px] font-bold leading-4 text-[#23735a]">
-                新たに{newly}個のレベルが解放されました。
-              </p>
-            ) : null}
-            {dailyPending && !playing && !offLadder && onDaily ? (
-              <button type="button" data-testid="daily-nudge" className="mx-auto min-h-6 text-center text-[11px] font-black leading-4 text-[#b04a30] underline underline-offset-2" onClick={onDaily}>
-                今日の1問がまだです。ひと息つきに行く
-              </button>
-            ) : null}
-            {!playing && !offLadder && newly === 0 && toUnlock !== null && !chapterLine && !dailyPending ? (
-              <p data-testid="next-unlock" className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
-                あと{toUnlock}面クリアで、次の10レベルが開きます。
-              </p>
-            ) : null}
-            {!playing && !upcomingOpen && !offLadder ? (
-              <p className="text-center text-[11px] font-bold leading-4 text-[#7a635c]">
-                {upcoming ? "次のレベルはまだロックされています。" : "現在遊べるレベルはすべてクリア済みです。"}
-              </p>
-            ) : null}
-            {playing || offLadder ? null : (
-              <RatingBar
-                value={currentRating?.rating ?? null}
-                reasons={currentRating?.reasons ?? []}
-                text={currentRating?.text ?? ""}
-                onRate={(rating) => saveRating(puzzle.id, { rating, reasons: [] }, shown, mistakes, onRated)}
-                onReasons={(reasons) => saveRating(puzzle.id, { reasons }, shown, mistakes, onRated)}
-                onText={(text) => saveRating(puzzle.id, { text }, shown, mistakes, onRated)}
-              />
-            )}
-            {daily && !playing ? (
-              <p data-testid="daily-streak" className="text-center text-sm font-black text-[#b04a30]">
-                {`連続${daily.streak}日・明日は +${dailyPoints(daily.streak + 1)}`}
-              </p>
-            ) : null}
-            {daily && !playing ? (
-              // A return hook at the moment the player has just finished today's puzzle.
-              <InstallButton
-                label="ホーム画面に置いて、明日もすぐ開く"
-                testId="daily-install"
-                className="h-11 w-full rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8]"
-              />
-            ) : null}
-            {daily && !playing ? <IosInstallHint text="共有ボタンの「ホーム画面に追加」で、明日もすぐ開けます。" /> : null}
-            {playing ? null : replayButton}
-            <div className="flex gap-2">
+          <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className={sideDock ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}>
               {random ? (
                 <>
                   <button
                     type="button"
                     data-testid="clear-to-random"
                     aria-label="ランダムの一覧へ"
-                    className={`flex h-12 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8] ${random.more ? "w-28 shrink-0" : "flex-1"}`}
+                    className={`${secondary} ${random.more ? "shrink-0" : grow}`}
                     onClick={onLevels}
                   >
                     <List className="h-5 w-5" aria-hidden="true" />
                     {random.more ? "一覧" : "ランダムの一覧へ"}
                   </button>
+                  {replayButton}
                   {random.more ? (
-                    <button type="button" data-testid="random-next" className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white" onClick={() => onNext("")}>
+                    <button type="button" data-testid="random-next" className={`${primary} ${grow}`} onClick={() => onNext("")}>
                       次の問題
                     </button>
                   ) : null}
                 </>
               ) : daily ? (
-                <button type="button" data-testid="clear-to-home" className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white" onClick={onLevels}>
-                  ホームへ
-                </button>
+                <>
+                  <button type="button" data-testid="clear-to-home" className={`${primary} ${grow}`} onClick={onLevels}>
+                    ホームへ
+                  </button>
+                  {replayButton}
+                </>
               ) : (
-              <button
-                type="button"
-                data-testid="clear-to-levels"
-                aria-label="レベル一覧へ"
-                className={`flex h-12 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-black text-[#8d5e4a] ring-1 ring-[#eadfd8] ${upcomingOpen ? "w-28 shrink-0" : "flex-1"}`}
-                onClick={onLevels}
-              >
-                <List className="h-5 w-5" aria-hidden="true" />
-                {upcomingOpen ? "一覧" : "レベル一覧へ"}
-              </button>
+                <>
+                  <button
+                    type="button"
+                    data-testid="clear-to-levels"
+                    aria-label="レベル一覧へ"
+                    className={`${secondary} ${upcomingOpen ? "shrink-0" : grow}`}
+                    onClick={onLevels}
+                  >
+                    <List className="h-5 w-5" aria-hidden="true" />
+                    {upcomingOpen ? "一覧" : "レベル一覧へ"}
+                  </button>
+                  {replayButton}
+                  {upcomingOpen && upcoming ? (
+                    <button
+                      type="button"
+                      data-testid="next-level"
+                      className={`${primary} ${grow}`}
+                      onClick={() => onNext(upcoming.id)}
+                    >
+                      次へ
+                    </button>
+                  ) : null}
+                </>
               )}
-              {upcomingOpen && upcoming ? (
-                <button
-                  type="button"
-                  data-testid="next-level"
-                  className="h-12 flex-1 rounded-full bg-[#8d5e4a] text-base font-black text-white"
-                  onClick={() => onNext(upcoming.id)}
-                >
-                  次へ
-                </button>
-              ) : null}
             </div>
           </div>
         </div>
@@ -1506,5 +1536,40 @@ function BestLine({ before, now }: { before: number | null | undefined; now: num
     <p className="mt-0.5 text-xs font-bold text-[#7a635c]" data-testid="clear-best" data-best={is === was ? "tie" : "kept"}>
       {is === was ? "自己ベストに並びました" : `自己ベスト ${formatTime(before)}`}
     </p>
+  );
+}
+
+/**
+ * The board a visit starts from. A solved board whose clear is already recorded starts blank
+ * (the clear stays in the save; nothing about it is lost). A solved board with no recorded clear
+ * is kept, and `recover` tells the screen to record it once.
+ */
+function openingRecord(save: SaveFile, puzzle: Puzzle, daily: { points: number } | undefined, random: { points: number } | undefined): { record: GameRecord; recover: boolean } {
+  const stored = recordFor(save, puzzle);
+  if (!evaluateBoard(puzzle, placedCats(puzzle, stored.user)).solved) return { record: stored, recover: false };
+  // 今日の1問 and ランダム pass 0 points once their clear is recorded (App.tsx).
+  const recorded = daily ? daily.points === 0 : random ? random.points === 0 : isCleared(save, puzzle.id);
+  if (!recorded) return { record: stored, recover: true };
+  const { stall: _stall, mistakes: _mistakes, lives: _lives, ...rest } = stored;
+  return { record: { ...rest, user: freshUser(puzzle.size), history: [], elapsedMs: 0, timerActive: false, hintsUsed: 0 }, recover: false };
+}
+
+/** The solved board, small: each region's color, and a dot where a cat sits. A picture, not a control. */
+function SolvedThumb({ puzzle, user }: { puzzle: Puzzle; user: readonly CellUser[] }) {
+  const paint = paintFor(puzzle);
+  return (
+    <div
+      role="img"
+      aria-label="解いた盤面"
+      data-testid="solved-thumb"
+      className="grid h-24 w-24 shrink-0 gap-px rounded-xl bg-white p-1 ring-1 ring-[#eadfd8] forced-color-adjust-none"
+      style={{ gridTemplateColumns: `repeat(${puzzle.size}, minmax(0, 1fr))` }}
+    >
+      {puzzle.regions.map((region, index) => (
+        <span key={index} className="flex items-center justify-center rounded-[2px]" style={{ background: paint[region]?.color }}>
+          {user[index] === "cat" ? <span className="block h-[55%] w-[55%] rounded-full bg-[#3d302c]" /> : null}
+        </span>
+      ))}
+    </div>
   );
 }

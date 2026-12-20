@@ -19,20 +19,27 @@ test("クリアした問題はもう一度遊べて、記録は残り、ポイ�
   const clear = first.progress.cleared[hashOf(puzzle.id)];
   expect(clear?.firstClearedAt).toBeTruthy();
 
-  // Leave and come back: the cleared board opens finished, with もう一度 on the clear screen.
-  // (A reload would rerun the init script that seeds the save, so go home and back in the page.)
+  // Leave and come back: nothing was cleared on this visit, so the board opens blank and ready
+  // to play, with no clear screen. (A reload would rerun the init script that seeds the save, so
+  // go home and back in the page.)
   await page.evaluate(() => (location.hash = "#/"));
   await expect(page.getByTestId("board")).toHaveCount(0);
   await page.evaluate((id) => (location.hash = `#/play/${id}`), puzzle.id);
-  await expect(page.getByTestId("action-dock")).toBeVisible();
-  await page.getByTestId("replay").click();
-  await expect(page.getByTestId("action-dock")).toHaveCount(0);
   await expect(page.getByTestId("play-tools")).toBeVisible();
+  await expect(page.getByTestId("action-dock")).toHaveCount(0);
+  await expect(page.getByTestId("win-screen")).toHaveCount(0);
   for (let row = 0; row < puzzle.size; row += 1) {
     const col = puzzle.solution[row]!;
     if (puzzle.givens.includes(row * puzzle.size + col)) continue;
     await expect(page.getByTestId(`cell-${row}-${col}`)).not.toHaveAttribute("data-state", "cat");
   }
+  // Opening it is not a clear: the play log gets no second clear.
+  const clearsLogged = () =>
+    page.evaluate(() => {
+      const log = JSON.parse(localStorage.getItem("nyandoku-playlog-v1") ?? "{\"attempts\":[]}") as { attempts: { outcome?: string }[] };
+      return log.attempts.filter((attempt) => attempt.outcome === "clear").length;
+    });
+  await expect.poll(clearsLogged).toBe(1);
 
   await placeSolution(page, puzzle);
   await finishCelebration(page);
