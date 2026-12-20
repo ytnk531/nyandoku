@@ -19,7 +19,7 @@
 
 `023` はその時点のはしごの番号、`k3x9ab` は盤そのものの短い印（src/game/board-key.ts、catalog の hash から作る）。並べ替えや作り直しのあとも、盤ごとに数えられる。人の印ではない。
 
-送らないもの: 名前、盤面、正確な時間、端末を見分ける番号、セーブデータ。リクエストは cookie なし・リファラなし（`fetch` の `no-cors`・`credentials: omit`・`referrerPolicy: no-referrer`）。GoatCounter は受け取ったリクエストからブラウザの種類・画面の大きさ・国などのおおまかな数を自分で数える。これは同意の説明に書いてある。
+送らないもの: 名前、盤面、正確な時間、端末を見分ける番号、セーブデータ。リクエストは cookie なし・リファラなし（`fetch` の `no-cors`・`credentials: omit`・`referrerPolicy: no-referrer`）。GoatCounter は受け取ったリクエストからブラウザの種類・OS・画面の大きさ・国と地域を読み、できごとといっしょに記録する。2026-12-20 から、サイトの設定で「Individual pageviews」をオンにした（ゆうだいさんの判断）。1件ずつの記録が残るので、CSV の書き出しで OS ごと（Android を外すなど）や同じ訪問（GoatCounter のセッション、最長8時間、人の印ではない）の中で比べられる。これは同意の説明に書いてある。
 
 ## いつ聞くか
 
