@@ -5,6 +5,7 @@ import { summarizeHuman, traceHuman } from "../src/game/human.ts";
 import { evaluateBoard, solutionIndexes } from "../src/game/rules.ts";
 import { countSolutions } from "../src/game/solver.ts";
 import type { Puzzle } from "../src/game/types.ts";
+import { treatBonus } from "../src/game/points.ts";
 import { emptySave, openDaily, recordDailyClear } from "../src/storage.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../src/data/puzzles-hard.json", import.meta.url), "utf8")) as Puzzle[];
@@ -48,11 +49,11 @@ describe("今日の1問", () => {
     save.games["daily-2026-12-05"] = { puzzleId: "daily-2026-12-05", user: [], history: [], elapsedMs: 0, timerActive: false, hintsUsed: 0 };
     openDaily(save, "2026-12-06", "hard-3");
     expect(save.games["daily-2026-12-05"]).toBeUndefined();
-    expect(recordDailyClear(save, "2026-12-06", 60000)).toBe(dailyPoints(1));
-    expect(recordDailyClear(save, "2026-12-06", 50000)).toBe(0);
+    expect(recordDailyClear(save, "2026-12-06", 60000, 1)).toBe(dailyPoints(1) + treatBonus(1));
+    expect(recordDailyClear(save, "2026-12-06", 50000, 0)).toBe(0);
     expect(save.progress.cleared).toEqual({});
     openDaily(save, "2026-12-07", "hard-3");
-    expect(recordDailyClear(save, "2026-12-07", 60000)).toBe(dailyPoints(2));
+    expect(recordDailyClear(save, "2026-12-07", 60000, 3)).toBe(dailyPoints(2));
     expect(dailyPoints(2)).toBeGreaterThan(dailyPoints(1));
   });
 });

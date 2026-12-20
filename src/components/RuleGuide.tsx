@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { CatFace, MarkX, Niboshi } from "./CatFace.tsx";
+import { CatFace, MarkX, NekoCan } from "./CatFace.tsx";
+import { TREAT_POINTS } from "../game/points.ts";
 import { Sheet, SheetTitle } from "./ui/sheet.tsx";
 
 /** The goal first (what a solved board looks like), then how to tap, then lives: a player who skips early still knows what to aim for. */
@@ -35,8 +36,8 @@ const SLIDES = [
     demo: "cat" as const,
   },
   {
-    title: "煮干しは3つ",
-    body: "違う場所にねこを置くと煮干しが1つ減り、そのマスは×になります。煮干しが0になるとゲームオーバー。盤面はそのまま、ここから続けることもできます。",
+    title: "ねこ缶は3つ",
+    body: `違う場所にねこを置くとねこ缶が1つ減り、そのマスは×になります。はじめてクリアしたとき、残ったねこ缶はねこにあげて、1つにつき${TREAT_POINTS}ポイントもらえます。0になるとゲームオーバー。盤面はそのまま、ここから続けることもできます。`,
     demo: "lives" as const,
   },
 ];
@@ -116,9 +117,9 @@ function Demo({ kind }: { kind: (typeof SLIDES)[number]["demo"] }) {
   if (kind === "lives") {
     return (
       <p className="flex items-center gap-1">
-        <Niboshi filled />
-        <Niboshi filled />
-        <Niboshi filled={false} />
+        <NekoCan filled />
+        <NekoCan filled />
+        <NekoCan filled={false} />
       </p>
     );
   }

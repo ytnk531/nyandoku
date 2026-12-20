@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { ahaFor, markAhaFor } from "../game/aha.ts";
 import { chapterOf, nextMeta } from "../game/catalog.ts";
 import { CHAPTER_LABEL, chapterNumber } from "../game/chapters.ts";
-import { awardFor, CHAPTER_CLEAR_BONUS } from "../game/points.ts";
+import { awardFor, CHAPTER_CLEAR_BONUS, treatBonus, treatsLeft } from "../game/points.ts";
 import { celebrationMarks, cheerOrder } from "../game/celebrate.ts";
 import { ahaChime, meow, primeCheerAudio } from "../game/cheer-audio.ts";
 import { buildHint, type Hint } from "../game/hint.ts";
@@ -21,7 +21,7 @@ import { CHAPTER_COUNTDOWN, chapterStanding, clearsToNextUnlock, metaById, openS
 import { ResetConfirm } from "./ResetConfirm.tsx";
 import { paintFor } from "../game/palette.ts";
 import { Board } from "./Board.tsx";
-import { CatFace, Niboshi } from "./CatFace.tsx";
+import { CatFace, NekoCan } from "./CatFace.tsx";
 import { ClearCelebration } from "./ClearCelebration.tsx";
 import { RatingBar } from "./RatingBar.tsx";
 import { logPlay } from "../playlog.ts";
@@ -809,7 +809,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
     setLives(STARTING_LIVES);
     setShakeIndex(null);
     life.touch();
-    setStatus("煮干しが3つに戻りました。盤面はそのまま続けられます。");
+    setStatus("ねこ缶が3つに戻りました。盤面はそのまま続けられます。クリアしてもねこ缶のポイントは付きません。");
     setContinuedAt(rightCatCount(puzzle, placedCats(puzzle, userRef.current)));
   }
 
@@ -887,7 +887,8 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   // the first 10 clears, when a new player should keep going up the ladder.
   const dailyPending =
     finished && !offLadder && clearedPuzzleIds(save).size >= DAILY_NUDGE_AFTER && onDaily !== undefined && newly === 0 && !chapterLine && (toUnlock === null || toUnlock > 3) && !save.daily[today]?.clearedAt;
-  const gained = daily ? (finished ? daily.points : 0) : random ? (finished ? random.points : 0) : finished && !wasCleared ? awardFor(puzzle, hintsUsed === 0 && mistakes === 0) : 0;
+  // The props carry 0 for a board already paid today, so the treats are added only to a first clear.
+  const gained = daily ? (finished && daily.points > 0 ? daily.points + treatBonus(mistakes) : 0) : random ? (finished && random.points > 0 ? random.points + treatBonus(mistakes) : 0) : finished && !wasCleared ? awardFor(puzzle, mistakes) : 0;
   const over = lives <= 0;
   const primary = "h-12 rounded-full bg-[#8d5e4a] px-3 text-base font-black text-white";
   const secondary = "flex h-12 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-sm font-black whitespace-nowrap text-[#8d5e4a] ring-1 ring-[#eadfd8]";
@@ -908,7 +909,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
   useEffect(() => {
     if (!stuck) return;
     logPlay(playRef(puzzle), "n");
-    setStatus(afterOver ? "煮干しが3つに戻りました。迷ったら、ヒントで次の一手を照らせます。" : "行き詰まったら、ヒントで次の一手を照らせます。");
+    setStatus(afterOver ? "ねこ缶が3つに戻りました。迷ったら、ヒントで次の一手を照らせます。" : "行き詰まったら、ヒントで次の一手を照らせます。");
     // afterOver only picks the words when stuck turns on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stuck, puzzle]);
@@ -1008,6 +1009,18 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
             </span>
           </div>
         ) : null}
+        {gained > 0 && treatsLeft(mistakes) > 0 ? (
+          <p data-testid="treat-points" className="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-xs font-bold leading-5 text-[#6f5a52]">
+            <span aria-hidden="true" className="flex">
+              {Array.from({ length: STARTING_LIVES }, (_, index) => (
+                <img key={index} src="/treat/neko-can.svg" alt="" draggable={false} className={`h-5 w-5 ${index < treatsLeft(mistakes) ? "" : "opacity-30 grayscale"}`} />
+              ))}
+            </span>
+            <span>
+              残ったねこ缶{treatsLeft(mistakes)}つをねこに +{treatBonus(mistakes)}
+            </span>
+          </p>
+        ) : null}
       </div>
       {hasNotes ? (
         <div data-testid="clear-notes" className="flex flex-col gap-1 rounded-[18px] bg-white px-4 py-3 text-center text-[13px] leading-5 font-bold shadow-[0_4px_12px_rgba(120,80,60,0.06)]">
@@ -1070,7 +1083,7 @@ export function GameScreen({ puzzle, save, daily: dailyProp, random: randomProp,
       {Array.from({ length: STARTING_LIVES }, (_, index) => {
         const filled = index < lives;
         const dropped = !filled && index === lives && shakeToken > 0;
-        return <Niboshi key={index} filled={filled} className={dropped ? "heart-drop" : ""} />;
+        return <NekoCan key={index} filled={filled} className={dropped ? "heart-drop" : ""} />;
       })}
     </div>
   );
@@ -1433,8 +1446,8 @@ function fold(state: { elapsedMs: number; runningSince: number | null }): { elap
 
 function lostMessage(puzzle: Puzzle, index: number, lives: number): string {
   const where = coord(puzzle, index);
-  if (lives <= 0) return `${where}は違いました。煮干しがなくなりました。`;
-  return `${where}は違いました。煮干しが1つ減りました。`;
+  if (lives <= 0) return `${where}は違いました。ねこ缶がなくなりました。`;
+  return `${where}は違いました。ねこ缶が1つ減りました。`;
 }
 
 /** What another tab could have changed on this board (time is left out: it ticks on its own). */

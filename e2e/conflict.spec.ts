@@ -19,7 +19,7 @@ test("正解と違うねこは残らず、汗は出ない", async ({ page }) => 
   await expect(page.getByTestId(id)).toHaveAttribute("data-state", "mark");
   await expect(page.getByTestId("lives")).toHaveAttribute("data-lives", "2");
   await expect(page.locator("[data-sweat='true']")).toHaveCount(0);
-  await expect(page.getByTestId("status")).toContainText("煮干しが1つ減りました");
+  await expect(page.getByTestId("status")).toContainText("ねこ缶が1つ減りました");
 });
 
 test("違うねこを置くと、驚いたねこが赤い枠で一瞬出てから×になり、知らせの文が赤くなる", async ({ page }) => {

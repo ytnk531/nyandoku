@@ -3,7 +3,7 @@ import type { Puzzle } from "../src/game/types.ts";
 import { describe, expect, it } from "vitest";
 import { OVERFLOW, placeAccessory } from "../src/game/placement.ts";
 import { CATALOG } from "../src/game/catalog.ts";
-import { awardFor } from "../src/game/points.ts";
+import { awardFor, UNKNOWN_MISTAKES } from "../src/game/points.ts";
 import { bestTime, buyAccessory, buyAvatar, isCleared, migrateSave, planLoad, recordClear, recordRating, SCHEMA_VERSION, type SaveFile } from "../src/storage.ts";
 
 const now = "2026-12-05T03:00:00.000Z";
@@ -29,7 +29,7 @@ describe("save", () => {
     expect(save.schemaVersion).toBe(SCHEMA_VERSION);
     expect(save.progress.cleared[meta!.hash]?.bestMs).toBe(4200);
     expect(save.progress.cleared["missing-puzzle"]?.bestMs).toBe(50);
-    expect(save.wallet.points).toBe(awardFor(meta!, false) + 10);
+    expect(save.wallet.points).toBe(awardFor(meta!, UNKNOWN_MISTAKES) + 10);
     expect(save.wallet.earnedLog).toHaveLength(2);
     expect(save.avatars).toEqual({ owned: ["hachiware"], selected: "hachiware" });
     expect(save.settings.sound).toBe(false);
@@ -65,7 +65,7 @@ describe("save", () => {
     expect(nowFirst.id).toBe("normal-2");
     expect(isCleared(save, nowFirst.id, swapped)).toBe(false);
     expect(recordClear(save, "normal-1", 800, 0, 0, now, swapped)).toBe(0);
-    expect(save.wallet.points).toBe(awardFor(first, false));
+    expect(save.wallet.points).toBe(awardFor(first, UNKNOWN_MISTAKES));
   });
 
   it("keeps a newer save read-only and does not write over it", () => {
@@ -113,7 +113,7 @@ describe("save", () => {
   it("awards a first clear once, and a rating does not add points", () => {
     const save = migrateSave({ version: 2, cleared: {}, games: {} }, {}, CATALOG, now);
     const meta = CATALOG.find((item) => item.id === "normal-1")!;
-    expect(recordClear(save, meta.id, 1500, 0, 0, now)).toBe(awardFor(meta, true));
+    expect(recordClear(save, meta.id, 1500, 0, 0, now)).toBe(awardFor(meta, 0));
     const after = save.wallet.points;
     expect(recordClear(save, meta.id, 900, 0, 1, now)).toBe(0);
     recordRating(save, meta.id, { rating: "good", reasons: ["spark"], text: "楽しい", solveMs: 1500, mistakes: 0 }, now);

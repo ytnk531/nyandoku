@@ -36,6 +36,19 @@ function shape(save: SaveFile) {
 }
 
 describe("merging two saves of one player", () => {
+  it("pays a level once when both devices cleared it with different treats left", () => {
+    const careful = emptySave(at(0));
+    const hasty = emptySave(at(0));
+    const paidCareful = recordClear(careful, ids[0]!, 9000, 0, 0, at(2));
+    const paidHasty = recordClear(hasty, ids[0]!, 8000, 0, 2, at(1));
+    expect(paidCareful).toBeGreaterThan(paidHasty);
+    const merged = mergeSaves(careful, hasty, now);
+    expect(merged.wallet.earnedLog.filter((entry) => !entry.puzzleId.startsWith("adjust-"))).toHaveLength(1);
+    // The earlier clear stands, as for every other entry; the later one does not add to it.
+    expect(balance(merged)).toBe(paidHasty);
+    expect(balance(mergeSaves(hasty, careful, now))).toBe(paidHasty);
+  });
+
   it("keeps every clear, cat and accessory from both", () => {
     const [phone, pc] = phoneAndPc();
     const merged = mergeSaves(phone, pc, now);
@@ -116,7 +129,7 @@ describe("merging two saves of one player", () => {
     recordRating(phone, ids[0]!, { rating: "bad", reasons: [], text: "", solveMs: null, mistakes: null }, at(5));
     recordRating(pc, ids[0]!, { rating: "good", reasons: [], text: "", solveMs: null, mistakes: null }, at(25));
     openDaily(phone, "2026-12-08", ids[0]!);
-    recordDailyClear(phone, "2026-12-08", 3000, at(6));
+    recordDailyClear(phone, "2026-12-08", 3000, 0, at(6));
     openDaily(pc, "2026-12-08", ids[0]!);
     const merged = mergeSaves(phone, pc, now);
     const hash = CATALOG.find((meta) => meta.id === ids[0])!.hash;

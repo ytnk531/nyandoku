@@ -96,7 +96,7 @@ test("1回タップと2回タップは表の6通りで、戻すは1手", async (
   expect(scale).toBe(1);
 });
 
-test("違うねこで煮干しが減り、3回でゲームオーバー、続けると盤面が残り、最初からで戻る", async ({ page }) => {
+test("違うねこでねこ缶が減り、3回でゲームオーバー、続けると盤面が残り、最初からで戻る", async ({ page }) => {
   await givenMarksOff(page);
   await page.screenshot({ path: artifactShot("play-pixel7.png") });
   const wrong = wrongCells(puzzle, 3);

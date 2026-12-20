@@ -82,6 +82,7 @@ import replayNote from "../../docs/release-notes/2026-12-19-replay.json" with { 
 import roundsNote from "../../docs/release-notes/2026-12-19-rounds.json" with { type: "json" };
 import roundsAllNote from "../../docs/release-notes/2026-12-20-rounds-all.json" with { type: "json" };
 import clearScreenNote from "../../docs/release-notes/2026-12-20-clear-screen.json" with { type: "json" };
+import nekoCanNote from "../../docs/release-notes/2026-12-20-neko-can.json" with { type: "json" };
 
 export type ReleaseNote = {
   id: string;
@@ -174,6 +175,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   roundsNote,
   roundsAllNote,
   clearScreenNote,
+  nekoCanNote,
   // New notes go above this line, one per line (see .gitattributes).
 ];
 

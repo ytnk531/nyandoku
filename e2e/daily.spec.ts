@@ -6,6 +6,9 @@ import { finishCelebration, LADDER, placeSolution, saveWith, storedPoints } from
 import { skipIntros } from "./seen.ts";
 import { artifactShot } from "./shots.ts";
 
+/** A clear with no mistakes keeps all 3 ねこ缶, 2 points each (src/game/points.ts treatBonus). */
+const ALL_CANS = 3 * 2;
+
 const all = (["normal", "hard", "ultra", "extra", "extra-2", "extra-3"] as const).flatMap((pack) => JSON.parse(readFileSync(new URL(`../src/data/puzzles-${pack}.json`, import.meta.url), "utf8")) as Puzzle[]);
 
 test("今日の1問をホームから遊び、クリアすると連続日数とポイントが付き、ホームでクリア済みになる", async ({ page }) => {
@@ -33,8 +36,8 @@ test("今日の1問をホームから遊び、クリアすると連続日数と�
   await finishCelebration(page);
   await expect(page.getByTestId("daily-streak")).toHaveText(`連続1日・明日は +${dailyPoints(2)}`);
   await expect(page.getByTestId("rating-row")).toHaveCount(0);
-  await expect(page.getByTestId("awarded-points")).toHaveText(`+${dailyPoints(1)}`);
-  expect(await storedPoints(page)).toBe(dailyPoints(1));
+  await expect(page.getByTestId("awarded-points")).toHaveText(`+${dailyPoints(1) + ALL_CANS}`);
+  expect(await storedPoints(page)).toBe(dailyPoints(1) + ALL_CANS);
   await page.screenshot({ path: artifactShot("daily-clear.png") });
 
   await page.getByTestId("clear-to-home").click();

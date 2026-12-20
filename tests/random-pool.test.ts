@@ -103,15 +103,15 @@ describe("1日10問", () => {
     const save = emptySave("2026-12-17T00:00:00.000Z");
     const id = drawRandomBoard(save, "pair", pool.pair.length, day(17))!;
     const other = structuredClone(save);
-    expect(recordRandomClear(save, id, 60_000, "2026-12-17T03:00:00.000Z")).toBe(10);
-    expect(recordRandomClear(save, id, 50_000, "2026-12-17T04:00:00.000Z")).toBe(0);
-    expect(recordRandomClear(other, id, 70_000, "2026-12-17T05:00:00.000Z")).toBe(10);
+    expect(recordRandomClear(save, id, 60_000, 3, "2026-12-17T03:00:00.000Z")).toBe(10);
+    expect(recordRandomClear(save, id, 50_000, 0, "2026-12-17T04:00:00.000Z")).toBe(0);
+    expect(recordRandomClear(other, id, 70_000, 3, "2026-12-17T05:00:00.000Z")).toBe(10);
     const merged = mergeSaves(save, other, "2026-12-17T06:00:00.000Z");
     expect(merged.wallet.earnedLog.filter((entry) => entry.puzzleId === id)).toHaveLength(1);
     expect(merged.wallet.points).toBe(10);
     expect(merged.random[id]?.clearedAt).toBe("2026-12-17T03:00:00.000Z");
     // Clearing a board the save never drew pays nothing.
-    expect(recordRandomClear(merged, "random-pair-0-0-1", 1000)).toBe(0);
+    expect(recordRandomClear(merged, "random-pair-0-0-1", 1000, 0)).toBe(0);
   });
 
   it("keeps draws of both devices when they merge", () => {

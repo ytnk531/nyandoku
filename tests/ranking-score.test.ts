@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CATS } from "../src/game/avatars.ts";
 import { LADDER_METAS } from "../src/game/catalog.ts";
-import { awardFor, CHAPTER_CLEAR_BONUS } from "../src/game/points.ts";
+import { dailyPoints } from "../src/game/daily.ts";
+import { awardFor, CHAPTER_CLEAR_BONUS, treatBonus } from "../src/game/points.ts";
 import {
   allowedPoints,
   CAP_FROM,
@@ -38,10 +39,10 @@ describe("the ranking's numbers", () => {
 
   it("leave room for the four technique chapters; a player deep in 番外 is held at the ceiling, not refused", () => {
     const climbing = LADDER_METAS.filter((meta) => meta.chapter !== "extra");
-    const ladder = climbing.reduce((sum, meta) => sum + awardFor(meta, true), 0) + Object.values(CHAPTER_CLEAR_BONUS).reduce((a, b) => a + b, 0) - CHAPTER_CLEAR_BONUS.extra;
+    const ladder = climbing.reduce((sum, meta) => sum + awardFor(meta, 0), 0) + Object.values(CHAPTER_CLEAR_BONUS).reduce((a, b) => a + b, 0) - CHAPTER_CLEAR_BONUS.extra;
     expect(ladder).toBeLessThan(POINTS_BASE);
     // The rules in the console cannot be raised without the owner; every write stays under them.
-    const all = LADDER_METAS.reduce((sum, meta) => sum + awardFor(meta, true), 0);
+    const all = LADDER_METAS.reduce((sum, meta) => sum + awardFor(meta, 0), 0);
     expect(all).toBeGreaterThan(POINTS_BASE);
     expect(allowedPoints(all, CAP_FROM, null)).toBeLessThanOrEqual(POINTS_BASE);
   });
@@ -49,8 +50,8 @@ describe("the ranking's numbers", () => {
   it("raise the ceiling by a day of 今日の1問 per day", () => {
     expect(pointsCap(CAP_FROM)).toBe(POINTS_BASE);
     expect(pointsCap(CAP_FROM + 10 * DAY + 5)).toBe(POINTS_BASE + 10 * POINTS_PER_DAY);
-    // The most a day of 今日の1問 pays (src/game/daily.ts dailyPoints with a 7-day streak).
-    expect(POINTS_PER_DAY).toBeGreaterThanOrEqual(33);
+    // The most a day of 今日の1問 pays (src/game/daily.ts dailyPoints with a 7-day streak, all treats left).
+    expect(POINTS_PER_DAY).toBeGreaterThanOrEqual(dailyPoints(7) + treatBonus(0));
   });
 });
 

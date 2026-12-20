@@ -12,8 +12,9 @@ const BUDGET_KB = {
   /**
    * The entry chunk index.html loads first, gzipped. 175 → 177 (2026-12-20): the 番外 rounds
    * (loops.ts) list 930 new boards in extra-index.json, which the level list reads at start.
+   * 177 → 178 (2026-12-20): ねこ缶 (points for the treats left, the rule text and its release note).
    */
-  entry: 177,
+  entry: 178,
   /** All CSS, gzipped. */
   css: 12,
   /** Any chunk loaded later (puzzle packs, old catalogs, demos), gzipped. */

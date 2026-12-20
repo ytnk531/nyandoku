@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LADDER } from "../src/game/catalog.ts";
 import { extraEntry } from "../src/game/extra-index.ts";
 import scores from "../src/data/level-scores.json";
-import { awardFor, difficultyBonus } from "../src/game/points.ts";
+import { awardFor, difficultyBonus, TREAT_POINTS, treatBonus, treatsLeft } from "../src/game/points.ts";
 
 const levelTable = scores as Record<string, { difficulty: number; tier: string }>;
 // 番外 boards keep their difficulty in extra-index.ts.
@@ -26,10 +26,25 @@ describe("points follow measured difficulty", () => {
     expect(difficultyBonus("no-such-level")).toBe(0);
   });
 
-  it("gives level 1 a little over the base, and 5 more when clean", () => {
+  it("gives level 1 a little over the base, and 2 more for each treat left", () => {
     const first = { id: rows[0]!.id, size: 6 };
-    expect(awardFor(first, false)).toBeGreaterThan(10);
-    expect(awardFor(first, false)).toBeLessThan(15);
-    expect(awardFor(first, true) - awardFor(first, false)).toBe(5);
+    expect(awardFor(first, 3)).toBeGreaterThan(10);
+    expect(awardFor(first, 3)).toBeLessThan(15);
+    expect(awardFor(first, 0) - awardFor(first, 3)).toBe(3 * TREAT_POINTS);
+    expect(awardFor(first, 1) - awardFor(first, 3)).toBe(2 * TREAT_POINTS);
+    expect(awardFor(first, 2) - awardFor(first, 3)).toBe(TREAT_POINTS);
+  });
+});
+
+describe("treats left", () => {
+  it("count down with the mistakes and never go below zero", () => {
+    expect([0, 1, 2, 3, 4, 9].map(treatsLeft)).toEqual([3, 2, 1, 0, 0, 0]);
+  });
+
+  it("are not raised by odd numbers", () => {
+    expect(treatsLeft(-2)).toBe(3);
+    expect(treatsLeft(Number.NaN)).toBe(0);
+    expect(treatsLeft(1.2)).toBe(1);
+    expect(treatBonus(Number.POSITIVE_INFINITY)).toBe(0);
   });
 });

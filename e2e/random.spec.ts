@@ -6,6 +6,9 @@ import { finishCelebration, LADDER, placeSolution, saveWith, storedPoints } from
 import { skipIntros } from "./seen.ts";
 import { artifactShot } from "./shots.ts";
 
+/** A clear with no mistakes keeps all 3 ねこ缶, 2 points each (src/game/points.ts treatBonus). */
+const ALL_CANS = 3 * 2;
+
 const pool = JSON.parse(readFileSync(new URL("../src/data/random-pool.json", import.meta.url), "utf8")) as RandomPool;
 
 async function shownPuzzle(page: Page) {
@@ -31,9 +34,9 @@ test("ランダムで問題を出して解くとポイントが付き、次の�
   await expect(page.getByTestId("difficulty-label")).toHaveText("中級");
   await placeSolution(page, puzzle);
   await finishCelebration(page);
-  await expect(page.getByTestId("awarded-points")).toHaveText(`+${RANDOM_POINTS.pair}`);
+  await expect(page.getByTestId("awarded-points")).toHaveText(`+${RANDOM_POINTS.pair + ALL_CANS}`);
   await expect(page.getByTestId("rating-row")).toHaveCount(0);
-  expect(await storedPoints(page)).toBe(RANDOM_POINTS.pair);
+  expect(await storedPoints(page)).toBe(RANDOM_POINTS.pair + ALL_CANS);
 
   await page.getByTestId("random-next").click();
   const second = await shownPuzzle(page);

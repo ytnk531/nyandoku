@@ -109,10 +109,11 @@ export function MarkX({ className }: { className?: string }) {
   );
 }
 
-export function Niboshi({ className, filled }: { className?: string; filled: boolean }) {
+/** One of the three ねこ缶 (the lives). Those left at the first clear go to the cat for points. */
+export function NekoCan({ className, filled }: { className?: string; filled: boolean }) {
   return (
     <img
-      src="/niboshi/niboshi.svg"
+      src="/treat/neko-can.svg"
       alt=""
       draggable={false}
       data-testid="life-heart"

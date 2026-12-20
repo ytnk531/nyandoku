@@ -12,11 +12,11 @@ const scores = JSON.parse(readFileSync(new URL("../src/data/level-scores.json", 
 
 const CHAPTERS_OF = (JSON.parse(readFileSync(new URL("../src/data/ladder.json", import.meta.url), "utf8")) as { chapter: string }[]).map((entry) => entry.chapter);
 
-/** src/game/points.ts awardFor for a clean first clear in the first two chapters (no chapter bonus). */
+/** src/game/points.ts awardFor for a clean first clear in the first two chapters (no chapter bonus): all 3 ねこ缶 left, 2 points each. */
 function awardFor(puzzle: Puzzle): number {
   const difficulty = scores[puzzle.id]?.difficulty;
   const bonus = difficulty === undefined ? 0 : Math.max(0, Math.round((difficulty - 20) * 0.6));
-  return 10 + bonus + Math.max(0, puzzle.size - 6) * 3 + 5;
+  return 10 + bonus + Math.max(0, puzzle.size - 6) * 3 + 3 * 2;
 }
 
 test("初めてのクリアでポイントが増え、選んだねこと小物が盤に残る", async ({ page }) => {

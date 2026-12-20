@@ -4,7 +4,7 @@ import { accessoryById, isExclusive, type Equipped } from "./game/accessories.ts
 import { catById } from "./game/avatars.ts";
 import { CATALOG, LEGACY_MAP, openLevelCount, type PuzzleMeta } from "./game/catalog.ts";
 import { dailyId, dailyPoints, isDailyId, streak, type DailyDay } from "./game/daily.ts";
-import { awardFor, CHAPTER_CLEAR_BONUS, chapterBonusId } from "./game/points.ts";
+import { awardFor, CHAPTER_CLEAR_BONUS, chapterBonusId, treatBonus, UNKNOWN_MISTAKES } from "./game/points.ts";
 import { drawRandom, effectiveDay, isRandomId, listedBoards, parseRandomId, RANDOM_KEEP, randomId, randomLeft, randomPoints, type RandomEntry, type RandomTier } from "./game/random-pool.ts";
 import { STARTING_LIVES } from "./game/tap.ts";
 import type { CellUser, Difficulty, Puzzle } from "./game/types.ts";
@@ -271,13 +271,13 @@ export function openDaily(save: SaveFile, day: string, source: string): DailyDay
   return save.daily[day];
 }
 
-/** Today's first clear: points by streak. Returns the points given (0 for a replay). */
-export function recordDailyClear(save: SaveFile, day: string, elapsedMs: number, now = new Date().toISOString()): number {
+/** Today's first clear: points by streak, plus the treats left. Returns the points given (0 for a replay). */
+export function recordDailyClear(save: SaveFile, day: string, elapsedMs: number, mistakes: number, now = new Date().toISOString()): number {
   const entry = save.daily[day];
   if (!entry || entry.clearedAt) return 0;
   entry.clearedAt = now;
   entry.ms = elapsedMs;
-  const points = dailyPoints(streak(save.daily, day));
+  const points = dailyPoints(streak(save.daily, day)) + treatBonus(mistakes);
   save.wallet.points += points;
   save.wallet.earnedLog.push({ puzzleId: dailyId(day), points, at: now });
   save.updatedAt = now;
@@ -308,8 +308,8 @@ export function drawRandomBoard(save: SaveFile, tier: RandomTier, poolSize: numb
   return id;
 }
 
-/** First clear of a ランダム board: a few points by tier, once per board. Returns the points given. */
-export function recordRandomClear(save: SaveFile, id: string, elapsedMs: number, now = new Date().toISOString()): number {
+/** First clear of a ランダム board: a few points by tier plus the treats left, once per board. Returns the points given. */
+export function recordRandomClear(save: SaveFile, id: string, elapsedMs: number, mistakes: number, now = new Date().toISOString()): number {
   const entry = save.random[id];
   const draw = parseRandomId(id);
   if (!entry || !draw || entry.clearedAt) return 0;
@@ -318,7 +318,7 @@ export function recordRandomClear(save: SaveFile, id: string, elapsedMs: number,
   save.updatedAt = now;
   // The log pays an id once, also when two devices merge (merge-saves joinLog).
   if (save.wallet.earnedLog.some((item) => item.puzzleId === id)) return 0;
-  const points = randomPoints(draw.tier);
+  const points = randomPoints(draw.tier) + treatBonus(mistakes);
   save.wallet.points += points;
   save.wallet.earnedLog.push({ puzzleId: id, points, at: now });
   return points;
@@ -356,7 +356,7 @@ export function recordClear(
     return 0;
   }
   const meta = metas.find((item) => item.id === puzzleId);
-  const awarded = meta ? awardFor(meta, hintsUsed === 0 && mistakes === 0) : 10;
+  const awarded = meta ? awardFor(meta, mistakes) : 10;
   save.progress.cleared[stable] = { firstClearedAt: now, bestMs: elapsedMs, hintsUsed };
   save.wallet.points += awarded;
   save.wallet.earnedLog.push({ puzzleId: stable, points: awarded, at: now });
@@ -779,7 +779,7 @@ function finishLegacy(base: SaveFile, cleared: Record<string, { elapsedMs?: numb
     if (seen.has(stable)) continue;
     seen.add(stable);
     const meta = metas.find((item) => item.id === id);
-    const points = meta ? awardFor(meta, false) : 10;
+    const points = meta ? awardFor(meta, UNKNOWN_MISTAKES) : 10;
     base.progress.cleared[stable] = {
       firstClearedAt: now,
       ...(typeof record.elapsedMs === "number" ? { bestMs: record.elapsedMs } : {}),

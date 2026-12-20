@@ -534,9 +534,9 @@ function DailyRoute({ puzzle, save, setSave, onOpenSettings }: { puzzle: Puzzle;
         onBack={() => goBackTo(HOME)}
         onLevels={() => goBackTo(HOME)}
         onNext={() => goBackTo(HOME)}
-        onClear={(elapsedMs) => {
+        onClear={(elapsedMs, _hintsUsed, mistakes) => {
           updateSave((file) => {
-            recordDailyClear(file, day, elapsedMs);
+            recordDailyClear(file, day, elapsedMs, mistakes);
           });
           setSave(loadSave());
         }}
@@ -577,9 +577,9 @@ function RandomRoute({ puzzle, today, save, setSave, onOpenSettings }: { puzzle:
           if (id) navigate({ name: "randomPlay", id });
           else goBackTo(list);
         }}
-        onClear={(elapsedMs) => {
+        onClear={(elapsedMs, _hintsUsed, mistakes) => {
           updateSave((file) => {
-            recordRandomClear(file, puzzle.id, elapsedMs);
+            recordRandomClear(file, puzzle.id, elapsedMs, mistakes);
           });
           setSave(loadSave());
         }}
