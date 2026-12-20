@@ -714,3 +714,45 @@ function buildBoard(size: number, regions: readonly number[]): Board {
 }
 
 
+
+/**
+ * Wrong guesses along the reasoned path (research: Pelánek's refutation score). At the start and
+ * after each cat, every open cell that is not in the answer is tried as a cat and followed with
+ * singles and line locks only. `slow` counts the ones that do not break that way (a guess there
+ * leads a player on), `tempting` those of them that sit in a line or color with only 2 open cells.
+ */
+export function wrongGuesses(puzzle: Puzzle, trace: HumanTrace): { checkpoints: number; wrong: number; slow: number; tempting: number; maxSlowShare: number } {
+  const board = makeBoard(puzzle);
+  const state = new Uint8Array(puzzle.regions.length);
+  for (const given of puzzle.givens) place(board, state, given);
+  const answer = new Set(puzzle.solution.map((col, row) => row * puzzle.size + col));
+  let checkpoints = 0;
+  let wrong = 0;
+  let slow = 0;
+  let tempting = 0;
+  let maxSlowShare = 0;
+  const check = () => {
+    checkpoints += 1;
+    let w = 0;
+    let s = 0;
+    for (let cell = 0; cell < state.length; cell += 1) {
+      if (state[cell] !== UNKNOWN || answer.has(cell)) continue;
+      w += 1;
+      if (trialChain(board, state, cell, false) !== null) continue;
+      s += 1;
+      const narrow = board.groups.some((group) => group.cells.includes(cell) && group.cells.filter((c) => state[c] === UNKNOWN).length === 2 && !group.cells.some((c) => state[c] === CAT));
+      if (narrow) tempting += 1;
+    }
+    wrong += w;
+    slow += s;
+    if (w > 0) maxSlowShare = Math.max(maxSlowShare, s / w);
+  };
+  check();
+  for (const move of trace.moves) {
+    if (move.technique === "memo") continue;
+    for (const cell of move.marks) state[cell] = OUT;
+    for (const cat of move.cats) place(board, state, cat);
+    if (move.cats.length > 0 && !isSolved(board, state)) check();
+  }
+  return { checkpoints, wrong, slow, tempting, maxSlowShare };
+}

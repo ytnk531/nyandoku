@@ -22,6 +22,7 @@ import { minRegionFor } from "../../src/game/opening.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Difficulty, Puzzle } from "../../src/game/types.ts";
 import { stableSearchTime } from "../../src/game/search-time.ts";
+import { guessTrap } from "../../src/game/long-play.ts";
 import { craftPuzzle } from "./generators.ts";
 import { legalLater } from "./human-climb.ts";
 import { flipBorder } from "./shape-move.ts";
@@ -53,6 +54,13 @@ const BELOW = Number(process.env.BELOW ?? 101);
  *   EASE=0.5 EASE_MAX=0.8 MIN_GAIN=0 ONLY=normal-11,normal-13 … make
  */
 const EASE = Number(process.env.EASE ?? 0);
+/**
+ * Boards players take long on (docs/long-play.md): TRAP_W > 0 values one point of guessTrap
+ * (src/game/long-play.ts, 0–1: wrong cats that singles and line locks do not refute) as
+ * TRAP_W × 100 fun. Search time is already capped by EASE_MAX, so this changes what kind of
+ * hard a board is, not how much.  TRAP_W=0.5 MIN_GAIN=-3 ONLY=normal-21 … make
+ */
+const TRAP_W = Number(process.env.TRAP_W ?? 0);
 // Without EASE, a new board may take at most 20% more search time, so a fun climb does not undo
 // a gentle board or move a level far up its chapter.
 const EASE_MAX = Number(process.env.EASE_MAX ?? (EASE > 0 ? 0.8 : 1.2));
@@ -99,7 +107,8 @@ function make() {
     }
     const startShape = shapeScore(slot);
     const startSearch = stableSearchTime(slot, traceHuman(slot, { trials: false }));
-    const valueOf = (fun: number, shape: number, search: number) => fun + SHAPE_W * 100 * (shape - startShape) - EASE * search;
+    const startTrap = TRAP_W > 0 ? guessTrap(slot) : 0;
+    const valueOf = (fun: number, shape: number, search: number, trap = startTrap) => fun + SHAPE_W * 100 * (shape - startShape) - EASE * search + TRAP_W * 100 * (trap - startTrap);
     const keeps = (puzzle: Puzzle, fun: number, shape: number, search: number) =>
       fun >= start + MIN_GAIN &&
       shape >= startShape + MIN_SHAPE_GAIN &&
@@ -119,7 +128,8 @@ function make() {
         const shape = shapeScore(puzzle);
         const search = scores.search;
         const gap = specGap(scores, spec);
-        return { fun: scores.fun, shape, search, gap, value: gap * 100 + valueOf(scores.fun, shape, search) };
+        const trap = TRAP_W > 0 ? guessTrap(puzzle, trace) : startTrap;
+        return { fun: scores.fun, shape, search, gap, value: gap * 100 + valueOf(scores.fun, shape, search, trap) };
       };
       let current = from;
       let rated = rate(from);
