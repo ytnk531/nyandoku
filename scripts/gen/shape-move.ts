@@ -1,6 +1,6 @@
 import { regionsAreConnected } from "../../src/game/generate.ts";
 import { DIRS, regionShape } from "../../src/game/opening.ts";
-import { countSolutions } from "../../src/game/solver.ts";
+import { stillUniqueAfterRecolor } from "../../src/game/solver.ts";
 import type { Puzzle } from "../../src/game/types.ts";
 
 /** Give the forced cell's region one more candidate, without moving the answer. */
@@ -25,12 +25,11 @@ export function widenForced(puzzle: Puzzle, index: number, minRegion: number): P
       regions[next] = donor;
       continue;
     }
-    const counted = countSolutions(size, regions, puzzle.givens, 2);
-    if (counted.count !== 1 || !counted.solution || counted.solution.some((value, r) => value !== puzzle.solution[r])) {
+    if (!stillUniqueAfterRecolor(size, regions, puzzle.givens, puzzle.solution, [next])) {
       regions[next] = donor;
       continue;
     }
-    return { ...puzzle, regions, solution: counted.solution };
+    return { ...puzzle, regions, solution: puzzle.solution.slice() };
   }
   return null;
 }
@@ -163,9 +162,8 @@ function paintSteal(puzzle: Puzzle, home: number, minRegion: number, takes: read
     if (sizes.some((count) => count === 0)) continue;
     if (sizes.some((count, id) => id !== home && count < minRegion && count < (before[id] ?? 0))) continue;
     if (!regionsAreConnected(size, regions)) continue;
-    const counted = countSolutions(size, regions, puzzle.givens, 2);
-    if (counted.count !== 1 || !counted.solution || counted.solution.some((value, row) => value !== puzzle.solution[row])) continue;
-    return { ...puzzle, regions, solution: counted.solution };
+    if (!stillUniqueAfterRecolor(size, regions, puzzle.givens, puzzle.solution, cells)) continue;
+    return { ...puzzle, regions, solution: puzzle.solution.slice() };
   }
   return null;
 }
@@ -202,9 +200,8 @@ export function flipBorder(puzzle: Puzzle, index: number, minRegion: number): Pu
       regions[index] = home;
       continue;
     }
-    const counted = countSolutions(size, regions, puzzle.givens, 2);
-    if (counted.count === 1 && counted.solution && counted.solution.every((value, r) => value === puzzle.solution[r])) {
-      return { ...puzzle, regions, solution: counted.solution };
+    if (stillUniqueAfterRecolor(size, regions, puzzle.givens, puzzle.solution, [index])) {
+      return { ...puzzle, regions, solution: puzzle.solution.slice() };
     }
     regions[index] = home;
   }

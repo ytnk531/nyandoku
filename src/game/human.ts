@@ -107,7 +107,10 @@ type Board = {
   cols: Group[];
   regionGroups: Group[];
   /** Cells a cat on this cell rules out: same row, column, color, and the 8 around it. */
-  sees: Set<number>[];
+  sees: number[][];
+  /** The same as bit sets, `words` 32-bit words per cell. */
+  seeBits: Uint32Array[];
+  words: number;
 };
 
 /** Short trials force at most this many cats before the contradiction. */
@@ -320,8 +323,17 @@ function spotsAt(board: Board, state: Uint8Array): ScanSpots {
   }
   const count = [0, 0, 0, 0, 0, 0];
   for (const lines of [board.rows, board.cols]) {
-    const regionWidth = openRegions.map((region) => new Set(region.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => lineOf(board, lines, cell))).size);
-    const lineWidth = lines.filter(open).map((line) => new Set(line.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => board.regions[cell]!)).size);
+    // How many lines each open color still reaches, and how many colors each open line still holds.
+    const regionWidth = openRegions.map((region) => {
+      let mask = 0;
+      for (const cell of region.cells) if (state[cell] === UNKNOWN) mask |= 1 << lineOf(board, lines, cell);
+      return popcount(mask);
+    });
+    const lineWidth = lines.filter(open).map((line) => {
+      let mask = 0;
+      for (const cell of line.cells) if (state[cell] === UNKNOWN) mask |= 1 << board.regions[cell]!;
+      return popcount(mask);
+    });
     for (let k = 2; k <= MAX_SPAN; k += 1) {
       count[k]! += regionWidth.filter((width) => width <= k).length + lineWidth.filter((width) => width <= k).length;
     }
@@ -393,22 +405,43 @@ function locks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
 
 /** A cell whose cat would leave some row, column or color with no place. */
 function attacks(board: Board, state: Uint8Array): Omit<HumanMove, "options">[] {
-  const out: Omit<HumanMove, "options">[] = [];
-  const openGroups = board.groups
-    .filter((group) => !group.cells.some((cell) => state[cell] === CAT))
-    .map((group) => ({ group, open: group.cells.filter((cell) => state[cell] === UNKNOWN) }));
-  for (let cell = 0; cell < state.length; cell += 1) {
-    if (state[cell] !== UNKNOWN) continue;
-    const sees = board.sees[cell]!;
-    for (const { group, open } of openGroups) {
-      if (open.length === 0 || group.cells.includes(cell)) continue;
-      if (open.every((other) => sees.has(other))) {
-        out.push({ technique: "attack", cats: [], marks: [cell], why: whyOf(group) });
-        break;
+  // The cells that see every open cell of a group are the AND of what those cells see (seeing is
+  // mutual). Each such cell is reported once, for the first group in board order, as before.
+  const owner = new Int32Array(state.length).fill(-1);
+  const openGroups = board.groups.filter((group) => !group.cells.some((cell) => state[cell] === CAT));
+  const reach = new Uint32Array(board.words);
+  openGroups.forEach((group, at) => {
+    let first = true;
+    for (const cell of group.cells) {
+      if (state[cell] !== UNKNOWN) continue;
+      const bits = board.seeBits[cell]!;
+      if (first) reach.set(bits);
+      else for (let word = 0; word < reach.length; word += 1) reach[word]! &= bits[word]!;
+      first = false;
+    }
+    if (first) return;
+    for (let word = 0; word < reach.length; word += 1) {
+      let left = reach[word]!;
+      while (left !== 0) {
+        const low = left & -left;
+        left ^= low;
+        const cell = word * 32 + 31 - Math.clz32(low);
+        if (owner[cell] === -1 && state[cell] === UNKNOWN && !inGroup(board, group, cell)) owner[cell] = at;
       }
     }
+  });
+  const out: Omit<HumanMove, "options">[] = [];
+  for (let cell = 0; cell < state.length; cell += 1) {
+    const at = owner[cell]!;
+    if (at >= 0) out.push({ technique: "attack", cats: [], marks: [cell], why: whyOf(openGroups[at]!) });
   }
   return out;
+}
+
+function inGroup(board: Board, group: Group, cell: number): boolean {
+  if (group.kind === "row") return Math.floor(cell / board.size) === group.id;
+  if (group.kind === "col") return cell % board.size === group.id;
+  return board.regions[cell] === group.id;
 }
 
 /**
@@ -423,38 +456,81 @@ function counting(board: Board, state: Uint8Array, minSpan: number, maxSpan: num
   for (const lines of [board.rows, board.cols]) {
     const axis: MoveWhy["axis"] = lines === board.rows ? "row" : "col";
     const openLines = lines.filter((line) => !line.cells.some((cell) => state[cell] === CAT));
-    const regionSpan = new Map<number, Set<number>>();
-    for (const region of openRegions) {
-      regionSpan.set(region.id, new Set(region.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => lineOf(board, lines, cell))));
-    }
-    const lineSpan = new Map<number, Set<number>>();
-    for (const line of openLines) {
-      lineSpan.set(line.id, new Set(line.cells.filter((cell) => state[cell] === UNKNOWN).map((cell) => board.regions[cell]!)));
-    }
+    // Which lines each open color still reaches, and which colors each open line still holds, as bit masks.
+    const regionIds = openRegions.map((region) => region.id);
+    const regionMasks = openRegions.map((region) => {
+      let mask = 0;
+      for (const cell of region.cells) if (state[cell] === UNKNOWN) mask |= 1 << lineOf(board, lines, cell);
+      return mask;
+    });
+    const lineIds = openLines.map((line) => line.id);
+    const lineMasks = openLines.map((line) => {
+      let mask = 0;
+      for (const cell of line.cells) if (state[cell] === UNKNOWN) mask |= 1 << board.regions[cell]!;
+      return mask;
+    });
     for (let span = minSpan; span <= Math.min(maxSpan, Math.floor(openRegions.length / 2)); span += 1) {
-      for (const combo of combinations(openRegions.map((region) => region.id), span)) {
-        const covered = union(combo.map((id) => regionSpan.get(id)!));
-        if (covered.size !== span) continue;
+      for (const [combo, covered] of tightSets(regionIds, regionMasks, span)) {
         const inCombo = new Set(combo);
         const marks: number[] = [];
         for (let cell = 0; cell < state.length; cell += 1) {
-          if (state[cell] === UNKNOWN && covered.has(lineOf(board, lines, cell)) && !inCombo.has(board.regions[cell]!)) marks.push(cell);
+          if (state[cell] === UNKNOWN && hasBit(covered, lineOf(board, lines, cell)) && !inCombo.has(board.regions[cell]!)) marks.push(cell);
         }
-        addCount(out, keys, technique, marks, span, { subject: "region", axis, regions: [...combo], lines: [...covered].sort((a, b) => a - b) });
+        addCount(out, keys, technique, marks, span, { subject: "region", axis, regions: [...combo], lines: bitsOf(covered) });
       }
-      for (const combo of combinations(openLines.map((line) => line.id), span)) {
-        const covered = union(combo.map((id) => lineSpan.get(id)!));
-        if (covered.size !== span) continue;
+      for (const [combo, covered] of tightSets(lineIds, lineMasks, span)) {
         const inCombo = new Set(combo);
         const marks: number[] = [];
         for (let cell = 0; cell < state.length; cell += 1) {
-          if (state[cell] === UNKNOWN && covered.has(board.regions[cell]!) && !inCombo.has(lineOf(board, lines, cell))) marks.push(cell);
+          if (state[cell] === UNKNOWN && hasBit(covered, board.regions[cell]!) && !inCombo.has(lineOf(board, lines, cell))) marks.push(cell);
         }
-        addCount(out, keys, technique, marks, span, { subject: "line", axis, regions: [...covered].sort((a, b) => a - b), lines: [...combo] });
+        addCount(out, keys, technique, marks, span, { subject: "line", axis, regions: bitsOf(covered), lines: [...combo] });
       }
     }
   }
   return out;
+}
+
+/**
+ * Every k of the items (in the order of the old combinations walk: lexicographic by position)
+ * whose masks together cover exactly k bits, with that union. A partial pick that already covers
+ * more than k bits cannot shrink back, so its extensions are skipped; that skips only picks the
+ * full walk would have dropped, and keeps the order.
+ */
+function tightSets(ids: readonly number[], masks: readonly number[], k: number): [number[], number][] {
+  const out: [number[], number][] = [];
+  const pick: number[] = [];
+  const walk = (start: number, covered: number) => {
+    if (pick.length === k) {
+      if (popcount(covered) === k) out.push([pick.slice(), covered]);
+      return;
+    }
+    for (let i = start; i <= ids.length - (k - pick.length); i += 1) {
+      const next = covered | masks[i]!;
+      if (popcount(next) > k) continue;
+      pick.push(ids[i]!);
+      walk(i + 1, next);
+      pick.pop();
+    }
+  };
+  walk(0, 0);
+  return out;
+}
+
+function hasBit(mask: number, bit: number): boolean {
+  return ((mask >>> bit) & 1) === 1;
+}
+
+function bitsOf(mask: number): number[] {
+  const out: number[] = [];
+  for (let bit = 0; mask >>> bit !== 0; bit += 1) if (hasBit(mask, bit)) out.push(bit);
+  return out;
+}
+
+function popcount(value: number): number {
+  let bits = value - ((value >>> 1) & 0x55555555);
+  bits = (bits & 0x33333333) + ((bits >>> 2) & 0x33333333);
+  return (((bits + (bits >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
 }
 
 function addCount(out: Omit<HumanMove, "options">[], keys: Set<string>, technique: HumanTechnique, marks: number[], span: number, why: MoveWhy) {
@@ -570,8 +646,31 @@ function lineOf(board: Board, lines: Group[], cell: number): number {
   return lines === board.rows ? Math.floor(cell / board.size) : cell % board.size;
 }
 
+/**
+ * Boards are built from the colors alone, and scoring traces the same puzzle several times
+ * (each orientation, then its scan spots), so the last few are kept. A cached board is used only
+ * when the colors match cell for cell, so a regions array changed in place is never mistaken.
+ */
+const boardCache: Board[] = [];
+const BOARD_CACHE = 16;
+
 function makeBoard(puzzle: Puzzle): Board {
-  const size = puzzle.size;
+  for (const board of boardCache) {
+    if (board.size === puzzle.size && sameColors(board.regions, puzzle.regions)) return board;
+  }
+  const board = buildBoard(puzzle.size, puzzle.regions.slice());
+  boardCache.unshift(board);
+  if (boardCache.length > BOARD_CACHE) boardCache.pop();
+  return board;
+}
+
+function sameColors(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index += 1) if (a[index] !== b[index]) return false;
+  return true;
+}
+
+function buildBoard(size: number, regions: readonly number[]): Board {
   const rows: Group[] = [];
   const cols: Group[] = [];
   const regionGroups: Group[] = [];
@@ -580,36 +679,38 @@ function makeBoard(puzzle: Puzzle): Board {
     cols.push({ kind: "col", id: i, cells: Array.from({ length: size }, (_, r) => r * size + i) });
     regionGroups.push({ kind: "region", id: i, cells: [] });
   }
-  puzzle.regions.forEach((region, cell) => regionGroups[region]!.cells.push(cell));
-  const sees = puzzle.regions.map((region, cell) => {
+  regions.forEach((region, cell) => regionGroups[region]!.cells.push(cell));
+  // In the order a Set of row, column, color and the 8 around would list them, without the cell itself.
+  const stamp = new Int32Array(regions.length).fill(-1);
+  const sees = regions.map((region, cell) => {
     const row = Math.floor(cell / size);
     const col = cell % size;
-    const set = new Set<number>([...rows[row]!.cells, ...cols[col]!.cells, ...regionGroups[region]!.cells]);
+    const list: number[] = [];
+    const add = (other: number) => {
+      if (stamp[other] === cell) return;
+      stamp[other] = cell;
+      list.push(other);
+    };
+    for (const other of rows[row]!.cells) add(other);
+    for (const other of cols[col]!.cells) add(other);
+    for (const other of regionGroups[region]!.cells) add(other);
     for (let dr = -1; dr <= 1; dr += 1) {
       for (let dc = -1; dc <= 1; dc += 1) {
         const r = row + dr;
         const c = col + dc;
-        if (r >= 0 && c >= 0 && r < size && c < size) set.add(r * size + c);
+        if (r >= 0 && c >= 0 && r < size && c < size) add(r * size + c);
       }
     }
-    set.delete(cell);
-    return set;
+    list.splice(list.indexOf(cell), 1);
+    return list;
   });
-  return { size, regions: puzzle.regions, groups: [...rows, ...cols, ...regionGroups], rows, cols, regionGroups, sees };
+  const words = Math.ceil(regions.length / 32);
+  const seeBits = sees.map((list) => {
+    const bits = new Uint32Array(words);
+    for (const other of list) bits[other >>> 5]! |= 1 << (other & 31);
+    return bits;
+  });
+  return { size, regions, groups: [...rows, ...cols, ...regionGroups], rows, cols, regionGroups, sees, seeBits, words };
 }
 
-function union(sets: Set<number>[]): Set<number> {
-  const out = new Set<number>();
-  for (const set of sets) for (const value of set) out.add(value);
-  return out;
-}
 
-function* combinations(items: number[], k: number, start = 0, prefix: number[] = []): Generator<number[]> {
-  if (prefix.length === k) {
-    yield prefix;
-    return;
-  }
-  for (let i = start; i <= items.length - (k - prefix.length); i += 1) {
-    yield* combinations(items, k, i + 1, [...prefix, items[i]!]);
-  }
-}

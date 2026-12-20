@@ -8,6 +8,12 @@ export type SolveResult = {
 /**
  * Count non-touching placements: one cat per row, column, and region.
  * Stops once `limit` solutions are found.
+ *
+ * Rows are filled most-constrained first (the first row with the fewest places), columns left to
+ * right, so solutions come out in a fixed order: generators that read `solution` and `other` get
+ * the same boards from the same seed. Places are bit masks over columns. Before branching, every
+ * open column and color must still have a place in some open row; a dead end there is cut at
+ * once. That cut only drops branches with no solution, so it never changes the order.
  */
 export function countSolutions(
   size: number,
@@ -17,16 +23,29 @@ export function countSolutions(
 ): SolveResult {
   if (givensConflict(size, regions, givens)) return { count: 0, solution: null, other: null };
 
-  const colUsed = Array(size).fill(false);
-  const regionUsed = Array(size).fill(false);
+  const full = (1 << size) - 1;
+  // regionCols[row * size + region]: columns of that row painted in that region.
+  const regionCols = new Int32Array(size * size);
+  for (let index = 0; index < regions.length; index += 1) {
+    const row = Math.floor(index / size);
+    regionCols[row * size + regions[index]!]! |= 1 << (index % size);
+  }
   const placedCol = Array<number>(size).fill(-1);
   const rowOpen = Array(size).fill(true);
+  const regionUsed = Array(size).fill(false);
+  /** Columns closed in each row by used regions. */
+  const regionBlocked = new Int32Array(size);
+  let colUsed = 0;
 
+  const markRegion = (region: number, on: boolean) => {
+    regionUsed[region] = on;
+    for (let row = 0; row < size; row += 1) regionBlocked[row]! ^= regionCols[row * size + region]!;
+  };
   for (const index of givens) {
     const row = Math.floor(index / size);
     const col = index % size;
-    colUsed[col] = true;
-    regionUsed[regions[index]!] = true;
+    colUsed |= 1 << col;
+    markRegion(regions[index]!, true);
     placedCol[row] = col;
     rowOpen[row] = false;
   }
@@ -34,17 +53,16 @@ export function countSolutions(
   let count = 0;
   let solution: number[] | null = null;
   let other: number[] | null = null;
+  const cand = new Int32Array(size);
 
-  const candidatesFor = (row: number): number[] => {
-    const found: number[] = [];
-    for (let col = 0; col < size; col += 1) {
-      if (colUsed[col]) continue;
-      const region = regions[row * size + col]!;
-      if (regionUsed[region]) continue;
-      if (!clearsNeighbors(size, placedCol, row, col)) continue;
-      found.push(col);
+  const near = (row: number): number => {
+    let mask = 0;
+    for (const other of [row - 1, row + 1]) {
+      if (other < 0 || other >= size) continue;
+      const col = placedCol[other]!;
+      if (col >= 0) mask |= (7 << col) >> 1;
     }
-    return found;
+    return mask;
   };
 
   const search = (remaining: number) => {
@@ -57,45 +75,60 @@ export function countSolutions(
     }
 
     let bestRow = -1;
-    let best: number[] | null = null;
+    let bestCount = 0;
+    let reach = 0;
     for (let row = 0; row < size; row += 1) {
       if (!rowOpen[row]) continue;
-      const cand = candidatesFor(row);
-      if (cand.length === 0) return;
-      if (!best || cand.length < best.length) {
-        best = cand;
+      const mask = full & ~colUsed & ~regionBlocked[row]! & ~near(row);
+      if (mask === 0) return;
+      cand[row] = mask;
+      reach |= mask;
+      const found = popcount(mask);
+      if (bestRow < 0 || found < bestCount) {
         bestRow = row;
-        if (cand.length === 1) break;
+        bestCount = found;
       }
     }
-    if (!best || bestRow < 0) return;
+    if (bestRow < 0) return;
+    // Every open column and color still needs a place somewhere.
+    if ((reach | colUsed) !== full) return;
+    for (let region = 0; region < size; region += 1) {
+      if (regionUsed[region]) continue;
+      let open = false;
+      for (let row = 0; row < size && !open; row += 1) {
+        if (rowOpen[row] && (cand[row]! & regionCols[row * size + region]!) !== 0) open = true;
+      }
+      if (!open) return;
+    }
 
-    rowOpen[bestRow] = false;
-    for (const col of best) {
-      const region = regions[bestRow * size + col]!;
-      colUsed[col] = true;
-      regionUsed[region] = true;
-      placedCol[bestRow] = col;
+    const row = bestRow;
+    let mask = cand[row]!;
+    rowOpen[row] = false;
+    while (mask !== 0) {
+      const bit = mask & -mask;
+      mask ^= bit;
+      const col = 31 - Math.clz32(bit);
+      const region = regions[row * size + col]!;
+      colUsed |= bit;
+      markRegion(region, true);
+      placedCol[row] = col;
       search(remaining - 1);
-      placedCol[bestRow] = -1;
-      regionUsed[region] = false;
-      colUsed[col] = false;
+      placedCol[row] = -1;
+      markRegion(region, false);
+      colUsed &= ~bit;
       if (count >= limit) break;
     }
-    rowOpen[bestRow] = true;
+    rowOpen[row] = true;
   };
 
   search(size - givens.length);
   return { count, solution, other };
 }
 
-function clearsNeighbors(size: number, placedCol: readonly number[], row: number, col: number): boolean {
-  for (let other = 0; other < size; other += 1) {
-    if (placedCol[other]! < 0) continue;
-    if (Math.abs(other - row) > 1) continue;
-    if (Math.abs(placedCol[other]! - col) <= 1) return false;
-  }
-  return true;
+function popcount(value: number): number {
+  let bits = value - ((value >>> 1) & 0x55555555);
+  bits = (bits & 0x33333333) + ((bits >>> 2) & 0x33333333);
+  return (((bits + (bits >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
 }
 
 function givensConflict(size: number, regions: readonly number[], givens: readonly number[]): boolean {
@@ -113,4 +146,25 @@ function givensConflict(size: number, regions: readonly number[], givens: readon
     }
   }
   return false;
+}
+
+/**
+ * Whether a board whose only answer was `solution` still has that one answer after `cells`
+ * changed color. When no changed cell holds a cat of that answer, the answer still fits, and any
+ * other answer must put a cat on a changed cell: one that does not would have fitted before the
+ * change too. So it is enough to look for an answer with a cat forced on each changed cell in
+ * turn, which is far quicker than counting from scratch. Otherwise it counts in full.
+ */
+export function stillUniqueAfterRecolor(
+  size: number,
+  regions: readonly number[],
+  givens: readonly number[],
+  solution: readonly number[],
+  cells: readonly number[],
+): boolean {
+  if (cells.some((cell) => solution[Math.floor(cell / size)] === cell % size)) {
+    const counted = countSolutions(size, regions, givens, 2);
+    return counted.count === 1 && !!counted.solution && counted.solution.every((col, row) => col === solution[row]);
+  }
+  return cells.every((cell) => countSolutions(size, regions, [...givens, cell], 1).count === 0);
 }
