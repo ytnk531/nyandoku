@@ -21,10 +21,12 @@ export function valueOf(scores: HumanScores, spec: HumanSpec): number {
  * Hill-climb region borders toward the spec, then toward fun. Each step moves
  * one border cell to a neighbor region while the answer stays unique.
  */
-export function climbHuman(start: Puzzle, spec: HumanSpec, minRegion: number, seed: number, steps: number): Climbed {
+export type ClimbScorer = (puzzle: Puzzle) => HumanScores;
+
+export function climbHuman(start: Puzzle, spec: HumanSpec, minRegion: number, seed: number, steps: number, score: ClimbScorer = (puzzle) => scoreHuman(puzzle)): Climbed {
   const rng = mulberry32(seed);
   let current = start;
-  let scores = scoreHuman(current);
+  let scores = score(current);
   let value = valueOf(scores, spec);
   let best: Climbed = { puzzle: current, scores, value, meets: specGap(scores, spec) === 0 };
   let stale = 0;
@@ -34,7 +36,7 @@ export function climbHuman(start: Puzzle, spec: HumanSpec, minRegion: number, se
       stale += 1;
       continue;
     }
-    const nextScores = scoreHuman(next);
+    const nextScores = score(next);
     const nextValue = valueOf(nextScores, spec);
     // Mostly uphill, with a small chance to cross a shallow dip.
     if (nextValue >= value || (nextValue > value - 8 && rng.next() < 0.08)) {

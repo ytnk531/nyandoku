@@ -181,13 +181,22 @@ function deepen(puzzle: Puzzle, minRegion: number, seed: number): Puzzle | null 
   return null;
 }
 
-export function craftPuzzle(request: GenRequest): Puzzle | null {
+/**
+ * `quietOnly`: keep any board with a legal shape whose opening is quiet (no cat at a glance, few
+ * cats from simple rules), without asking the old solver (deduce.ts) for a contra/nested tier.
+ * The human-score climb that follows decides the technique; see build-loops.ts.
+ */
+export function craftPuzzle(request: GenRequest, options: { quietOnly?: boolean } = {}): Puzzle | null {
   const puzzle = repaired(request, "blob");
   if (!puzzle) return null;
   const shaped = restoreShape(puzzle, request.minRegion);
   if (!shaped) return null;
   const current = strictQuiet(shaped, request.minRegion, 16);
   if (!legalShape(current, request.minRegion)) return null;
+  if (options.quietOnly) {
+    const open = measureLight(current);
+    return open.instantCats === 0 && open.logicCats <= logicCap(current.difficulty, current.size) ? current : null;
+  }
   const shape = regionShape(current.size, current.regions);
   const opening = measurePuzzle(current);
   if (isThoughtful(current, opening, shape, request.minRegion)) return current;

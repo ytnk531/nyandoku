@@ -77,7 +77,11 @@ const SEARCH_CAP: Record<KeyTechnique, number> = {
 
 export { humanEffort, searchTime, stableSearchTime };
 
-export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle)): HumanScores {
+/**
+ * `oneView`: score the board as it faces only, skipping the 7 other orientations. Quicker and
+ * rougher; generators may climb with it and still judge with the full score.
+ */
+export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle), options: { oneView?: boolean } = {}): HumanScores {
   const moves = trace.moves.filter((move) => move.technique !== "memo");
   let key: KeyTechnique | null = null;
   for (const move of moves) {
@@ -126,7 +130,7 @@ export function scoreHuman(puzzle: Puzzle, trace: HumanTrace = traceHuman(puzzle
   // The technique sets the floor; how much searching it takes places the puzzle inside its band.
   // Both are averaged over the board's 8 orientations: the solver's path depends on which way the
   // board faces (it takes the first move it meets), a person's experience does not.
-  const views = key === null ? [{ puzzle, trace }] : orientedViews(puzzle, trace);
+  const views = key === null || options.oneView ? [{ puzzle, trace }] : orientedViews(puzzle, trace);
   const search = key === null ? 0 : stableSearchTime(puzzle, trace, undefined, views);
   const difficulty = key === null ? 0 : Math.round(FLOOR[key] + BAND[key] * clamp(search / SEARCH_CAP[key]));
 

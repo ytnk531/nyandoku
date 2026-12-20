@@ -17,6 +17,8 @@ import { encodeExtra } from "../../src/game/extra-index.ts";
 import { EXTRA_FROM } from "../../src/game/chapters.ts";
 import { LOOP_KINDS, SECTIONS, sectionCount, type LoopKind } from "../../src/game/loops.ts";
 import { decodePoolBoard } from "../../src/game/random-pool.ts";
+import { scoreHuman } from "../../src/game/human-score.ts";
+import { traceHuman } from "../../src/game/human.ts";
 import { mulberry32 } from "../../src/game/rng.ts";
 import type { Puzzle } from "../../src/game/types.ts";
 import { craftPuzzle } from "./generators.ts";
@@ -26,6 +28,18 @@ import { climbHuman, legalLater } from "./human-climb.ts";
 const root = resolve(import.meta.dirname, "../..");
 const data = resolve(root, "src/data");
 const work = resolve(root, ".loops-build");
+
+/**
+ * How make climbs (measured 2026-12-20 against the earlier way, same judge, 5–7 min per kind:
+ * 11×11 大きな組 3.7 → 17.9 accepted boards/min, fun and search spread unchanged).
+ * - The crafter keeps any quiet, legal board instead of asking the old solver for a
+ *   contra/nested tier: the climb decides the technique anyway.
+ * - The climb scores each step from the board as it faces, without trial search; the full score
+ *   (8 orientations, trials) is only used by judge, which every kept board passes.
+ * FAST=0 brings back the earlier way.
+ */
+const FAST = process.env.FAST !== "0";
+const climbScore = (puzzle: Puzzle) => scoreHuman(puzzle, traceHuman(puzzle, { trials: false }), { oneView: true });
 
 const command = process.argv[2];
 if (command === "make") make();
@@ -83,15 +97,15 @@ function make() {
   let tries = 0;
   while (Date.now() < stopAt) {
     const rng = mulberry32(seed);
-    const crafted = craftPuzzle({ difficulty: want.craft, size: want.size, givens: want.givens(), minRegion: want.minRegion, seed });
+    const crafted = craftPuzzle({ difficulty: want.craft, size: want.size, givens: want.givens(), minRegion: want.minRegion, seed }, { quietOnly: FAST });
     seed += 1;
     if (!crafted || !legalLater(crafted, want.minRegion)) continue;
     tries += 1;
-    let climbed = climbHuman(crafted, want.spec, want.minRegion, seed + rng.int(1000), Number(process.env.STEPS ?? 250));
+    let climbed = climbHuman(crafted, want.spec, want.minRegion, seed + rng.int(1000), Number(process.env.STEPS ?? 250), FAST ? climbScore : undefined);
     seed += 1;
     // A board that already needs the right technique but falls a little short on fun gets a second climb.
     if (climbed.meets && climbed.scores.fun < want.funMin && climbed.scores.fun >= want.funMin - 8) {
-      const again = climbHuman(climbed.puzzle, want.spec, want.minRegion, seed + rng.int(1000), 300);
+      const again = climbHuman(climbed.puzzle, want.spec, want.minRegion, seed + rng.int(1000), 300, FAST ? climbScore : undefined);
       if (again.meets && again.scores.fun > climbed.scores.fun) climbed = again;
     }
     const key = canonicalKey(climbed.puzzle);
