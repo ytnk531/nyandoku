@@ -194,7 +194,8 @@ function LevelGrid({
       </div>
       {editing}
       <div>
-        <div className="grid grid-cols-5 gap-2">
+        {/* Fewer across on narrow screens (five from 22.5rem, four from 18.75rem): a done boss tile's check, crown and "11×11" overflowed a fifth of a 320px phone, of 390px at 150% text, and a quarter of 280px. */}
+        <div className="grid grid-cols-3 gap-2 min-[18.75rem]:grid-cols-4 min-[22.5rem]:grid-cols-5">
           {levels.map((level) => {
             const current = level.id === currentId;
             const cleared = clearedIds.has(level.id);
@@ -222,7 +223,8 @@ function LevelGrid({
                     }`}
                     onClick={() => onPick(level)}
                   >
-                    <span className="flex flex-col items-center leading-none">
+                    {/* Level number and board size come with the app's data, not the player's (e2e/long-values.ts). */}
+                    <span className="flex flex-col items-center leading-none" data-digits="shipped">
                       <span className="text-base">{level.level}</span>
                       <span className="mt-1 flex items-center gap-0.5 text-[10px]" data-testid={`level-size-${level.id}`}>
                         {locked ? <Lock className="h-2.5 w-2.5" aria-hidden="true" /> : cleared ? <Check data-testid="level-cleared-mark" className="h-2.5 w-2.5" strokeWidth={4} aria-hidden="true" /> : null}
@@ -265,7 +267,7 @@ function RoundHeader({ round, length, levels, at, clearedIds }: { round: number;
   const inRound = levels.filter((level) => level.level >= at && level.level < at + length);
   const cleared = inRound.filter((level) => clearedIds.has(level.id)).length;
   return (
-    <h3 data-testid={`round-${round}`} className="col-span-5 mt-2 flex items-center justify-between gap-2 border-b border-[#eadfd8] px-1 pb-1 text-sm font-black text-[#6b4f45]">
+    <h3 data-testid={`round-${round}`} className="col-span-full mt-2 flex items-center justify-between gap-2 border-b border-[#eadfd8] px-1 pb-1 text-sm font-black text-[#6b4f45]">
       <span>第{round}巡</span>
       <span className="text-xs">
         {cleared}/{inRound.length}

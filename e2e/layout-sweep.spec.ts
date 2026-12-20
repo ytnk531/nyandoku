@@ -1,6 +1,7 @@
 import { expect, test } from "./fixture.ts";
 import { driftBetween, horizontalPlaces } from "./layout-drift.ts";
 import { layoutProblems } from "./layout-probe.ts";
+import { lengthenNumbers } from "./long-values.ts";
 import { SCENES } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
 
@@ -29,6 +30,17 @@ const VIEWPORTS = [
 const BIG_TEXT = [
   { width: 390, height: 844, standard: 24, label: "文字150%" },
   { width: 1280, height: 800, standard: 32, label: "文字200%" },
+];
+
+/**
+ * Sizes checked again with every number on screen made longer (e2e/long-values.ts): the player's
+ * points, clears, streak and rank grow past what a test save holds. The narrow phones, where a
+ * longer number has the least room, and a phone on its side.
+ */
+const LONG_NUMBERS = [
+  { width: 320, height: 568 },
+  { width: 360, height: 640 },
+  { width: 844, height: 390 },
 ];
 
 /** Widths past the phone breakpoint (sm, 640px), where the game is one centered column. */
@@ -76,6 +88,19 @@ for (const scene of SCENES) {
       if (drift.length === 0) continue;
       found.push(...drift.slice(0, 8).map((line) => `${DRIFT_WIDTHS[index - 1]}→${DRIFT_WIDTHS[index]} 幅: ${line}`));
       await testInfo.attach(`drift-${DRIFT_WIDTHS[index]}`, { body: await page.screenshot(), contentType: "image/png" });
+    }
+    // Last, as it rewrites the screen's text: every number two digits longer.
+    let lengthened = 0;
+    for (const viewport of LONG_NUMBERS) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(250);
+      // Again at each size: the app may have re-rendered some text back to its short number.
+      lengthened += await lengthenNumbers(page);
+      if (lengthened === 0) break;
+      const long = await layoutProblems(page);
+      if (long.length === 0) continue;
+      found.push(...long.map((problem) => `${viewport.width}×${viewport.height} 長い数字: ${problem}`));
+      await testInfo.attach(`long-numbers-${viewport.width}x${viewport.height}`, { body: await page.screenshot(), contentType: "image/png" });
     }
     expect(found, found.join("\n")).toEqual([]);
   });

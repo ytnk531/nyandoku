@@ -148,7 +148,7 @@ function RowBody({ row, rank }: { row: RankingRow; rank: number }) {
   const honor = honorFor(row.id);
   return (
     <div className="flex min-w-0 items-center gap-3 text-[#3d302c]">
-      <span data-testid="ranking-rank" className="flex w-9 shrink-0 items-center justify-center gap-0.5 text-base font-black tabular-nums text-[#8d5e4a]">
+      <span data-testid="ranking-rank" className="flex min-w-9 shrink-0 items-center justify-center gap-0.5 text-base font-black tabular-nums text-[#8d5e4a]">
         {rank <= 3 ? <Crown className="h-4 w-4 shrink-0 text-[#94621a]" aria-hidden="true" /> : null}
         {rank}
         <span className="sr-only">位</span>

@@ -16,7 +16,7 @@
 | `npm run typecheck` | `tsc -b`。src に加えて scripts / tests / e2e も型を見る（`tsconfig.tools.json`） | 数秒 |
 | `npm test` | vitest | 12秒 |
 | `npm run check` | 問題パックの難しさ・楽しさの並び（8つの向きで解くので重め） | 8秒 |
-| `npx playwright test e2e/layout.spec.ts e2e/layout-sweep.spec.ts` | 全画面・ダイアログを 360〜1920 幅で、文字やボタンの重なり・はみ出しと、PC 幅で部品が中央の列からずれないかを機械で見る | 1分 |
+| `npx playwright test e2e/layout.spec.ts e2e/layout-sweep.spec.ts` | 全画面・ダイアログを 280〜1920 幅で、文字やボタンの重なり・はみ出し・文字が自分の枠からはみ出すこと、PC 幅で部品が中央の列からずれないか、画面の数字を全部長く（最低5桁）しても崩れないかを機械で見る | 1分 |
 | `npm run size` | ビルド済みの dist の大きさ（gzip）を上限と比べる。入口のチャンクは 177 kB まで。CI の e2e（1つ目）でも走り、表は実行のサマリーに出る。入口に何が入っているかは `npm run size:why`（ファイル・パッケージごとの内訳） | 1秒 |
 | `npm run test:e2e` | ビルドして Playwright。1ファイルだけなら `npx playwright test e2e/layout.spec.ts` | 1分強 |
 
@@ -34,6 +34,7 @@
 - `npm run build` も `tsc -b` を通すので、tests や e2e の型エラーでもビルドが落ちる。
 - CI の e2e は落ちたテストを1回だけやり直す。やり直しで通ったテストは実行のサマリーに flaky と出るので、見かけたら直す（ダイアログが出る前にキーを押す、消えかけの要素を押す、などが多い）。手元で再現するなら `taskset -c 0,1 npx playwright test --workers=2 --repeat-each=2 --retries=0`。
 - 画面やダイアログ（`ui/sheet` を使う部品）を足したら、`e2e/scenes.ts` に開き方を1つ足し、`covers` にルート名（`route:home`）か部品名を書く。全画面の重なり検査と axe がそれを開く。書き忘れると `tests/scenes.test.ts` が落ちる。e2e のビルドには届かない集計先（`https://stats.invalid`）が入るので、設定の集計の行と集計のおたずねも検査に出る。
+- 画面に出す数字は、遊び込むと長くなる（ポイントは5桁）。重なり検査は全部の数字を長くしても見る（`e2e/long-values.ts`）。長くならない数字にだけ `data-digits="2"`（上限の桁）か `data-digits="shipped"`（レベル番号などアプリのデータ）を付ける。
 - e2e で遊び方・新しくなったことを出さずに始めたいときは `e2e/seen.ts` の `skipIntros(page)`。保存キーやノートの id を直書きしない。
 - `src/release/notes.ts` の JSON は `with { type: "json" }` 付きで読む。付けないと Playwright（Node）から読めない。
 - プレイヤーに見えるレベル番号と章は `src/data/ladder.json`（1本のはしご）。問題パックを作り直したら `npx tsx scripts/build-ladder.ts` を回す（古いままだと tests/ladder.test.ts が落ちる）。問題の ID（`normal-12` など）は保存データのキーなので変えない。e2e で問題の見出しを確かめるときは `helpers.ts` の `levelTitle` / `stepOf` を使う。

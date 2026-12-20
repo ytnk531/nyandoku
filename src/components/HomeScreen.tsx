@@ -140,10 +140,11 @@ export function HomeScreen({ save, onContinue, onDaily, onRandom, onChapter, onR
               className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[20px] bg-white px-4 py-1.5 text-left shadow-[0_4px_12px_rgba(120,80,60,0.08)] [@media(max-height:860px)]:min-h-11 [@media(max-height:860px)]:py-0.5"
               onClick={() => onChapter(chapter)}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fff1ea] text-sm font-black tabular-nums" aria-hidden="true">
+              {/* Chapter numbers, level ranges and totals come with the app's data (e2e/long-values.ts); cleared never passes total. */}
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fff1ea] text-sm font-black tabular-nums" aria-hidden="true" data-digits="shipped">
                 {chapterNumber(chapter)}
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1" data-digits="shipped">
                 <span className="block text-base leading-tight font-black">
                   <span className="sr-only">第{chapterNumber(chapter)}章 </span>
                   {CHAPTER_LABEL[chapter]}
@@ -155,7 +156,7 @@ export function HomeScreen({ save, onContinue, onDaily, onRandom, onChapter, onR
               {choice.locked && choice.cleared === 0 ? (
                 <Lock className="h-4 w-4 shrink-0" aria-label="ロック中" />
               ) : (
-                <span className="shrink-0 text-sm font-black whitespace-nowrap tabular-nums" data-testid={`chapter-progress-${chapter}`}>
+                <span className="shrink-0 text-sm font-black whitespace-nowrap tabular-nums" data-testid={`chapter-progress-${chapter}`} data-digits="shipped">
                   {choice.cleared}/{choice.total}
                 </span>
               )}
@@ -166,12 +167,11 @@ export function HomeScreen({ save, onContinue, onDaily, onRandom, onChapter, onR
       </div>
 
       <div className="mt-6 [@media(max-height:700px)]:mt-3 grid grid-cols-[repeat(auto-fit,minmax(3.6rem,1fr))] gap-1.5">
-        <HomeTool label="ねこ部屋" testId="cat-room-open" onClick={onRoom}>
-          <span className="flex items-center gap-1">
-            <PawPrint className="h-5 w-5 text-[#e07a5f]" />
-            <span data-testid="paw-points" className="text-base font-black tabular-nums">
-              {save.wallet.points}
-            </span>
+        {/* The points get the whole top line and the paw sits by the label: a player deep in 番外 has
+            5-digit points (the full ladder pays ~54,000), and paw + 5 digits overflowed a 360px phone's tile. */}
+        <HomeTool label="ねこ部屋" labelIcon={<PawPrint className="h-3.5 w-3.5 shrink-0 text-[#e07a5f]" aria-hidden="true" />} testId="cat-room-open" onClick={onRoom}>
+          <span data-testid="paw-points" className="text-base leading-5 font-black tabular-nums">
+            {save.wallet.points}
           </span>
         </HomeTool>
         <HomeTool label="遊び方" testId="rules" onClick={onRules}>
@@ -192,7 +192,7 @@ export function HomeScreen({ save, onContinue, onDaily, onRandom, onChapter, onR
   );
 }
 
-function HomeTool({ label, testId, onClick, children }: { label: string; testId: string; onClick: () => void; children: ReactNode }) {
+function HomeTool({ label, labelIcon, testId, onClick, children }: { label: string; labelIcon?: ReactNode; testId: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -201,7 +201,10 @@ function HomeTool({ label, testId, onClick, children }: { label: string; testId:
       onClick={onClick}
     >
       {children}
-      <span className="text-xs font-black whitespace-nowrap max-[24rem]:text-[11px] max-[24rem]:tracking-tighter">{label}</span>
+      <span className="flex items-center gap-0.5 text-xs font-black whitespace-nowrap max-[24rem]:text-[11px] max-[24rem]:tracking-tighter">
+        {labelIcon}
+        {label}
+      </span>
     </button>
   );
 }

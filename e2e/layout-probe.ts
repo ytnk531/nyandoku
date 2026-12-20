@@ -67,6 +67,19 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       }
       return clip;
     };
+    /** The nearest box drawn around an element: a background, a border or a ring of its own. */
+    const boxOf = (element: Element): Element | null => {
+      for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        const painted =
+          (style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.backgroundColor !== "transparent") ||
+          style.backgroundImage !== "none" ||
+          ["Top", "Right", "Bottom", "Left"].some((side) => style.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "none" && parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0) ||
+          style.boxShadow !== "none";
+        if (painted) return node;
+      }
+      return null;
+    };
     const name = (element: Element) => {
       const id = element.closest("[data-testid]")?.getAttribute("data-testid");
       const picture = element instanceof HTMLImageElement ? element.alt || element.src.split("/").pop()?.split("?")[0] || "" : "";
@@ -98,6 +111,17 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         if (shown > TOLERANCE && full - shown > Math.max(2, full * 0.15)) {
           const where = raw.top < fixed.top ? "上" : "下";
           problems.push(`${name(element)} が${where}で切れている (高さ ${Math.round(full)}px のうち ${Math.round(full - shown)}px が見えない)`);
+        }
+      }
+      if (kind === "text") {
+        // Text that runs out of the box drawn around it (a pill, a badge, a button): nothing may sit
+        // on it, but the words spill past the edge of their own background. A longer number than the
+        // test save's (e2e/long-values.ts) usually breaks this way first.
+        const box = boxOf(element);
+        if (box) {
+          const edge = box.getBoundingClientRect();
+          const out = Math.max(edge.left - raw.left, raw.right - edge.right);
+          if (out > TOLERANCE) problems.push(`${name(element)} が ${name(box)} の枠から${edge.left - raw.left > raw.right - edge.right ? "左" : "右"}にはみ出している (${Math.round(out)}px)`);
         }
       }
       if (empty(rect)) return;
