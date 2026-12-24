@@ -84,12 +84,14 @@ async function ciTestsOf(sha: string): Promise<string> {
     return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
   };
   const runs = ((await api(`actions/runs?head_sha=${sha}&per_page=20`))?.workflow_runs ?? []) as { id: number; name: string; event: string }[];
-  // A commit can have more than one ci run (a push, then Run workflow): any that passed counts.
+  // A commit can have more than one ci run (a push, then Run workflow): any that passed counts,
+  // newest first. A push runs only the e2e its change can break, so when the night run, which runs
+  // them all, failed on this commit, only a Run workflow after it can say otherwise.
   let last = "ci の実行が見つかりません";
   for (const run of runs.filter((item) => item.name === "ci" && item.event !== "pull_request")) {
     const jobs = ((await api(`actions/runs/${run.id}/jobs?per_page=50`))?.jobs ?? []) as Job[];
     last = testsVerdict(jobs);
-    if (last === "passed") return last;
+    if (last === "passed" || (last === "failed" && run.event === "schedule")) return last;
   }
   return last;
 }

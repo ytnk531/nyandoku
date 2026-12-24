@@ -4,6 +4,7 @@ import { layoutProblems } from "./layout-probe.ts";
 import { lengthenNumbers } from "./long-values.ts";
 import { SCENES } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
+import { readFiles, strangersIn } from "../scripts/affected.ts";
 
 /**
  * Every screen and dialog, at phone to desktop sizes, through the generic layout probe:
@@ -46,6 +47,8 @@ const LONG_NUMBERS = [
 /** Widths past the phone breakpoint (sm, 640px), where the game is one centered column. */
 const DRIFT_WIDTHS = [768, 1280, 1920];
 
+const files = readFiles();
+
 for (const scene of SCENES) {
   test(`重なり・はみ出しが無い ${scene.name}`, async ({ page }, testInfo) => {
     // Open the scene once at the narrowest size, then widen the same page step by step.
@@ -54,6 +57,9 @@ for (const scene of SCENES) {
     await scene.open(page);
     await page.evaluate(() => document.fonts.ready);
     const found: string[] = [];
+    // Tests are picked by what a scene is said to show (ON_SCREEN in scripts/affected.ts): hold it to that.
+    const ids = await page.evaluate(() => [...new Set([...document.querySelectorAll("[data-testid]")].map((element) => element.getAttribute("data-testid")!))]);
+    expect(strangersIn(scene.name, ids, files), "scripts/affected.ts の ON_SCREEN に足してください").toEqual([]);
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       // Let entrance transitions and resize-driven layout settle.

@@ -18,6 +18,13 @@ export async function horizontalPlaces(page: Page): Promise<Map<string, Place>> 
       let next = (window as unknown as { __driftNext?: number }).__driftNext ?? 0;
       const middle = document.documentElement.clientWidth / 2;
       const out: [string, { label: string; offset: number; width: number }][] = [];
+      /** The start of an element's text, without reading a long list's whole text for each of its ancestors. */
+      const start = (element: Element) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let text = "";
+        for (let node = walker.nextNode(); node && text.length <= 14; node = walker.nextNode()) text = (text + (node as Text).data).replace(/\s+/g, " ").trimStart();
+        return text.trimEnd().slice(0, 14);
+      };
       for (const element of document.body.querySelectorAll("*")) {
         const rect = element.getBoundingClientRect();
         if (rect.width < 1 || rect.height < 1) continue;
@@ -25,7 +32,7 @@ export async function horizontalPlaces(page: Page): Promise<Map<string, Place>> 
         if (style.visibility === "hidden" || style.display === "contents") continue;
         if (!ids.has(element)) ids.set(element, next++);
         const testid = element.closest("[data-testid]")?.getAttribute("data-testid");
-        const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 14);
+        const text = start(element);
         out.push([String(ids.get(element)), { label: `${testid ? `[${testid}] ` : ""}${element.tagName.toLowerCase()}「${text}」`, offset: rect.left - middle, width: rect.width }]);
       }
       (window as unknown as { __driftNext?: number }).__driftNext = next;

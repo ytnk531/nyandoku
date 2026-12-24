@@ -6,6 +6,7 @@ import { dailyPuzzle, pickSource } from "../src/game/daily.ts";
 import { randomPuzzle, type RandomPool } from "../src/game/random-pool.ts";
 import { finishCelebration, hashOf, LADDER, placeSolution, saveWith, touchTap } from "./helpers.ts";
 import { QUIET_SEEN_ID, type Skip } from "./seen.ts";
+import { kindOf } from "../scripts/affected.ts";
 
 /**
  * Every screen and dialog of the game, each opened from a fresh page. Shared by the layout
@@ -32,7 +33,7 @@ export type Scene = {
   skip?: Skip;
 };
 
-export const SCENES: Scene[] = [
+export const EVERY_SCENE: Scene[] = [
   { name: "ホーム", covers: ["route:home"], open: (page) => visit(page, "/#/") },
   {
     // The longest home texts: a board in progress and a streak still open today.
@@ -447,6 +448,12 @@ export const SCENES: Scene[] = [
     },
   },
 ];
+
+const homeless = EVERY_SCENE.filter((scene) => !kindOf(scene.name));
+if (homeless.length > 0) throw new Error(`scripts/affected.ts の ON_SCREEN に、この場面に出る部品を書いてください: ${homeless.map((scene) => scene.name).join("、")}`);
+/** Only the kinds of scene a change can touch, when the run was told (scripts/affected.ts); all of them otherwise. */
+const kinds = process.env.E2E_SCENES?.split("\n").filter(Boolean) ?? [];
+export const SCENES = kinds.length === 0 ? EVERY_SCENE : EVERY_SCENE.filter((scene) => kinds.includes(kindOf(scene.name)!));
 
 /** Fake ranking entries (src/sync/fake.ts) with the longest cat name and big scores. */
 function rankingEntries(count: number): string {

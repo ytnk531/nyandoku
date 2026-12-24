@@ -5,10 +5,10 @@ export type Verdict = "passed" | "failed" | "running";
 
 /** How a commit's ci run stands, from its jobs: only checks and the e2e shards count, not the deploys. */
 export function testsVerdict(jobs: readonly Job[]): Verdict {
-  const tests = jobs.filter((job) => job.name === "checks" || job.name.startsWith("e2e"));
-  if (tests.length === 0) return "running";
-  if (tests.some((job) => job.status === "completed" && job.conclusion !== "success" && job.conclusion !== "skipped")) return "failed";
-  return tests.every((job) => job.status === "completed") ? "passed" : "running";
+  const tests = jobs.filter((job) => job.name === "checks" || job.name === "plan" || job.name.startsWith("e2e"));
+  if (tests.some((job) => job.status === "completed" && job.conclusion !== "success")) return "failed";
+  // The e2e jobs only appear once the plan job has picked them.
+  return tests.some((job) => job.name.startsWith("e2e")) && tests.every((job) => job.status === "completed") ? "passed" : "running";
 }
 
 /** The wait a 429 asks for, in ms: the Retry-After header, else the JSON body's retry_after, plus 5 s; 5 min when neither says. */

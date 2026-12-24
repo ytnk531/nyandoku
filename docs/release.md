@@ -60,7 +60,7 @@ Release-Note: 2026-12-03-cats-and-clear
 | ワークフロー | いつ | すること |
 | --- | --- | --- |
 | `ci` の checks | push と pull request、Actions の「Run workflow」 | `npm run lint`・警告の上限・`npm run typecheck`・`npm test`・`npm run check`・リリースノートの検査。e2e と同時に走ります |
-| `ci` の e2e | 同上 | Playwright の Chromium で `npm run test:e2e` を6つに分けて同時に走らせます（`--shard`。1つあたりテストは1分ほど）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
+| `ci` の e2e | 同上 | Playwright の Chromium で、変更に関わる e2e（下の「変えたところだけの e2e」）を最大6つに分けて同時に走らせます（`--shard`。1つあたりテストは1分ほど）。ブラウザはキャッシュします。失敗したときは Playwright のレポートと `.artifacts/` の画像を残し、失敗したテストはコミットの注釈にも出ます。1つ目はビルドの大きさも上限と比べ（`npm run size`）、表を実行のサマリーに出します |
 | `ci` の deploy nyandoku-dev / deploy nyandoku-stg | `main` で checks と e2e が通ったあと | https://nyandoku-dev.deed.page/ と https://nyandoku-stg.deed.page/ へ、別々の runner で同時に |
 | `release prod` | 上の時刻と、Actions の「Run workflow」 | ステージングのコミットが本番と違い、その `ci` が通っているときだけ、https://nyandoku.deed.page/ へ出す |
 
@@ -80,6 +80,17 @@ deed.page の無料プランは、1つのサイトにつき1時間に12回まで
 - それでも上限に当たって HTTP 429 が返ったら、サーバーが言う秒数だけ待って出し直す。待つのは合わせて20分まで。
 
 `release prod` の本番への公開も、429 なら同じように待って出し直します。
+### 変えたところだけの e2e
+
+`ci` の plan（数秒）が、その push で壊れうる e2e だけを選びます（`scripts/ci-plan.ts` と `scripts/affected.ts`。手元の `npm run prepush` も同じ選び方）。選んだものと理由は実行のサマリーに出ます。
+
+- 比べる相手は、`main` で最後に `ci` が通ったコミットです。前の push が落ちていれば、その分の変更もまとめて選びます。見つからないときは全部走ります。
+- アプリの import をたどり、変えたファイルを使う画面を決め、その画面を開く e2e を選びます。全画面の検査（layout-sweep・a11y）は、その画面の場面だけ開きます。アプリを変えたら、1問を最後まで解く `play.spec.ts` は必ず走ります。
+- `src/App.tsx`・`src/index.css`・保存・ビルドの設定・`package.json` など、どの画面にも響くものは全部走ります。どこで使うかわからないファイルも同じです。
+- リリースノートと問題データは中身の追加なので、それを並べる画面と1問を解く確認だけにします。
+- lint・型・単体テスト・`npm run check`・ビルドの大きさは、速いので毎回すべて走ります。
+- 毎日3時（日本時間）と、Actions の「Run workflow」では、全部の e2e が走ります。夜の実行は公開しません。夜に落ちたら、次に夜の実行か Run workflow が通るまで push でも全部走り、そのコミットは本番に昇格しません。
+
 ## 公開リポジトリとしての守り
 
 リポジトリは公開しています（2026-12-07 から。Actions の時間が無料になるため）。外の人が公開先へ出せないよう、次のようにしています。

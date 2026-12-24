@@ -1,5 +1,5 @@
 import { expect, test } from "./fixture.ts";
-import { SCENES } from "./scenes.ts";
+import { EVERY_SCENE } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
 
 /**
@@ -18,7 +18,7 @@ const CASES: { scene: string; width: number; height: number; insets: Insets; are
 
 for (const { scene, width, height, insets, area } of CASES) {
   test(`${scene} ${width}×${height} のボタンが画面の欠けた所にかからない`, async ({ page }) => {
-    const found = SCENES.find((item) => item.name === scene);
+    const found = EVERY_SCENE.find((item) => item.name === scene);
     if (!found) throw new Error(`no scene ${scene}`);
     await page.setViewportSize({ width, height });
     const cdp = await page.context().newCDPSession(page);

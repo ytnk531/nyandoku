@@ -2,7 +2,7 @@ import { expect, test } from "./fixture.ts";
 import { readFileSync } from "node:fs";
 import type { Puzzle } from "../src/game/types.ts";
 import { finishCelebration, LADDER, levelTitle, placeSolution } from "./helpers.ts";
-import { SCENES } from "./scenes.ts";
+import { EVERY_SCENE } from "./scenes.ts";
 import { skipIntros } from "./seen.ts";
 
 // The browser's back and forward walk the same screens as the app's own back button:
@@ -93,7 +93,7 @@ test("ボタンで閉じたシートの跡を進むで踏んでも、次の画�
 });
 
 test("クリア後のおすすめから今日の1問へ移ると、ブラウザの戻るもアプリの戻るもホームへ", async ({ page }) => {
-  await SCENES.find((scene) => scene.name === "クリア 今日の1問へのおすすめ")!.open(page);
+  await EVERY_SCENE.find((scene) => scene.name === "クリア 今日の1問へのおすすめ")!.open(page);
   await page.getByTestId("daily-nudge").click();
   await expect(page).toHaveURL(/#\/daily$/);
   await board(page);

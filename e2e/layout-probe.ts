@@ -33,59 +33,68 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     });
     const empty = (rect: Rect) => rect.right - rect.left <= TOLERANCE || rect.bottom - rect.top <= TOLERANCE;
 
-    const hidden = (element: Element): boolean => {
-      for (let node: Element | null = element; node; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return true;
-        if (node.hasAttribute("data-layout-overlay")) return true;
-      }
-      return false;
+    // A long list has thousands of parts under the same few ancestors: what an element takes from
+    // its ancestors is worked out once per element and passed down. Nothing on the page changes
+    // while this runs, so the answers stay right.
+    const styles = new Map<Element, CSSStyleDeclaration>();
+    const styleOf = (element: Element) => {
+      let style = styles.get(element);
+      if (!style) styles.set(element, (style = getComputedStyle(element)));
+      return style;
     };
+    const inherited = <T,>(work: (element: Element, parent: (element: Element) => T) => T) => {
+      const known = new Map<Element, T>();
+      const get = (element: Element): T => {
+        if (!known.has(element)) known.set(element, work(element, get));
+        return known.get(element)!;
+      };
+      return get;
+    };
+    const EVERYWHERE: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+
+    const hidden = inherited<boolean>((element, get) => {
+      const style = styleOf(element);
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return true;
+      if (element.hasAttribute("data-layout-overlay")) return true;
+      return element.parentElement ? get(element.parentElement) : false;
+    });
     /** What the element's scroll areas and clipping parents let show, and whether one of them scrolls sideways. */
-    const clipOf = (element: Element): { clip: Rect; sideScroll: boolean } => {
-      let clip: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
-      let sideScroll = false;
-      for (let node: Element | null = element; node && node !== document.documentElement; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        if (style.overflowX !== "visible" || style.overflowY !== "visible") {
-          clip = intersect(clip, node.getBoundingClientRect());
-          if ((style.overflowX === "auto" || style.overflowX === "scroll") && node.scrollWidth > node.clientWidth) sideScroll = true;
-        }
-      }
-      return { clip, sideScroll };
-    };
+    const clipOf = inherited<{ clip: Rect; sideScroll: boolean }>((element, get) => {
+      if (element === document.documentElement) return { clip: EVERYWHERE, sideScroll: false };
+      const outer = element.parentElement ? get(element.parentElement) : { clip: EVERYWHERE, sideScroll: false };
+      const style = styleOf(element);
+      if (style.overflowX === "visible" && style.overflowY === "visible") return outer;
+      const side = (style.overflowX === "auto" || style.overflowX === "scroll") && element.scrollWidth > element.clientWidth;
+      return { clip: intersect(outer.clip, element.getBoundingClientRect()), sideScroll: outer.sideScroll || side };
+    });
     /** What boxes that don't scroll up and down let show: text cut there can't be scrolled into view. */
-    const fixedClipOf = (element: Element): Rect => {
-      let clip: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
-      for (let node: Element | null = element; node && node !== document.documentElement; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        const scrolls = (style.overflowY === "auto" || style.overflowY === "scroll") && node.scrollHeight > node.clientHeight;
-        // Text in a box that scrolls up and down can be scrolled into that box's view: boxes
-        // further out only cut the scroll box itself, which its own text and parts show.
-        if (scrolls) break;
-        if (style.overflowY !== "visible") clip = intersect(clip, node.getBoundingClientRect());
-      }
-      return clip;
-    };
+    const fixedClipOf = inherited<Rect>((element, get) => {
+      if (element === document.documentElement) return EVERYWHERE;
+      const style = styleOf(element);
+      // Text in a box that scrolls up and down can be scrolled into that box's view: boxes
+      // further out only cut the scroll box itself, which its own text and parts show.
+      if ((style.overflowY === "auto" || style.overflowY === "scroll") && element.scrollHeight > element.clientHeight) return EVERYWHERE;
+      const outer = element.parentElement ? get(element.parentElement) : EVERYWHERE;
+      return style.overflowY === "visible" ? outer : intersect(outer, element.getBoundingClientRect());
+    });
     /** The nearest box drawn around an element: a background, a border or a ring of its own. */
-    const boxOf = (element: Element): Element | null => {
-      for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        const painted =
-          (style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.backgroundColor !== "transparent") ||
-          style.backgroundImage !== "none" ||
-          ["Top", "Right", "Bottom", "Left"].some((side) => style.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "none" && parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0) ||
-          style.boxShadow !== "none";
-        if (painted) return node;
-      }
-      return null;
-    };
-    const name = (element: Element) => {
+    const boxOf = inherited<Element | null>((element, get) => {
+      if (element === document.body) return null;
+      const style = styleOf(element);
+      const painted =
+        (style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.backgroundColor !== "transparent") ||
+        style.backgroundImage !== "none" ||
+        ["top", "right", "bottom", "left"].some((side) => style.getPropertyValue(`border-${side}-style`) !== "none" && parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0) ||
+        style.boxShadow !== "none";
+      if (painted) return element;
+      return element.parentElement ? get(element.parentElement) : null;
+    });
+    const name = inherited<string>((element) => {
       const id = element.closest("[data-testid]")?.getAttribute("data-testid");
       const picture = element instanceof HTMLImageElement ? element.alt || element.src.split("/").pop()?.split("?")[0] || "" : "";
       const text = ((element.textContent ?? "").trim() || picture).replace(/\s+/g, " ").slice(0, 16);
       return `${id ? `[${id}] ` : ""}${element.tagName.toLowerCase()}「${text}」`;
-    };
+    });
 
     const parts: Part[] = [];
     const problems: string[] = [];
@@ -157,29 +166,39 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     parts.length = 0;
     parts.push(...shown);
 
+    // Only parts that share some height can overlap: go down the page and compare each part with
+    // those still open at its top, not with every other one.
+    const pairs: [number, number][] = [];
+    const down = parts.map((_, index) => index).sort((a, b) => parts[a]!.rect.top - parts[b]!.rect.top);
+    let open: number[] = [];
+    for (const index of down) {
+      const { rect } = parts[index]!;
+      open = open.filter((other) => parts[other]!.rect.bottom > rect.top);
+      for (const other of open) if (!empty(intersect(rect, parts[other]!.rect))) pairs.push(index < other ? [index, other] : [other, index]);
+      open.push(index);
+    }
+    pairs.sort(([a, b], [c, d]) => a - c || b - d);
+
     const seen = new Set<string>();
-    for (let i = 0; i < parts.length; i += 1) {
-      for (let j = i + 1; j < parts.length; j += 1) {
-        const a = parts[i]!;
-        const b = parts[j]!;
-        if (a.node === b.node) continue;
-        if (a.kind === "image" || b.kind === "image") {
-          if ((a.kind === "image" ? b : a).kind !== "text") continue;
-        } else if (a.kind === "text" && b.kind === "text") {
-          // Any two runs of text, even inside one button, must not overlap.
-        } else if (a.kind === "control" && b.kind === "control") {
-          if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
-        } else {
-          // Text inside a control is that control's label.
-          const [text, control] = a.kind === "text" ? [a, b] : [b, a];
-          if (control.element.contains(text.element)) continue;
-        }
-        if (empty(intersect(a.rect, b.rect))) continue;
-        const key = `${a.label} × ${b.label}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        problems.push(`${a.label} と ${b.label} が重なっている`);
+    for (const [i, j] of pairs) {
+      const a = parts[i]!;
+      const b = parts[j]!;
+      if (a.node === b.node) continue;
+      if (a.kind === "image" || b.kind === "image") {
+        if ((a.kind === "image" ? b : a).kind !== "text") continue;
+      } else if (a.kind === "text" && b.kind === "text") {
+        // Any two runs of text, even inside one button, must not overlap.
+      } else if (a.kind === "control" && b.kind === "control") {
+        if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+      } else {
+        // Text inside a control is that control's label.
+        const [text, control] = a.kind === "text" ? [a, b] : [b, a];
+        if (control.element.contains(text.element)) continue;
       }
+      const key = `${a.label} × ${b.label}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      problems.push(`${a.label} と ${b.label} が重なっている`);
     }
     return problems;
   });

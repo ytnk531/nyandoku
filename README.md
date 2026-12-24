@@ -60,7 +60,7 @@ npm run dev
 
 ```bash
 npm run verify    # CI と同じ一式: lint → typecheck → test → check → e2e → size
-npm run prepush   # push の前に（1〜3分）。lint・警告の上限・型・test・check・リリースノートと、変更に関わる e2e
+npm run prepush   # push の前に（1〜3分）。lint・警告の上限・型・test・check・リリースノートと、変更に関わる e2e（`scripts/affected.ts` が選ぶ）
 npm run lint      # oxlint のエラーだけ。警告も見るなら npm run lint:warnings
 npm run typecheck # src、scripts、tests、e2e の型
 npm test          # ルール・唯一解・ヒント経路
@@ -82,7 +82,7 @@ npm run docs:images  # README と docs の画像（docs/screenshots/、docs/scor
 
 e2e と `npm run check` が撮る画像は `.artifacts/`（git の対象外）に出ます。ふだんの実行で `docs/` は変わりません。Playwright の Chromium が入っていない環境では `/usr/bin/google-chrome` を使います。別のブラウザは `CHROME_PATH` で指定します。
 
-`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、lint・typecheck・test・check の `checks` と、6つに分けた `e2e` を並べて走らせます。公開はこの流れからだけ行います（手元から出すコマンドはありません）。
+`npm run test:e2e` は本番と同じビルドをポート 4318 で開きます。開発サーバーの 4317 とは別です。Push と pull request では `.github/workflows/ci.yml` が、lint・typecheck・test・check の `checks` と、変更に関わる `e2e`（最大6つに分ける。毎晩1回は全部）を並べて走らせます。公開はこの流れからだけ行います（手元から出すコマンドはありません）。
 
 ## 公開
 

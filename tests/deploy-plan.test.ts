@@ -18,6 +18,11 @@ describe("testsVerdict", () => {
     expect(testsVerdict([job("checks", "completed", "success"), job("e2e (1)", "queued")])).toBe("running");
     expect(testsVerdict([])).toBe("running");
   });
+  it("waits for the e2e that the plan job has yet to pick, and fails when it couldn't", () => {
+    expect(testsVerdict([job("checks", "completed", "success"), job("plan", "in_progress")])).toBe("running");
+    expect(testsVerdict([job("checks", "completed", "success"), job("plan", "completed", "success")])).toBe("running");
+    expect(testsVerdict([job("checks", "completed", "success"), job("plan", "completed", "failure"), job("e2e", "completed", "skipped")])).toBe("failed");
+  });
 });
 
 describe("retryAfterMs", () => {

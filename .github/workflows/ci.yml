@@ -10,6 +10,11 @@ on:
   # "Run workflow" in the Actions tab: test and deploy main's newest commit again, e.g. after
   # Actions was paused and no push has come since.
   workflow_dispatch:
+  # A push runs only the e2e its change can break (the plan job). Every night, 3:00 in Japan, all
+  # of them run, for what that choice can't see. If it fails, pushes run everything until a night
+  # run (or Run workflow) passes again (scripts/ci-plan.ts), and that commit isn't promoted.
+  schedule:
+    - cron: "0 18 * * *"
 
 permissions:
   contents: read
@@ -26,7 +31,7 @@ concurrency:
 
 jobs:
   # The repository is public, so Actions minutes are free and wall-clock time is what counts:
-  # the quick checks, six e2e shards, then dev and staging all run side by side.
+  # the quick checks and the e2e shards, then dev and staging, all run side by side.
   # `npm run prepush` runs the same checks before a push.
   checks:
     runs-on: ubuntu-latest
@@ -59,14 +64,43 @@ jobs:
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then since="$BEFORE"; else since="HEAD~1"; fi
           npx tsx scripts/release-gate.ts --since="$since" --until=HEAD
 
-  # Six shards (fullyParallel: tests, not files, are split), about a minute of tests each. CI's
-  # 2-core runner gets nothing from a second worker, so more shards is the way to go faster.
+  # Which e2e this change can break, and on how many shards: scripts/affected.ts follows the app's
+  # imports from what changed since the last commit on main that passed. A few seconds: no npm ci.
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Reads which earlier ci runs passed.
+      actions: read
+    outputs:
+      specs: ${{ steps.plan.outputs.specs }}
+      scenes: ${{ steps.plan.outputs.scenes }}
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Far enough back to hold the last commit that passed; without it, everything runs.
+          fetch-depth: 100
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+      - id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --experimental-strip-types scripts/ci-plan.ts
+
+  # Up to six shards (fullyParallel: tests, not files, are split), about a minute of tests each.
+  # CI's 2-core runner gets nothing from a second worker, so more shards is the way to go faster.
   e2e:
+    name: e2e (${{ matrix.shard }})
+    needs: plan
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -81,7 +115,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6
+      # No names: all of them. Through the environment, so a file name can't become a command.
+      - env:
+          SPECS: ${{ needs.plan.outputs.specs }}
+          E2E_SCENES: ${{ needs.plan.outputs.scenes }}
+        run: npm run test:e2e -- $SPECS --shard=${{ matrix.shard }}/${{ needs.plan.outputs.total }}
       # e2e has just built dist/ for production; check its size once.
       - if: matrix.shard == 1
         run: npm run size
