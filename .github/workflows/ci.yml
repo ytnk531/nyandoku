@@ -108,11 +108,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      # The runner has every library Chromium needs; of Playwright's system packages only the fonts
+      # are missing, and the Ubuntu mirror that serves them sometimes takes minutes. So they are
+      # installed once, copied beside the browser, and both come from the cache after that.
+      - id: browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+          path: |
+            ~/.cache/ms-playwright
+            ~/.local/share/fonts
+          key: ${{ runner.os }}-playwright-fonts-${{ hashFiles('package-lock.json') }}
+      - if: steps.browser.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install --with-deps chromium
+          mkdir -p ~/.local/share/fonts
+          dpkg -L fonts-wqy-zenhei fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont | grep -E '\.(ttf|ttc|otf)$' | xargs cp -t ~/.local/share/fonts
+      # Without this font, text is as wide as somewhere else and the layout checks mean nothing.
+      - run: fc-list | grep -q "WenQuanYi Zen Hei"
       # Through the environment, so a file name can't become a command.
       - env:
           SPECS: ${{ matrix.specs }}
