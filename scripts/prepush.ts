@@ -10,8 +10,8 @@ import { checkNeeded, plan, readFiles, scenesEnv, secondsOf, SWEEPS } from "./af
  * screen and the moves between screens. `--all` runs the whole choice here all the same.
  */
 const base = process.argv.find((arg) => arg.startsWith("--base="))?.slice("--base=".length) ?? "origin/main";
-/** Test-seconds, as CI counts them; about the same here on four cores. */
-const LOCAL_SECONDS = 150;
+/** Of tests (secondsOf); two workers do them in half the time. */
+const LOCAL_SECONDS = 300;
 const QUICK = ["e2e/play.spec.ts", "e2e/layout.spec.ts", "e2e/keyboard.spec.ts", "e2e/back.spec.ts"];
 
 const changed = [

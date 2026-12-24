@@ -73,10 +73,8 @@ jobs:
       # Reads which earlier ci runs passed.
       actions: read
     outputs:
-      specs: ${{ steps.plan.outputs.specs }}
       scenes: ${{ steps.plan.outputs.scenes }}
       shards: ${{ steps.plan.outputs.shards }}
-      total: ${{ steps.plan.outputs.total }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -91,8 +89,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --experimental-strip-types scripts/ci-plan.ts
 
-  # Up to six shards (fullyParallel: tests, not files, are split), about a minute of tests each.
-  # CI's 2-core runner gets nothing from a second worker, so more shards is the way to go faster.
+  # Up to eight machines, a bit over a minute of tests each. The plan deals them out by how long
+  # they take (shardsOf in scripts/affected.ts), not by number as Playwright's --shard does.
   e2e:
     name: e2e (${{ matrix.shard }})
     needs: plan
@@ -100,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -115,11 +113,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      # No names: all of them. Through the environment, so a file name can't become a command.
+      # Through the environment, so a file name can't become a command.
       - env:
-          SPECS: ${{ needs.plan.outputs.specs }}
+          SPECS: ${{ matrix.specs }}
+          E2E_SLICES: ${{ matrix.slices }}
           E2E_SCENES: ${{ needs.plan.outputs.scenes }}
-        run: npm run test:e2e -- $SPECS --shard=${{ matrix.shard }}/${{ needs.plan.outputs.total }}
+        run: npm run test:e2e -- $SPECS
       # e2e has just built dist/ for production; check its size once.
       - if: matrix.shard == 1
         run: npm run size

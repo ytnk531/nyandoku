@@ -249,13 +249,60 @@ export function checkNeeded(changed: readonly string[], files: Files): boolean {
   return changed.some((file) => loaded.has(file) || /^(src\/data\/|package(-lock)?\.json$)/.test(file) || (!files.has(file) && /^(src\/game|scripts)\//.test(file)));
 }
 
-/** About how many seconds of tests a plan is on a CI runner, to pick how many shards it gets. */
-export function secondsOf({ specs, scenes }: Plan, files: Files): number {
-  const count = (spec: string) => [...(files.get(spec) ?? "").matchAll(/^\s*test\(/gm)].length;
+/** Seconds of tests measured in the files that take long or make tests in a loop; the others go by their number of tests. */
+const SECONDS: Record<string, number> = { "e2e/ura.spec.ts": 180, "e2e/solve.spec.ts": 110, "e2e/layout.spec.ts": 70, "e2e/avatars.spec.ts": 40, "e2e/sync.spec.ts": 35 };
+const PER_TEST = 2.5;
+const PER_SCENE: Record<string, number> = { "e2e/a11y.spec.ts": 2.5, "e2e/layout-sweep.spec.ts": 7 };
+
+/** The scenes a plan opens, about: chapters made in a loop count once. */
+function sceneCount({ scenes }: Plan, files: Files): number {
   const names = [...(files.get("e2e/scenes.ts") ?? "").matchAll(/name: ["`]([^"`]+)["`]/g)].map((match) => match[1]!);
-  const opened = names.filter((name) => !scenes || scenes.includes(kindOf(name) ?? "")).length + 5;
-  return specs.reduce((sum, spec) => sum + (SWEEPS.includes(spec) ? opened * (spec === SWEEPS[0] ? 1 : 3) : spec === URA_SMOKE ? 70 : count(spec) * 1.4), 0);
+  return names.filter((name) => !scenes || scenes.includes(kindOf(name) ?? "")).length;
 }
+
+function costOf(spec: string, plan: Plan, files: Files): number {
+  const perScene = PER_SCENE[spec];
+  if (perScene) return perScene * sceneCount(plan, files);
+  return SECONDS[spec] ?? PER_TEST * [...(files.get(spec) ?? "").matchAll(/^\s*test\(/gm)].length;
+}
+
+/** About how many seconds of tests a plan is; two workers do two of them at a time. */
+export const secondsOf = (plan: Plan, files: Files): number => plan.specs.reduce((sum, spec) => sum + costOf(spec, plan, files), 0);
+
+export type Shard = { shard: number; specs: string; slices: string };
+/**
+ * The plan on as many machines as it needs, about the same seconds on each. Playwright's --shard
+ * deals out tests by number, and put nearly all of the layout sweep, whose tests are the slowest,
+ * on one machine. Here whole files are dealt out longest first, and the sweeps in slices
+ * (every nth scene, E2E_SLICES in e2e/scenes.ts).
+ */
+export function shardsOf(chosen: Plan, files: Files, { seconds, most }: { seconds: number; most: number }): Shard[] {
+  const slices = Math.min(12, sceneCount(chosen, files));
+  const parts = chosen.specs.flatMap((spec): { spec: string; slice: number; cost: number }[] => {
+    const cost = costOf(spec, chosen, files);
+    if (!SWEEPS.includes(spec) || slices === 0) return [{ spec, slice: -1, cost }];
+    // Both sweeps of a slice go together: the slices are the machine's, not the file's.
+    if (spec === SWEEPS[1] && chosen.specs.includes(SWEEPS[0]!)) return [];
+    const both = SWEEPS.filter((sweep) => chosen.specs.includes(sweep));
+    const each = both.reduce((sum, sweep) => sum + costOf(sweep, chosen, files), 0) / slices;
+    return Array.from({ length: slices }, (_, slice) => ({ spec: both.join(" "), slice, cost: each }));
+  }).sort((a, b) => b.cost - a.cost);
+  // A little over the limit isn't worth another machine's setup.
+  const count = Math.min(most, parts.length, Math.max(1, Math.ceil(secondsOf(chosen, files) / seconds - 0.25)));
+  const machines = Array.from({ length: count }, () => ({ cost: 0, specs: new Set<string>(), slices: [] as number[] }));
+  for (const part of parts) {
+    const least = machines.reduce((a, b) => (b.cost < a.cost ? b : a));
+    least.cost += part.cost;
+    for (const spec of part.spec.split(" ")) least.specs.add(spec);
+    if (part.slice >= 0) least.slices.push(part.slice);
+  }
+  return machines.map((machine, index) => ({
+    shard: index + 1,
+    specs: [...machine.specs].sort().join(" "),
+    slices: machine.slices.length > 0 ? `${machine.slices.sort((a, b) => a - b).join(",")}/${slices}` : "",
+  }));
+}
+
 /** For the e2e run's environment (E2E_SCENES): e2e/scenes.ts opens only these kinds. Empty: all. */
 export const scenesEnv = ({ scenes }: Plan) => (scenes ?? []).join("\n");
 

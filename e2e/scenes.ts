@@ -453,7 +453,10 @@ const homeless = EVERY_SCENE.filter((scene) => !kindOf(scene.name));
 if (homeless.length > 0) throw new Error(`scripts/affected.ts の ON_SCREEN に、この場面に出る部品を書いてください: ${homeless.map((scene) => scene.name).join("、")}`);
 /** Only the kinds of scene a change can touch, when the run was told (scripts/affected.ts); all of them otherwise. */
 const kinds = process.env.E2E_SCENES?.split("\n").filter(Boolean) ?? [];
-export const SCENES = kinds.length === 0 ? EVERY_SCENE : EVERY_SCENE.filter((scene) => kinds.includes(kindOf(scene.name)!));
+const wanted = kinds.length === 0 ? EVERY_SCENE : EVERY_SCENE.filter((scene) => kinds.includes(kindOf(scene.name)!));
+/** CI deals the scenes out to its machines: "0,3/12" is the 1st and 4th of every 12. */
+const [mine, slices] = (process.env.E2E_SLICES || "0/1").split("/").map((part) => part.split(",").map(Number)) as [number[], number[]];
+export const SCENES = wanted.filter((_, index) => mine.includes(index % slices[0]!));
 
 /** Fake ranking entries (src/sync/fake.ts) with the longest cat name and big scores. */
 function rankingEntries(count: number): string {

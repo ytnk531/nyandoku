@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { plan, readFiles, scenesEnv, secondsOf, type Plan } from "./affected.ts";
+import { plan, readFiles, scenesEnv, shardsOf, type Plan } from "./affected.ts";
 
 /**
  * CI's plan job: which e2e this run needs, and on how many shards. The change is measured from
@@ -10,8 +10,9 @@ import { plan, readFiles, scenesEnv, secondsOf, type Plan } from "./affected.ts"
  * Everything runs at night (schedule) and on Run workflow, whenever the change can't be narrowed
  * down, and after a night run that failed, until the next night or Run workflow passes.
  */
-const SHARD_SECONDS = 75;
-const MAX_SHARDS = 6;
+/** Of tests on each machine: a bit over a minute with two workers. Setting one up takes 40 seconds more. */
+const SHARD_SECONDS = 150;
+const MAX_SHARDS = 8;
 
 const git = (args: string[]) => {
   const result = spawnSync("git", args, { encoding: "utf8" });
@@ -21,17 +22,16 @@ const files = readFiles();
 const { chosen, base } = await choose();
 // The build itself, the way through one level and the size budget are checked every time.
 const specs = chosen.specs.length > 0 ? chosen.specs : ["e2e/play.spec.ts"];
-const shards = Math.min(MAX_SHARDS, Math.max(1, Math.ceil(secondsOf({ ...chosen, specs }, files) / SHARD_SECONDS)));
+const shards = shardsOf({ ...chosen, specs }, files, { seconds: SHARD_SECONDS, most: MAX_SHARDS });
 
 const total = [...files.keys()].filter((file) => /^e2e\/[^/]+\.spec\.ts$/.test(file)).length;
 const line = chosen.full
   ? `すべての e2e を回します: ${chosen.full}`
   : `${base?.slice(0, 7)} からの変更に関わる e2e だけを回します: ${specs.length} / ${total} ファイル${chosen.scenes && chosen.scenes.length > 0 ? `、画面は ${chosen.scenes.join("・")}` : ""}`;
-console.log(line, `\n${specs.join("\n")}\nshards ${shards}`);
+console.log(line, `\n${specs.join("\n")}\n${shards.map((shard) => JSON.stringify(shard)).join("\n")}`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n${specs.map((spec) => `- ${spec}`).join("\n")}\n`);
 if (process.env.GITHUB_OUTPUT) {
-  const list = Array.from({ length: shards }, (_, index) => index + 1);
-  appendFileSync(process.env.GITHUB_OUTPUT, `specs=${chosen.full ? "" : specs.join(" ")}\nshards=${JSON.stringify(list)}\ntotal=${shards}\nscenes<<SCENES_END\n${scenesEnv(chosen)}\nSCENES_END\n`);
+  appendFileSync(process.env.GITHUB_OUTPUT, `shards=${JSON.stringify(shards)}\nscenes<<SCENES_END\n${scenesEnv(chosen)}\nSCENES_END\n`);
 }
 
 async function choose(): Promise<{ chosen: Plan; base?: string }> {
