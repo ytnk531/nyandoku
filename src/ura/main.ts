@@ -1,8 +1,9 @@
 import "./ura.css";
 import type { Game, Puzzle } from "./base.ts";
 import { gameById, GAMES, GROUPS, LEVELS, PER_LEVEL } from "./games.ts";
+import { openGuide } from "./guides.ts";
 import { levelName, playBoard } from "./play.ts";
-import { doneCount, isDone, readShelf } from "./store.ts";
+import { doneCount, isDone, markSeen, readShelf } from "./store.ts";
 
 /**
  * ねこの裏口 (/ura.html): 30 kinds of logic puzzles behind にゃんどく, reached only through the paw
@@ -15,8 +16,8 @@ const TOTAL = LEVELS.length * PER_LEVEL;
 let leave = () => {};
 
 const icon = (game: Game) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${game.icon}</svg>`;
-const header = (title: string, note: string, back: string) =>
-  `<header class="bar"><button type="button" class="back" data-back="${back}" data-testid="ura-back" aria-label="もどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 tabindex="-1">${title}${note ? `<small>${note}</small>` : ""}</h1></header>`;
+const header = (title: string, note: string, back: string, guide = false) =>
+  `<header class="bar"><button type="button" class="back" data-back="${back}" data-testid="ura-back" aria-label="もどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 tabindex="-1">${title}${note ? `<small>${note}</small>` : ""}</h1>${guide ? `<button type="button" class="how" data-guide data-testid="ura-guide-open">遊び方</button>` : ""}</header>`;
 
 function home() {
   const shelf = readShelf();
@@ -39,17 +40,16 @@ function home() {
           .join("")}</ul></section>`,
       ).join("")}
     </div>
-    <footer><a href="/">にゃんどくへもどる</a><p>お絵かきロジックの絵は Lucide Icons（ISC License）から作りました。</p></footer>`;
+    <footer><a href="/">にゃんどくへもどる</a><p>音と振動は、にゃんどくの設定のとおりに出ます。<br>お絵かきロジックの絵は Lucide Icons（ISC License）から作りました。</p></footer>`;
 }
 
 function room(game: Game) {
   const shelf = readShelf();
   document.title = `${game.name} | ねこの裏口`;
   root.innerHTML = `
-    ${header(game.name, "", "#/")}
+    ${header(game.name, "", "#/", true)}
     <div class="room">
       <div class="sign"><span class="pane l2">${icon(game)}</span><p>${game.lead}</p></div>
-      <ul class="rules">${game.rules.map((rule) => `<li>${rule}</li>`).join("")}</ul>
       ${LEVELS.map(
         (level, index) => `<section><h2>${level}</h2><ol class="numbers">${Array.from({ length: PER_LEVEL }, (_, at) => {
           const n = index * PER_LEVEL + at;
@@ -63,14 +63,20 @@ function room(game: Game) {
 
 async function play(game: Game, at: number) {
   document.title = `${game.name} ${levelName(at)} | ねこの裏口`;
-  root.innerHTML = `${header(game.name, levelName(at), `#/${game.id}`)}<div class="play"><div data-at="stage"><p class="say">よみこみ中</p></div><details class="rules-box"><summary>ルール</summary><ul class="rules">${game.rules.map((rule) => `<li>${rule}</li>`).join("")}</ul></details></div>`;
+  root.innerHTML = `${header(game.name, levelName(at), `#/${game.id}`, true)}<div class="play"><div class="stage" data-at="stage"><p class="say">よみこみ中</p></div></div>`;
   const stage = root.querySelector<HTMLElement>('[data-at="stage"]')!;
   const here = location.hash;
   try {
     const pack = (await packs[`./packs/${game.id}.json`]!()).default;
     if (location.hash !== here || !stage.isConnected) return;
-    leave = playBoard(stage, game, pack[at]!, at, at + 1 < TOTAL ? () => go(`#/${game.id}/${at + 2}`, true) : null);
-  } catch {
+    leave = playBoard(stage, game, pack[at]!, at, { next: at + 1 < TOTAL ? () => go(`#/${game.id}/${at + 2}`, true) : null, list: () => up(`#/${game.id}`) });
+    // The first time in a game, how to play comes first.
+    if (!readShelf().seen[game.id]) {
+      markSeen(game.id);
+      openGuide(stage, game);
+    }
+  } catch (error) {
+    console.error(error);
     if (!stage.isConnected) return;
     stage.innerHTML = `<p class="say">問題を読みこめませんでした。電波を確かめて、もう一度開いてください。</p><button type="button" class="main">もう一度</button>`;
     stage.querySelector("button")!.addEventListener("click", () => location.reload());
@@ -86,13 +92,18 @@ function go(hash: string, sibling = false) {
   pending = sibling ? (up ? up + 1 : 0) : 1;
   location.hash = hash;
 }
+function up(parent: string) {
+  const steps = (history.state as Trail | null)?.up;
+  if (steps) history.go(-steps);
+  else go(parent);
+}
 root.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
   const back = target.closest<HTMLElement>("[data-back]");
-  if (back) {
-    const up = (history.state as Trail | null)?.up;
-    if (up) history.go(-up);
-    else go(back.dataset.back!);
+  if (back) return up(back.dataset.back!);
+  if (target.closest("[data-guide]")) {
+    const game = gameById(location.hash.split("/")[1]);
+    if (game) openGuide(root, game);
     return;
   }
   const link = target.closest<HTMLAnchorElement>('a[href^="#/"]');
@@ -105,6 +116,7 @@ root.addEventListener("click", (event) => {
 function show(moved: boolean) {
   leave();
   leave = () => {};
+  document.querySelector<HTMLDialogElement>("dialog.guide[open]")?.close();
   if (pending !== null) history.replaceState({ up: pending } satisfies Trail, "");
   pending = null;
   const [, id, number] = location.hash.split("/");

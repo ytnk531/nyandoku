@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { type Game, type Puzzle, solutionOf } from "../src/ura/base.ts";
+import { type Game, near8, type Puzzle, solutionOf, U } from "../src/ura/base.ts";
 import { GAMES } from "../src/ura/games.ts";
+import { GUIDES } from "../src/ura/guides.ts";
+import { bridges } from "../src/ura/lines.ts";
 import { centers, lockedCells, startState } from "../src/ura/state.ts";
 import { AXE_SOURCE, axeReport } from "./axe.ts";
 import { expect, test } from "./fixture.ts";
 import { layoutProblems } from "./layout-probe.ts";
 import { skipIntros } from "./seen.ts";
-import { solveByTap } from "./ura-solve.ts";
+import { closeGuide, solveByTap } from "./ura-solve.ts";
 
 /** ねこの裏口 (/ura.html): 30 other logic puzzles behind the paw in にゃんどく's settings. */
 const pack = (game: Game) => JSON.parse(readFileSync(new URL(`../src/ura/packs/${game.id}.json`, import.meta.url), "utf8")) as Puzzle[];
@@ -24,6 +26,7 @@ for (const game of GAMES) {
     await expect(page.getByTestId("ura-board")).toBeVisible();
     expect(page.url()).toContain(`#/${game.id}/2`);
     // The arrow goes to the room, not back through the boards. (Opened by address, so it moves forward.)
+    await closeGuide(page);
     await page.getByTestId("ura-back").click();
     await expect(page.locator(".numbers .done")).toHaveCount(1);
   });
@@ -84,11 +87,10 @@ test("とちゅうの盤が残り、2つのタブで解いた記録がどちら�
   // Half a board, then a reload.
   await page.goto(`/ura.html#/${a.id}/2`);
   const cell = startState(a, pack(a)[1]!).indexOf(-1);
-  await page.getByTestId("ura-board").focus();
   await tapCell(page, a, pack(a)[1]!, cell);
   await page.locator('[data-value="1"]').click();
   await page.reload();
-  await expect(page.locator(".board > .ink")).toHaveCount(1);
+  await expect(page.locator(".board [data-layer=marks] > g:not(.given) > .ink")).toHaveCount(1);
 });
 
 test("ヒントだけで、どの種類の盤も最後まで進める", async ({ page }) => {
@@ -97,6 +99,7 @@ test("ヒントだけで、どの種類の盤も最後まで進める", async ({
     // The last hard board: hints have to reach past plain deductions there.
     await page.goto(`/ura.html#/${game.id}/30`);
     await expect(page.getByTestId("ura-board")).toBeVisible();
+    await closeGuide(page);
     await page.evaluate(() => {
       const press = () => document.querySelector<HTMLButtonElement>('[data-testid="ura-hint"]')!.click();
       for (let step = 0; step < 900 && !document.querySelector('[data-testid="ura-cleared"]'); step += 1) press();
@@ -105,24 +108,31 @@ test("ヒントだけで、どの種類の盤も最後まで進める", async ({
   }
 });
 
-test("まちがいを赤く示し、もどすで消せる", async ({ page }) => {
+test("間違いを赤く示し、戻すで消せる", async ({ page }) => {
   const game = GAMES.find(({ id }) => id === "nanpure")!;
   const p = pack(game)[0]!;
   const cell = lockedCells(game, p, 36).indexOf(false);
   await page.goto("/ura.html#/nanpure/1");
+  await expect(page.getByTestId("ura-board")).toBeVisible();
+  await closeGuide(page);
   await tapCell(page, game, p, cell);
   await page.locator(`[data-value="${(solutionOf(game, p)[cell]! % 6) + 1}"]`).click();
-  await page.getByRole("button", { name: "確かめる" }).click();
+  // A repeat in the row turns red by itself; any other mistake when asking for a hint.
+  await page.getByTestId("ura-hint").click();
   await expect(page.getByTestId("ura-say")).toContainText("1か所");
-  await page.getByRole("button", { name: "もどす" }).click();
-  await page.getByRole("button", { name: "確かめる" }).click();
-  await expect(page.getByTestId("ura-say")).toContainText("まちがいはありません");
+  await expect(page.locator(".wrong")).toHaveCount(1);
+  await page.getByTestId("ura-undo").click();
+  await page.getByTestId("ura-hint").click();
+  await expect(page.locator(".wrong")).toHaveCount(0);
+  await expect(page.getByTestId("ura-say")).toContainText("注目");
 });
 
 test("キーボードだけで解ける", async ({ page }) => {
   const game = GAMES.find(({ id }) => id === "maru")!;
   const p = pack(game)[0]!;
   await page.goto("/ura.html#/maru/1");
+  await expect(page.getByTestId("ura-board")).toBeVisible();
+  await closeGuide(page);
   await page.getByTestId("ura-board").focus();
   for (let back = 0; back < 4; back += 1) await page.keyboard.press("ArrowLeft");
   for (let back = 0; back < 4; back += 1) await page.keyboard.press("ArrowUp");
@@ -148,7 +158,28 @@ for (const [part, hashes] of [SCREENS.slice(0, 31), SCREENS.slice(31)].entries()
       await page.evaluate((to) => {
         location.hash = to;
       }, hash);
-      if (hash.split("/").length > 2) await expect(page.getByTestId("ura-board")).toBeVisible();
+      const game = hash.split("/").length > 2 ? GAMES.find(({ id }) => id === hash.split("/")[1]) : undefined;
+      if (game) {
+        await expect(page.getByTestId("ura-board")).toBeVisible();
+        // 遊び方 opens by itself here: look at every page of it on the way.
+        for (const [at] of GUIDES[game.id]!.pages.entries()) {
+          for (const [width, height] of [[320, 568], [390, 844], [844, 390]] as const) {
+            await page.setViewportSize({ width, height });
+            const spill = await page.getByTestId("ura-guide").evaluate((box) => {
+              const pics = box.querySelector(".guide-pics")!;
+              const frame = pics.getBoundingClientRect();
+              const out = [...pics.querySelectorAll("svg, figcaption")].filter((part) => {
+                const rect = part.getBoundingClientRect();
+                return rect.left < frame.left - 0.5 || rect.right > frame.right + 0.5 || rect.top < frame.top - 0.5 || rect.bottom > frame.bottom + 0.5;
+              }).length;
+              return `${out ? "図がはみ出す " : ""}${box.scrollHeight > box.clientHeight + 1 ? "縦に送らないと読めない" : ""}`;
+            });
+            if (spill) found.push(`${hash} 遊び方${at + 1} ${width}×${height}: ${spill}`);
+          }
+          if (at === 0) found.push(...(await axeReport(page)).map((line) => `${hash} 遊び方: ${line}`));
+          await page.getByTestId("ura-guide-next").click();
+        }
+      }
       for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800]] as const) {
         await page.setViewportSize({ width, height });
         found.push(...(await layoutProblems(page)).map((line) => `${hash} ${width}×${height}: ${line}`));
@@ -165,3 +196,175 @@ async function tapCell(page: Page, game: Game, p: Puzzle, cell: number) {
   const view = (await page.getByTestId("ura-board").getAttribute("viewBox"))!.split(" ").map(Number) as [number, number, number, number];
   await page.mouse.click(box.x + ((x - view[0]) / view[2]) * box.width, box.y + ((y - view[1]) / view[3]) * box.height);
 }
+
+/** What each game's own hand does. Points are given in cells, so (0.5, 0.5) is the middle of the first one. */
+async function openBoard(page: Page, id: string, at: number) {
+  await page.goto(`/ura.html#/${id}/${at}`);
+  await expect(page.getByTestId("ura-board")).toBeVisible();
+  await closeGuide(page);
+  const p = pack(GAMES.find((game) => game.id === id)!)[at - 1]!;
+  const spot = async (x: number, y: number): Promise<[number, number]> => {
+    const box = (await page.getByTestId("ura-board").boundingBox())!;
+    const view = (await page.getByTestId("ura-board").getAttribute("viewBox"))!.split(" ").map(Number) as [number, number, number, number];
+    return [box.x + ((x * U - view[0]) / view[2]) * box.width, box.y + ((y * U - view[1]) / view[3]) * box.height];
+  };
+  const drag = async (...points: [number, number][]) => {
+    await page.mouse.move(...(await spot(...points[0]!)));
+    await page.mouse.down();
+    for (const point of points.slice(1)) await page.mouse.move(...(await spot(...point)), { steps: 4 });
+    await page.mouse.up();
+  };
+  const tap = async (cell: number, times = 1) => {
+    const [x, y] = await spot((cell % p.w) + 0.5, Math.floor(cell / p.w) + 0.5);
+    await page.mouse.move(x, y);
+    for (let count = 0; count < times; count += 1) {
+      await page.mouse.down();
+      await page.mouse.up();
+    }
+  };
+  const state = async () => (await shelf(page)).boards?.[`${id}-${at - 1}`]?.s ?? "";
+  return { p, drag, tap, state };
+}
+
+test("マインスイーパーは、1回タップで旗、2回タップでひらく。地雷をふんでも続けられる", async ({ page }) => {
+  const { p, tap, state } = await openBoard(page, "jirai", 1);
+  const start = startState(GAMES.find((game) => game.id === "jirai")!, p);
+  const mine = [...p.s].findIndex((char, cell) => char === "1" && start[cell]! < 0);
+  const safe = [...p.s].findIndex((char, cell) => char === "0" && start[cell]! < 0);
+  await tap(mine);
+  expect((await state())[mine]).toBe("1");
+  await expect(page.locator(".tally-now")).toHaveText(/^旗 1 /);
+  await page.waitForTimeout(350);
+  await tap(mine);
+  expect((await state())[mine]).toBe(".");
+  await tap(safe, 2);
+  expect((await state())[safe]).toBe("0");
+  // Two taps are one step: one 戻す closes the cell again, with no flag left behind.
+  await page.getByTestId("ura-undo").click();
+  expect((await state())[safe]).toBe(".");
+  await page.waitForTimeout(350);
+  await tap(mine, 2);
+  expect((await state())[mine]).toBe("2");
+  await expect(page.getByTestId("ura-say")).toContainText("地雷でした");
+  await solveByTap(page, GAMES.find((game) => game.id === "jirai")!, p);
+  await expect(page.getByTestId("ura-cleared")).toContainText("1回");
+});
+
+test("旗が数字の数だけ立てば、数字の2回タップでまわりがまとめてひらく", async ({ page }) => {
+  const { p, tap, state } = await openBoard(page, "jirai", 1);
+  const start = startState(GAMES.find((game) => game.id === "jirai")!, p);
+  const near = near8(p.w, p.h);
+  const cell = start.findIndex((value, at) => value === 0 && near[at]!.some((to) => p.s[to] === "1") && near[at]!.some((to) => p.s[to] === "0" && start[to]! < 0));
+  for (const to of near[cell]!) if (p.s[to] === "1") await tap(to);
+  await tap(cell, 2);
+  const now = await state();
+  for (const to of near[cell]!) expect(now[to]).toBe(p.s[to]);
+});
+
+test("星2つは、1回で×、2回で星、なぞると×が続く", async ({ page }) => {
+  const { tap, drag, state } = await openBoard(page, "hoshi", 1);
+  await tap(0);
+  expect((await state())[0]).toBe("0");
+  await page.waitForTimeout(350);
+  await tap(0, 2);
+  expect((await state())[0]).toBe("1");
+  // Its neighbors get their faint × without being part of the player's own marks.
+  await expect(page.locator(".ruled")).toHaveCount(3);
+  await drag([4.5, 6.5], [7.5, 6.5]);
+  expect((await state()).slice(52, 56)).toBe("0000");
+  await page.getByTestId("ura-undo").click();
+  expect((await state()).slice(52, 56)).toBe("....");
+});
+
+test("お絵かきは、なぞって一列にぬれ、もう一度なぞると消える", async ({ page }) => {
+  const { drag, state } = await openBoard(page, "oekaki", 1);
+  // The finger wanders off the row; the stroke does not.
+  await drag([1.5, 0.5], [3.5, 0.8], [6.5, 1.4]);
+  expect((await state()).slice(0, 20)).toBe(".111111.............");
+  await drag([1.5, 0.5], [3.5, 0.5]);
+  expect((await state()).slice(0, 10)).toBe("....111...");
+  await page.getByRole("button", { name: "ぬらない" }).click();
+  await drag([0.5, 0.5], [9.5, 0.5]);
+  expect((await state()).slice(0, 10)).toBe("0000111000");
+});
+
+test("水そうは、指の高さまで水が入る", async ({ page }) => {
+  const { p, drag, tap, state } = await openBoard(page, "suisou", 1);
+  // The tallest tank, by the letter of its cells.
+  const row = (cell: number) => Math.floor(cell / p.w);
+  const tanks = [...new Set(p.r!)].map((letter) => [...p.r!].flatMap((char, cell) => (char === letter ? [cell] : [])));
+  const tank = tanks.sort((a, b) => row(b.at(-1)!) - row(b[0]!) - (row(a.at(-1)!) - row(a[0]!)))[0]!;
+  const low = tank.at(-1)!;
+  const level = async (top: number) => {
+    const now = await state();
+    for (const cell of tank) expect(now[cell]).toBe(row(cell) >= top ? "1" : ".");
+  };
+  await drag([(low % p.w) + 0.5, row(low) + 0.5], [(low % p.w) + 0.5, row(tank[0]!) + 0.5]);
+  await level(row(tank[0]!));
+  await page.waitForTimeout(350);
+  await tap(tank[0]!);
+  await level(row(tank[0]!) + 1);
+});
+
+test("輪は点をなぞって引け、橋は島から島へすべらせてかかる", async ({ page }) => {
+  const loop = await openBoard(page, "wakka", 1);
+  await loop.drag([0, 0], [2, 0.1], [2.1, 1]);
+  const lines = await loop.state();
+  const flat = (loop.p.h + 1) * loop.p.w;
+  expect(lines.slice(0, 3)).toBe("11.");
+  expect(lines[flat + 2]).toBe("1");
+  expect([...lines].filter((char) => char === "1")).toHaveLength(3);
+  await loop.drag([0, 0], [2, 0]);
+  expect([...(await loop.state())].filter((char) => char === "1")).toHaveLength(1);
+
+  const sea = await openBoard(page, "hashi", 1);
+  const [a, b] = bridges(sea.p).ends[0]!;
+  const at = (island: number): [number, number] => [(sea.p.o![island]! % sea.p.w) + 0.5, Math.floor(sea.p.o![island]! / sea.p.w) + 0.5];
+  await sea.drag(at(a), at(b));
+  expect((await sea.state())[0]).toBe("1");
+  await sea.drag(at(b), at(a));
+  expect((await sea.state())[0]).toBe("2");
+  await sea.drag(at(a), at(b));
+  expect((await sea.state())[0]).toBe(".");
+});
+
+test("ひと筆書きは、数字からなぞると続きの数字が入り、戻ると消える", async ({ page }) => {
+  const { p, drag, state } = await openBoard(page, "michi", 1);
+  const answer = [...p.s].map((char) => parseInt(char, 36));
+  // A printed number followed by two blanks along the road.
+  const from = answer.findIndex((value, cell) => p.g![cell] === "1" && [1, 2].every((more) => p.g![answer.indexOf(value + more)] === "0"));
+  const at = (more: number): [number, number] => [(answer.indexOf(answer[from]! + more) % p.w) + 0.5, Math.floor(answer.indexOf(answer[from]! + more) / p.w) + 0.5];
+  await drag(at(0), at(1), at(2));
+  let now = await state();
+  for (const more of [1, 2]) expect(now[answer.indexOf(answer[from]! + more)]).toBe((answer[from]! + more).toString(36));
+  await page.getByTestId("ura-undo").click();
+  await drag(at(0), at(1), at(2), at(1));
+  now = await state();
+  expect(now[answer.indexOf(answer[from]! + 1)]).not.toBe(".");
+  expect(now[answer.indexOf(answer[from]! + 2)]).toBe(".");
+});
+
+test("遊び方は、はじめての種類でだけ自動で開き、いつでも開き直せる", async ({ page }) => {
+  await page.goto("/ura.html#/tento/1");
+  const guide = page.getByTestId("ura-guide");
+  await expect(guide).toBeVisible();
+  await expect(guide.getByRole("heading")).toHaveText("木1本に、テント1つ");
+  for (let turn = 0; turn < 5; turn += 1) await page.getByTestId("ura-guide-next").click();
+  await expect(guide).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId("ura-board")).toBeVisible();
+  await expect(guide).toBeHidden();
+  await page.getByTestId("ura-guide-open").click();
+  await expect(guide).toBeVisible();
+});
+
+test("リセットは確かめてから。やめれば盤はそのまま", async ({ page }) => {
+  const { tap, state } = await openBoard(page, "hoshi", 1);
+  await tap(0, 2);
+  await page.getByTestId("ura-reset").click();
+  await page.getByRole("button", { name: "やめる" }).click();
+  expect((await state())[0]).toBe("1");
+  await page.getByTestId("ura-reset").click();
+  await page.getByTestId("ura-reset-yes").click();
+  await expect(page.locator(".star")).toHaveCount(0);
+});

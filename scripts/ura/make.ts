@@ -367,6 +367,7 @@ const MAKERS: Record<string, Maker> = {
       b[tree] = 1;
       tents += 1;
     }
+    if (tents < n) return null;
     return keepIf(game, { w: n, h: n, s: text(s), b: text(b) }, level);
   },
   hoshi(game, level) {
@@ -406,7 +407,7 @@ const MAKERS: Record<string, Maker> = {
       if (b[cell] === "#" || lit.has(cell)) continue;
       s[cell] = 1;
       lit.add(cell);
-      for (const con of game.model({ ...p, s: text(s), c: ones(n * n) }).cons) if (con.why === "照らし合わないこと" && con.v.includes(cell)) for (const to of con.v) lit.add(to);
+      for (const con of game.model({ ...p, s: text(s), c: ones(n * n) }).cons) if (con.v.length === 2 && con.sweep && !con.clue && con.v.includes(cell)) for (const to of con.v) lit.add(to);
     }
     const adj = near4(n, n);
     const c = b.map((char, cell) => (char === "#" && adj[cell]!.some((to) => b[to] === ".") ? 1 : 0));
@@ -445,6 +446,8 @@ const MAKERS: Record<string, Maker> = {
       const from = pick([...levels, levels.at(-1)! + 1]);
       for (const cell of cells) if (Math.floor(cell / n) >= from) s[cell] = 1;
     }
+    // Nearly dry boards fill themselves in through their zeros.
+    if (s.filter(Boolean).length < n * n * 0.3) return null;
     return keepIf(game, { w: n, h: n, s: text(s), r }, level);
   },
   futago(game, level) {

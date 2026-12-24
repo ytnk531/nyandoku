@@ -1,4 +1,4 @@
-import { bits, popcount, type Con, type Dom } from "./engine.ts";
+import { bits, popcount, tag, type Con, type Dom } from "./engine.ts";
 
 /** Cell values of yes/no games: 0 = no (white, no mine, no line), 1 = yes. */
 export const NO = 1;
@@ -10,6 +10,8 @@ export function different(v: number[], why: string, values = 0): Con {
   return {
     v,
     why,
+    unique: true,
+    goal: true,
     f(d) {
       for (const cell of v) {
         const mask = d[cell]!;
@@ -136,7 +138,7 @@ export function sequence(v: number[], why: string, start: number, next: (state: 
 /** Different digits adding up to `sum`. The state is the set of digits used, which fixes the sum. */
 export function differentSum(v: number[], why: string, sum: number): Con {
   const total = (mask: number) => bits(mask).reduce((all, value) => all + value, 0);
-  return sequence(
+  const con = sequence(
     v,
     why,
     0,
@@ -146,6 +148,7 @@ export function differentSum(v: number[], why: string, sum: number): Con {
     },
     (used) => total(used) === sum,
   );
+  return tag(con, { unique: true, goal: true });
 }
 
 /** Cells that may hold `on` must form one connected group (adj: neighbors of each cell in v). */

@@ -10,11 +10,25 @@ export type Dom = number[];
 export type Con = {
   /** The cells it looks at and may narrow. */
   v: number[];
-  /** What the hint calls it, e.g. "この行". */
+  /** The rule it stands for, as the hint says it: one whole sentence. */
   why: string;
   /** Narrows d in place; false when no answer is left. */
   f: (d: Dom) => boolean;
+  // How the board shows it while playing (read.ts). The solver looks at none of these.
+  /** The printed clue it belongs to, which turns grey when met and red when broken. */
+  clue?: string;
+  /** Once met, its blank cells can only be "no": they get a faint × by themselves. */
+  sweep?: boolean;
+  /** Finishing it is worth a small cheer. */
+  goal?: boolean;
+  /** Repeats among these cells are the mistake, so only the repeats turn red. */
+  unique?: boolean;
+  /** Said when it is broken, for rules that no single cell can be blamed for. */
+  flaw?: string;
+  /** Not shown at all: a shortcut for the solver, or another entry already shows it. */
+  quiet?: boolean;
 };
+export const tag = (con: Con, how: Pick<Con, "clue" | "sweep" | "goal" | "unique" | "flaw" | "quiet">): Con => Object.assign(con, how);
 
 export type Model = {
   d: Dom;

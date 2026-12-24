@@ -1,6 +1,7 @@
 import { flags, type Game, mid, type Puzzle, solutionOf, U } from "./base.ts";
 import { bridges, edgesOf } from "./lines.ts";
 import { openFrom } from "./place.ts";
+import { blankIsNo } from "./read.ts";
 
 /** Cells the player can't change: givens, walls, trees, numbered islands. */
 export function lockedCells(game: Game, p: Puzzle, length: number): boolean[] {
@@ -20,9 +21,8 @@ export function startState(game: Game, p: Puzzle): number[] {
 /** Blank cells count as "no" (unpainted, no line). Mines: every safe cell has to be open. */
 export function isSolved(game: Game, solution: readonly number[], state: readonly number[]): boolean {
   if (game.kind === "mine") return solution.every((value, cell) => value === 1 || state[cell] === 0);
-  const blank = game.kind === "cycle" || game.kind === "edge" || game.kind === "bridge" || game.id === "abc" ? 0 : -1;
-  // しろくろ asks for a stone in every cell.
-  return solution.every((value, cell) => (state[cell]! < 0 && game.id !== "shirokuro" ? blank : state[cell]) === value);
+  const blank = blankIsNo(game) ? 0 : -1;
+  return solution.every((value, cell) => (state[cell]! < 0 ? blank : state[cell]) === value);
 }
 /** Where each thing the player can change sits, in board units. */
 export function centers(game: Game, p: Puzzle): [number, number][] {

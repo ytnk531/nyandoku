@@ -6,7 +6,9 @@ import { type Con, solve } from "../src/ura/engine.ts";
 import { GAMES, LEVELS, PER_LEVEL } from "../src/ura/games.ts";
 import { edgesOf } from "../src/ura/lines.ts";
 import { bands, connected, different, fleet, islands, joined, noRepeats, oneLoop, rectangle, twoIn } from "../src/ura/rules.ts";
-import { isSolved, startState } from "../src/ura/state.ts";
+import { GUIDES, picture } from "../src/ura/guides.ts";
+import { readBoard, watched } from "../src/ura/read.ts";
+import { centers, isSolved, lockedCells, startState } from "../src/ura/state.ts";
 import { doneCount, dropBoard, keepBoard, loadBoard, markDone, parseShelf, readShelf, URA_KEY } from "../src/ura/store.ts";
 
 const pack = (id: string) => JSON.parse(readFileSync(new URL(`../src/ura/packs/${id}.json`, import.meta.url), "utf8")) as Puzzle[];
@@ -187,6 +189,57 @@ describe("ねこの裏口の決まりは、ありうる答えを消さない", (
   });
 });
 
+describe("ねこの裏口の遊び方", () => {
+  it.each(GAMES.map((game) => [game.name, game] as const))("%s: ルールと操作の説明があり、図の盤がどれも描ける", (_, game) => {
+    const guide = GUIDES[game.id]!;
+    expect(guide.pages.length).toBeGreaterThanOrEqual(3);
+    for (const page of guide.pages) {
+      expect(page.pics.length).toBeGreaterThan(0);
+      for (const pic of page.pics) {
+        const p = pic.p ?? guide.p;
+        expect(pic.s, `${page.title} ${pic.s}`).toHaveLength(centers(game, p).length);
+        for (const cell of [...(pic.lit ?? []), ...(pic.bad ?? [])]) expect(cell, page.title).toBeLessThan(pic.s.length);
+        const drawn = picture(game, guide, pic);
+        expect(drawn, `${page.title} ${pic.s}`).not.toMatch(/NaN|undefined/);
+      }
+    }
+  });
+});
+
+describe("ねこの裏口の盤の見せ方", () => {
+  const readAt = (id: string, at: number, state: (solution: number[]) => number[]) => {
+    const game = GAMES.find((one) => one.id === id)!;
+    const p = pack(id)[at]!;
+    const solution = solutionOf(game, p);
+    const model = game.model(p, state(solution));
+    return { game, p, solution, out: readBoard(game, p, state(solution), lockedCells(game, p, solution.length), model, watched(game, p, model)) };
+  };
+
+  it.each(GAMES.map((game) => [game.name, game] as const))("%s: 正しい手はどこまで進めても赤くならず、自動の×は答えと食い違わない", (_, game) => {
+    for (const at of [0, 12, 29]) {
+      for (const part of [0, 0.3, 0.7, 1]) {
+        const p = pack(game.id)[at]!;
+        const start = startState(game, p);
+        const { solution, out } = readAt(game.id, at, (all) => all.map((value, cell) => (start[cell]! >= 0 ? start[cell]! : random() < part ? value : -1)));
+        // A lone half of a pair, or a rectangle half laid, is a real "not yet": those games redraw whole pieces.
+        if (game.id !== "shikaku") expect([...out.bad], `${game.id} ${at} ${part}`).toEqual([]);
+        expect(out.flaw, `${game.id} ${at} ${part}`).toBe("");
+        for (const cell of out.ruled) expect(solution[cell], `${game.id} ${at} ${part} ×${cell}`).toBe(0);
+      }
+    }
+  });
+  it("決まりに合わない手は、その場で赤くなる", () => {
+    // Two 1s side by side in a row of a sudoku; two stars that touch; a lamp facing another.
+    const twice = readAt("maru", 0, (all) => all.map((_, cell) => (cell < 2 ? 1 : -1)));
+    expect([...twice.out.bad].sort()).toEqual([0, 1]);
+    const touch = readAt("hoshi", 0, (all) => all.map((_, cell) => (cell < 2 ? 1 : -1)));
+    expect([...touch.out.bad]).toEqual(expect.arrayContaining([0, 1]));
+    expect(readAt("shikaku", 0, (all) => all.map((_, cell) => (cell === 0 ? 0 : -1))).out.bad.size).toBe(1);
+    const row = readAt("oekaki", 0, (all) => all.map((_, cell) => (cell < 10 ? 1 : -1)));
+    expect(row.out.tone("r0")).toBe("bad");
+  });
+});
+
 describe("ねこの裏口の記録", () => {
   afterEach(() => vi.unstubAllGlobals());
   const stub = (start: Record<string, string> = {}) => {
@@ -211,15 +264,15 @@ describe("ねこの裏口の記録", () => {
 
   it("壊れた記録でも開け、とちゅうの盤は60枚までに抑える", () => {
     const data = stub({ [URA_KEY]: "{broken" });
-    expect(readShelf()).toEqual({ done: {}, boards: {} });
+    expect(readShelf()).toEqual({ done: {}, boards: {}, seen: {} });
     for (let at = 0; at < 70; at += 1) {
       vi.setSystemTime(1_000 + at);
-      keepBoard("maru", at, [1, -1, 0], [0, 6, 0]);
+      keepBoard("maru", at, { state: [1, -1, 0], notes: [0, 6, 0], spent: 1200, misses: 2 });
     }
     vi.useRealTimers();
     expect(Object.keys(readShelf().boards)).toHaveLength(60);
     expect(loadBoard("maru", 0, 3)).toBeNull();
-    expect(loadBoard("maru", 69, 3)).toEqual({ state: [1, -1, 0], notes: [0, 6, 0] });
+    expect(loadBoard("maru", 69, 3)).toEqual({ state: [1, -1, 0], notes: [0, 6, 0], spent: 1200, misses: 2 });
     // A board whose shape changed in a later version is not forced onto the new one.
     expect(loadBoard("maru", 69, 4)).toBeNull();
     dropBoard("maru", 69);
