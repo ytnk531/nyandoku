@@ -90,8 +90,11 @@ function headTags(): Plugin {
     transformIndexHtml: {
       order: "pre",
       handler(html, context) {
+        // ねこの裏口 is meant to be found from inside the game, so search engines stay out and it has no share card.
+        const hidden = context.path.endsWith("/ura.html");
         // The dev server injects inline scripts for hot reload, so no policy there.
-        const fill = context.server ? "" : tags.join("\n    ");
+        const shown = hidden ? [...tags.slice(0, 2), meta({ name: "robots", content: "noindex, nofollow" })] : tags;
+        const fill = context.server ? "" : shown.join("\n    ");
         return html.replace(/<!-- nyandoku:head[^>]*-->/, fill);
       },
     },
@@ -101,7 +104,19 @@ function headTags(): Plugin {
 export default defineConfig({
   // Bundle size is held by `npm run size` (gzip budgets, scripts/size-budget.ts); vite's own
   // 500 kB (unzipped) warning printed on every build and e2e run without saying anything new.
-  build: { chunkSizeWarningLimit: 1000 },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      // にゃんどく itself, and ねこの裏口 (30 other logic puzzles) as a page of its own.
+      input: { index: fileURLToPath(new URL("./index.html", import.meta.url)), ura: fileURLToPath(new URL("./ura.html", import.meta.url)) },
+      output: {
+        // Its files sit apart, so the Service Worker and the size budget can tell them from the app's.
+        entryFileNames: (chunk) => (chunk.name === "ura" ? "assets/ura/[name]-[hash].js" : "assets/[name]-[hash].js"),
+        chunkFileNames: (chunk) => (chunk.facadeModuleId?.includes("/src/ura/") ? "assets/ura/[name]-[hash].js" : "assets/[name]-[hash].js"),
+        assetFileNames: (asset) => (asset.names.includes("ura.css") ? "assets/ura/[name]-[hash][extname]" : "assets/[name]-[hash][extname]"),
+      },
+    },
+  },
   define: { "import.meta.env.VITE_COMMIT": JSON.stringify(commit) },
   resolve: { alias: { "@nyandoku/level-sample": levelSample, "@nyandoku/accessory-sheet": accessorySheet } },
   plugins: [
@@ -137,9 +152,21 @@ export default defineConfig({
         // deploy. The precached index.html only answers when the network fails
         // (offline play). Precache-first HTML kept users on an old version
         // until the new service worker had installed in the background.
+        // ねこの裏口 is not downloaded ahead for everyone: what a visitor opened is kept (below).
+        globIgnores: ["ura.html", "assets/ura/**"],
         navigateFallback: null,
         directoryIndex: null,
         runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname === "/ura.html",
+            handler: "NetworkFirst",
+            options: { cacheName: `nyandoku-${appEnv}-ura-page` },
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/assets/ura/"),
+            handler: "CacheFirst",
+            options: { cacheName: `nyandoku-${appEnv}-ura`, expiration: { maxEntries: 80 } },
+          },
           {
             urlPattern: ({ request }) => request.mode === "navigate",
             handler: "NetworkOnly",

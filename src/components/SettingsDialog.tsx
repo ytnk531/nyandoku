@@ -1,4 +1,5 @@
 import type { SaveFile, Settings } from "../storage.ts";
+import { PawPrint } from "./CatFace.tsx";
 import { InstallButton } from "./InstallButton.tsx";
 import { PlayLogTools } from "./PlayLogTools.tsx";
 import { SaveTrouble } from "./SaveTrouble.tsx";
@@ -58,6 +59,10 @@ export function SettingsDialog({ save, onSettings, onImport, onMergeImport, onUn
         <p data-testid="app-version" className="mt-2 text-center text-[11px] font-bold text-[#7a635c]">
           版 {appVersion()}
         </p>
+        {/* The quiet way into ねこの裏口 (ura.html), 30 other logic puzzles. No label on purpose: it is there to be found. */}
+        <a href="/ura.html" data-testid="ura-door" aria-label="ねこの裏口" className="mx-auto mt-1 flex h-11 w-11 items-center justify-center text-[#7a635c]">
+          <PawPrint className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
     </Sheet>
   );
 }

@@ -50,6 +50,12 @@ async function visit(): Promise<string[]> {
     await page.getByTestId("board").waitFor({ timeout: 30_000 });
     console.log(`ok puzzle ${PUZZLE}`);
 
+    // ねこの裏口 is a second page (ura.html), which only the live host can show it serves.
+    await page.goto(new URL("/ura.html#/nanpure/1", site).href);
+    await page.getByTestId("ura-board").waitFor({ timeout: 30_000 });
+    console.log("ok ura.html");
+    await page.goto(new URL(`/#/play/${PUZZLE}`, site).href);
+
     // Right after a publish deed.page serves the ~2 MB precache cold, and the first install has
     // taken over a minute, so waiting for "active" cost minutes per deploy. What can break is the
     // worker failing to register or its install failing (it turns redundant, e.g. a precached

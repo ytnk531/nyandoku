@@ -1,0 +1,634 @@
+/* ねこの裏口: the back of an apartment house at night. Windows light up as rooms get solved. */
+:root {
+  --night: #17203a;
+  --wall: #2b3a63;
+  --dark: #111a31;
+  --line: #48598a;
+  --pale: #dfe6f7;
+  --lamp: #ffd46b;
+  --sheet: #f7f9fd;
+  --ink: #1b2747;
+  --mine: #1c6fa8;
+  --red: #c8374a;
+  color-scheme: only light;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--night);
+}
+body {
+  margin: 0;
+  color: var(--pale);
+  font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.6;
+  line-break: strict;
+}
+#ura {
+  width: 100%;
+  max-width: 35rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(0.75rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom));
+}
+h1,
+h2,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  color: inherit;
+}
+button {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  background: var(--wall);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button:disabled {
+  color: #9aa7c9;
+  cursor: default;
+}
+button[aria-pressed="true"] {
+  background: var(--lamp);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--lamp);
+  outline-offset: 2px;
+}
+h1:focus {
+  outline: none;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Home */
+.roof {
+  padding: 1rem 0 1.25rem;
+}
+.roof img {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.roof h1 {
+  font-size: 2.25rem;
+  line-height: 1.3;
+}
+.roof p {
+  max-width: 27em;
+}
+.roof .lit {
+  margin-top: 0.5rem;
+  color: var(--lamp);
+}
+.house {
+  border-top: 0.75rem solid var(--line);
+  margin: 0 -1rem;
+  padding: 0.5rem 1rem 1.25rem;
+  background: var(--wall);
+}
+.house h2 {
+  margin: 1.25rem 0 0.75rem;
+  font-size: 1.125rem;
+}
+.windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: 1rem 0.5rem;
+}
+.windows a {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+.pane {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-width: 8rem;
+  margin: 0 auto;
+  border: 0.3rem solid var(--line);
+  border-bottom-width: 0.6rem;
+  background: var(--dark);
+  color: #a9b8e0;
+}
+.pane.l1 {
+  background: #8d7440;
+  color: #fff;
+}
+.pane.l2 {
+  background: var(--lamp);
+  color: var(--ink);
+}
+.pane.l3 {
+  background: #fff1c4;
+  border-color: var(--lamp);
+  color: var(--ink);
+}
+.windows a:hover .pane {
+  border-color: var(--lamp);
+}
+.name {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.tally {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--lamp);
+}
+.icon {
+  width: 66%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon .i-fill {
+  fill: currentColor;
+}
+.icon .i-hole {
+  stroke: var(--lamp);
+}
+.icon .i-land {
+  fill: var(--lamp);
+  stroke: none;
+}
+.pane.l0 .i-hole {
+  stroke: var(--dark);
+}
+.pane.l0 .i-land {
+  fill: var(--dark);
+}
+.i-text {
+  fill: currentColor;
+  stroke: none;
+  font-weight: 700;
+}
+footer {
+  padding: 1.5rem 0 0.5rem;
+  font-size: 0.8125rem;
+}
+footer a {
+  display: inline-block;
+  padding: 0.6rem 0;
+  font-size: 1rem;
+}
+
+/* A room, and playing */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.bar h1 {
+  min-width: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+.bar small {
+  margin-left: 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+}
+.back svg {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sign {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 1.125rem;
+}
+.sign .pane {
+  flex: none;
+  width: 5rem;
+  margin: 0;
+}
+.rules li {
+  margin-bottom: 0.4rem;
+  padding-left: 1rem;
+  border-left: 3px solid var(--line);
+}
+.room h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.0625rem;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.numbers a {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  border: 2px solid var(--line);
+  background: var(--dark);
+  text-decoration: none;
+  font-size: 1.125rem;
+}
+.numbers .done {
+  background: var(--lamp);
+  border-color: var(--lamp);
+  color: var(--ink);
+}
+.numbers .half {
+  background: linear-gradient(to top, #8d7440 50%, #5c4d2f 50%);
+  color: #fff;
+}
+.table {
+  /* As wide as the column, but never so tall that the keys leave the screen. */
+  width: min(100%, max(15rem, (100dvh - 19rem) * var(--ratio)));
+  margin: 0 auto;
+}
+.board {
+  display: block;
+  width: 100%;
+  border-radius: 0.25rem;
+  background: var(--sheet);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+.board:focus-visible {
+  outline-offset: 0;
+}
+.k-cycle,
+.k-rect {
+  touch-action: none;
+}
+.say {
+  min-height: 3.2em;
+  padding: 0.5rem 0;
+  font-size: 0.9375rem;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem;
+  margin-bottom: 0.625rem;
+}
+.keys button {
+  flex: 1 1 2.75rem;
+  max-width: 5rem;
+  padding: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 1.25rem;
+}
+.keys button[data-value="-1"] {
+  font-size: 0.875rem;
+}
+.modes,
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.375rem;
+}
+.modes {
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 0.625rem;
+}
+.rules-box {
+  margin-top: 1rem;
+}
+.rules-box summary {
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+.cleared {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  background: var(--lamp);
+  color: var(--ink);
+}
+.cleared-line {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.main {
+  background: var(--ink);
+  font-weight: 700;
+}
+.plain {
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* The board */
+.sheet {
+  fill: var(--sheet);
+}
+.thin,
+.medium,
+.thick,
+.cage {
+  fill: none;
+  stroke: #a9b4ce;
+  stroke-width: 1;
+}
+.medium {
+  stroke: #63719a;
+  stroke-width: 1.8;
+}
+.thick {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: square;
+}
+.cage {
+  stroke: #63719a;
+  stroke-width: 1.2;
+  stroke-dasharray: 3.5 2.5;
+}
+.tile {
+  fill: #fff;
+  stroke: #a9b4ce;
+}
+.clue {
+  fill: var(--ink);
+}
+.small {
+  font-weight: 700;
+}
+.inverse {
+  fill: #fff;
+}
+.faded {
+  fill: #a9b4ce;
+}
+.ink {
+  fill: var(--mine);
+  font-weight: 700;
+}
+.given .ink {
+  fill: var(--ink);
+}
+.memo {
+  fill: #4b5c86;
+}
+.ineq,
+.cross,
+.trail,
+.wave,
+.pole,
+.pole-sign,
+.trunk {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cross {
+  stroke: #8a97b8;
+  stroke-width: 1.8;
+}
+.trail {
+  stroke: var(--mine);
+}
+.bead {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.bead.full,
+.block,
+.paint {
+  fill: var(--ink);
+}
+.slash {
+  stroke: #63719a;
+}
+.on-block {
+  fill: #fff;
+}
+.dot {
+  fill: #8a97b8;
+}
+.off {
+  fill: #dfe5f1;
+}
+.keep {
+  fill: none;
+  stroke: #8a97b8;
+  stroke-width: 1.5;
+}
+.lid {
+  fill: #9fb0d8;
+}
+.open {
+  fill: var(--sheet);
+}
+.mine-number {
+  font-weight: 700;
+  fill: #1c6fa8;
+}
+.n2 {
+  fill: #24734f;
+}
+.n3 {
+  fill: #c8374a;
+}
+.n4 {
+  fill: #6a3fa0;
+}
+.n5,
+.n6,
+.n7,
+.n8,
+.n9 {
+  fill: #8a3b12;
+}
+.flag {
+  fill: var(--red);
+}
+.tree {
+  fill: #2f8060;
+}
+.trunk {
+  stroke: #7b5330;
+  stroke-width: 4;
+}
+.tent {
+  fill: #e08a2c;
+}
+.tent-door {
+  fill: #7a3f0c;
+}
+.star {
+  fill: #d99a00;
+  stroke: #7a5600;
+}
+.ship {
+  fill: #41527f;
+}
+.wave {
+  stroke: #7fb2d6;
+}
+.lamp {
+  fill: var(--lamp);
+  stroke: #7a5600;
+  stroke-width: 2;
+}
+.pole-plus {
+  fill: #c8374a;
+}
+.pole-minus {
+  fill: #1c6fa8;
+}
+.pole-sign {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.plus {
+  fill: #b02a3c;
+}
+.minus {
+  fill: #1c6fa8;
+}
+.stone {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.stone.black {
+  fill: var(--ink);
+}
+.water,
+.sea {
+  fill: #5aa7d6;
+}
+.sea {
+  fill: #3d6f9f;
+}
+.peg {
+  fill: var(--ink);
+}
+.wire {
+  stroke: var(--mine);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.bridge {
+  stroke: #41527f;
+  stroke-width: 3;
+}
+.island {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.island.met {
+  fill: #cfe8d9;
+}
+.island.over {
+  fill: #f8ccd2;
+}
+.plot {
+  fill: #ffe7a8;
+}
+.plot.p1 {
+  fill: #c9e6d6;
+}
+.plot.p2 {
+  fill: #cfdcf6;
+}
+.plot.p3 {
+  fill: #f4d3d8;
+}
+.cut {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: square;
+}
+.look {
+  fill: #ffe9ac;
+}
+.twin {
+  fill: #d8e6fb;
+}
+.wrong {
+  fill: rgb(200 55 74 / 22%);
+  stroke: var(--red);
+  stroke-width: 3;
+}
+.target {
+  fill: rgb(255 212 107 / 45%);
+  stroke: #b07800;
+  stroke-width: 3;
+}
+.none {
+  display: none;
+}
+.preview {
+  fill: rgb(28 111 168 / 25%);
+}
+.cursor {
+  fill: none;
+  stroke: #e08a2c;
+  stroke-width: 3.5;
+}
+/* The mark under a cell color must not hide the grid. */
+.board .look,
+.board .twin {
+  mix-blend-mode: multiply;
+}
+@media (forced-colors: active) {
+  .board {
+    forced-color-adjust: none;
+  }
+  .pane,
+  button,
+  .numbers a {
+    border: 1px solid ButtonText;
+  }
+}

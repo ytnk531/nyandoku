@@ -19,6 +19,8 @@ const BUDGET_KB = {
   css: 12,
   /** Any chunk loaded later (puzzle packs, old catalogs, demos), gzipped. */
   lazy: 80,
+  /** All of ねこの裏口 (ura.html, 30 games and 900 boards), gzipped. Only its visitors load it. */
+  ura: 80,
 };
 
 const dist = process.argv[2] ?? "dist";
@@ -40,10 +42,14 @@ const rows: Row[] = readdirSync(`${dist}/assets`)
   })
   .sort((a, b) => b.gzip - a.gzip);
 
+const uraFiles = existsSync(`${dist}/assets/ura`) ? readdirSync(`${dist}/assets/ura`) : [];
+const ura = uraFiles.reduce((sum, file) => sum + gzipSync(readFileSync(`${dist}/assets/ura/${file}`), { level: 9 }).length, 0);
+
 const kb = (bytes: number) => (bytes / 1024).toFixed(1);
 const over: string[] = [];
 const css = rows.filter((row) => row.kind === "css").reduce((sum, row) => sum + row.gzip, 0);
 if (css > BUDGET_KB.css * 1024) over.push(`CSS の合計 ${kb(css)} kB > ${BUDGET_KB.css} kB`);
+if (ura > BUDGET_KB.ura * 1024) over.push(`ねこの裏口の合計 ${kb(ura)} kB > ${BUDGET_KB.ura} kB`);
 for (const row of rows) {
   if (row.kind === "entry" && row.gzip > BUDGET_KB.entry * 1024) over.push(`入口 ${row.file} ${kb(row.gzip)} kB > ${BUDGET_KB.entry} kB`);
   if (row.kind === "lazy" && row.gzip > BUDGET_KB.lazy * 1024) over.push(`${row.file} ${kb(row.gzip)} kB > ${BUDGET_KB.lazy} kB`);
@@ -54,7 +60,7 @@ const table = [
   "| --- | --- | ---: | ---: |",
   ...rows.map((row) => `| ${row.file} | ${row.kind} | ${kb(row.gzip)} kB | ${kb(row.raw)} kB |`),
 ].join("\n");
-const summary = `### バンドルの大きさ\n\n入口 ${kb(rows.find((row) => row.kind === "entry")!.gzip)} kB / ${BUDGET_KB.entry} kB（gzip）\n\n${table}\n`;
+const summary = `### バンドルの大きさ\n\n入口 ${kb(rows.find((row) => row.kind === "entry")!.gzip)} kB / ${BUDGET_KB.entry} kB（gzip）、ねこの裏口 ${kb(ura)} kB / ${BUDGET_KB.ura} kB\n\n${table}\n`;
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
 
