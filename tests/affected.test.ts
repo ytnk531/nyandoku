@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNeeded, kindOf, ON_SCREEN, plan, readFiles, scenesEnv, secondsOf, strangersIn } from "../scripts/affected.ts";
+import { checkNeeded, kindOf, ON_SCREEN, plan, readFiles, scenesEnv, secondsOf, shardsOf, strangersIn } from "../scripts/affected.ts";
 import { EVERY_SCENE } from "../e2e/scenes.ts";
 
 const files = readFiles();
@@ -71,6 +71,25 @@ describe("plan", () => {
   it("gives a small change fewer seconds than everything", () => {
     expect(secondsOf(plan(["src/components/RankingScreen.tsx"], files), files)).toBeLessThan(secondsOf(plan(["src/App.tsx"], files), files) / 3);
     expect(scenesEnv(plan(["src/App.tsx"], files))).toBe("");
+  });
+});
+
+describe("shardsOf", () => {
+  const limits = { seconds: 150, most: 8 };
+  it("deals out every file and every slice of the scenes exactly once", () => {
+    const shards = shardsOf(plan(["src/App.tsx"], files), files, limits);
+    expect(shards.length).toBeGreaterThan(4);
+    const sweeps = ["e2e/a11y.spec.ts", "e2e/layout-sweep.spec.ts"];
+    const whole = shards.flatMap((shard) => shard.specs.split(" ")).filter((spec) => !sweeps.includes(spec));
+    expect(whole.sort()).toEqual(all.filter((spec) => !sweeps.includes(spec)).sort());
+    const slices = shards.flatMap((shard) => shard.slices.split("/")[0]!.split(",").filter(Boolean).map(Number));
+    expect(slices.sort((a, b) => a - b)).toEqual(Array.from({ length: 12 }, (_, index) => index));
+    for (const shard of shards) for (const sweep of sweeps) expect(shard.specs.includes(sweep)).toBe(shard.slices !== "");
+  });
+  it("uses one machine for a small change, and never cuts more slices than there are scenes", () => {
+    expect(shardsOf(plan(["src/components/TechniquesScreen.tsx"], files), files, limits)).toHaveLength(1);
+    expect(shardsOf(plan(["src/components/TechniquesScreen.tsx"], files), files, limits)[0]!.slices).toBe("0/1");
+    expect(shardsOf(plan(["src/ura/hands.ts"], files), files, limits)[0]!.specs).toBe("e2e/ura.spec.ts");
   });
 });
 
