@@ -3,10 +3,10 @@ import { type Hint, findHint } from "./engine.ts";
 import { boxOf, makeDrawer, spotShape } from "./draw.ts";
 import { cheer, play, readSwitches, wake } from "./feel.ts";
 import { LEVELS, PER_LEVEL } from "./games.ts";
-import { bridgeHand, cycleHand, type Desk, edgeHand, type Hand, mateOf, mineHand, pathHand, penHand, placeHand, rectHand, type Road } from "./hands.ts";
+import { bridgeHand, cycleHand, type Desk, edgeHand, type Hand, mateOf, mineHand, type MineWay, pathHand, penHand, placeHand, rectHand, type Road } from "./hands.ts";
 import { type Reading, readBoard, watched } from "./read.ts";
 import { centers, isSolved, lockedCells, startState } from "./state.ts";
-import { dropBoard, keepBoard, loadBoard, markDone } from "./store.ts";
+import { dropBoard, keepBoard, keepMineWay, loadBoard, markDone, readShelf } from "./store.ts";
 
 const el = <T extends HTMLElement = HTMLElement>(root: ParentNode, name: string) => root.querySelector<T>(`[data-at="${name}"]`)!;
 const TOOLS = {
@@ -25,7 +25,7 @@ const clock = (ms: number) => {
 /** What the keyboard does, for screen readers. */
 const KEYS: Record<Game["kind"], string> = {
   pad: "数字キーで入れます",
-  mine: "Enter で旗、すばやく2回か C でひらきます",
+  mine: "Enter でひらき、F で旗を立てます",
   place: "Enter で×、すばやく2回か C で置きます",
   pen: "Enter で選んだペンをぬり、X でペンを替えます",
   cycle: "Enter で切りかえます",
@@ -34,6 +34,12 @@ const KEYS: Record<Game["kind"], string> = {
   bridge: "Enter で橋を1本、2本、なしに切りかえます",
   rect: "Enter で2つの角を決めて囲みます",
 };
+
+/** The two ways to play mines, and what each does. */
+const WAYS: [MineWay, string, string][] = [
+  ["tap", "タップで操作", "タップでひらき、すばやく2回タップすると旗を立てます。"],
+  ["slide", "すべらせて操作", "マスを押したまま、左へすべらせるとひらき、右へすべらせると旗を立てます。"],
+];
 
 type Exits = { next: (() => void) | null; list: () => void };
 
@@ -61,6 +67,7 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
   let cursor = Math.max(0, locked.indexOf(false));
   let showCursor = pad;
   let memo = false;
+  let mineWay = readShelf().mine;
   let pen = game.pens?.[0]?.[0] ?? 1;
   let finished = false;
   let hint: (Hint & { stage: number }) | null = null;
@@ -79,7 +86,9 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
       ? `<div class="pens ${game.id === "abc" ? "letters" : ""}" data-at="pens" role="group" aria-label="ペン">${game.pens.map(([value, name]) => `<button type="button" data-pen="${value}" aria-pressed="${value === pen}"><svg viewBox="-2 -2 ${U + 4} ${U + 4}" aria-hidden="true"><rect class="sheet" width="${U}" height="${U}" rx="7"/>${penIcon(value)}</svg>${name}</button>`).join("")}</div>`
       : game.kind === "path"
         ? `<div class="road" data-at="road"><button type="button" data-step="-1" aria-label="小さい数字にする"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><p>次に置く数字<b data-at="next-number" data-digits="2"></b></p><button type="button" data-step="1" aria-label="大きい数字にする"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>`
-        : "";
+        : game.kind === "mine"
+          ? `<div class="ways" data-at="ways" role="group" aria-label="操作のしかた">${WAYS.map(([id, name]) => `<button type="button" data-way="${id}" data-testid="ura-way-${id}">${name}</button>`).join("")}</div>`
+          : "";
   // A pen shows the mark it leaves, drawn as if on an empty board.
   function penIcon(value: number) {
     return game.mark(value, U / 2, U / 2, Math.max(0, locked.indexOf(false)), p, solution.map(() => -1));
@@ -90,6 +99,7 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
     <div class="table" style="--ratio:${(box.w / box.h).toFixed(4)}">
       <svg data-at="board" data-testid="ura-board" class="board k-${game.kind} g-${game.id}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" role="application" tabindex="0"
         aria-label="${game.name}の盤。矢印キーで動き、${KEYS[game.kind]}"></svg>
+      ${game.kind === "mine" ? `<div class="choice" data-at="choice" data-layout-layer hidden><button type="button" data-pick="open">ひらく</button><button type="button" data-pick="flag">旗</button></div>` : ""}
     </div>
     <div data-at="controls" class="controls">
       ${controls}
@@ -289,6 +299,7 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
     miss: () => {
       misses += 1;
     },
+    over: () => finished,
   };
 
   // Numbers: a cell, then a key.
@@ -337,7 +348,7 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
   };
   const hand: Hand = {
     pad: () => padHand,
-    mine: () => mineHand(desk),
+    mine: () => mineHand(desk, () => mineWay, el(root, "choice")),
     place: () => placeHand(desk),
     pen: () => penHand(desk, () => pen, () => memo, toggleNote),
     cycle: () => cycleHand(desk),
@@ -416,16 +427,17 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
     else if (game.pens && event.key.toLowerCase() === "x") {
       const order = game.pens.map(([value]) => value);
       choosePen(order[(order.indexOf(pen) + 1) % order.length]!);
-    } else if (!pad && (event.key === "Enter" || event.key === " " || event.key.toLowerCase() === "c")) {
+    } else if (!pad && (event.key === "Enter" || event.key === " " || event.key.toLowerCase() === "c" || (game.kind === "mine" && event.key.toLowerCase() === "f"))) {
       event.preventDefault();
       if (event.repeat) return;
       showCursor = true;
       const now = performance.now();
-      const main = event.key.toLowerCase() === "c";
+      const main = event.key !== "Enter" && event.key !== " ";
+      const before = state[cursor];
       const twice = !main && lastPress.cell === cursor && now - lastPress.at < 300;
       lastPress = { cell: cursor, at: now };
       hand.press?.(cursor, main);
-      if (!finished && !twice && game.kind !== "rect" && !reading.flaw) describe();
+      if (!finished && !twice && game.kind !== "rect" && !reading.flaw && !(game.kind === "mine" && (before === 0 || state[cursor] === 2))) describe();
     } else return;
     event.preventDefault();
   });
@@ -443,6 +455,19 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
   root.querySelector('[data-at="pens"]')?.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-pen]");
     if (button) choosePen(Number(button.dataset.pen));
+  });
+  const showWay = () => {
+    for (const button of root.querySelectorAll<HTMLElement>("[data-way]")) button.setAttribute("aria-pressed", String(button.dataset.way === mineWay));
+  };
+  showWay();
+  root.querySelector('[data-at="ways"]')?.addEventListener("click", (event) => {
+    const picked = WAYS.find(([id]) => id === (event.target as HTMLElement).closest<HTMLElement>("[data-way]")?.dataset.way);
+    if (!picked || finished) return;
+    hand.rest?.(false);
+    mineWay = picked[0];
+    keepMineWay(mineWay);
+    showWay();
+    say(picked[2]);
   });
   root.querySelector('[data-at="road"]')?.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-step]");
@@ -478,11 +503,18 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
     save();
     draw();
   }
-  el(root, "undo").addEventListener("click", () => travel(past, future));
-  el(root, "redo").addEventListener("click", () => travel(future, past));
+  el(root, "undo").addEventListener("click", () => {
+    // A tap that has not opened its cell yet is the step to take back.
+    if (!hand.rest?.(false)) travel(past, future);
+  });
+  el(root, "redo").addEventListener("click", () => {
+    hand.rest?.(false);
+    travel(future, past);
+  });
   const right = (cell: number) => state[cell]! < 0 || state[cell] === solution[cell] || (game.kind === "mine" && state[cell] === 2);
   el(root, "hint").addEventListener("click", () => {
     wake();
+    hand.rest?.(true);
     if (finished) return;
     const bad = [...state.keys()].filter((cell) => !right(cell));
     ghost = "";
@@ -505,7 +537,7 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
       cursor = cell;
       begin();
       if (game.kind === "mine" && value === 0) {
-        hand.press!(cell, true);
+        hand.press!(cell, false);
         return;
       }
       if (game.kind === "rect") for (const [other, id] of solution.entries()) {
@@ -532,6 +564,7 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
   });
   const ask = el<HTMLDialogElement>(root, "ask");
   el(root, "reset").addEventListener("click", () => {
+    hand.rest?.(false);
     if (!finished && startState(game, p).some((value, cell) => value !== state[cell] || notes[cell])) ask.showModal();
   });
   el(root, "ask-no").addEventListener("click", () => ask.close());
@@ -554,6 +587,7 @@ export function playBoard(root: HTMLElement, game: Game, p: Puzzle, at: number, 
   };
   document.addEventListener("visibilitychange", onSight);
   let stop = () => {
+    hand.rest?.(false);
     for (const timer of timers) window.clearTimeout(timer);
     timers = [];
     document.removeEventListener("visibilitychange", onSight);

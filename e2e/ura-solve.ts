@@ -64,7 +64,7 @@ export async function solveByTap(page: Page, game: Game, p: Puzzle, part = 1) {
       await page.locator(`[data-value="${value}"]`).click();
     } else if (game.kind === "mine") {
       // Opening a 0 may have opened this one already.
-      if (await board.evaluate((svg, at) => !svg.querySelector('[data-layer="marks"]')!.children[at]!.querySelector(".open"), cell)) await tap(cell, 2);
+      if (await board.evaluate((svg, at) => !svg.querySelector('[data-layer="marks"]')!.children[at]!.querySelector(".open"), cell)) await tap(cell);
     } else if (game.kind === "place") await tap(cell, 2);
     else if (game.kind === "pen") {
       if (value !== pen) await page.locator(`[data-pen="${value}"]`).click();

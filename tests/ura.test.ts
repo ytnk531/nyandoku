@@ -264,7 +264,7 @@ describe("ねこの裏口の記録", () => {
 
   it("壊れた記録でも開け、とちゅうの盤は60枚までに抑える", () => {
     const data = stub({ [URA_KEY]: "{broken" });
-    expect(readShelf()).toEqual({ done: {}, boards: {}, seen: {} });
+    expect(readShelf()).toEqual({ done: {}, boards: {}, seen: {}, mine: "tap" });
     for (let at = 0; at < 70; at += 1) {
       vi.setSystemTime(1_000 + at);
       keepBoard("maru", at, { state: [1, -1, 0], notes: [0, 6, 0], spent: 1200, misses: 2 });

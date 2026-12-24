@@ -29,6 +29,8 @@ export type Desk = {
   ghost: (html: string) => void;
   late: (cell: number) => void;
   miss: () => void;
+  /** The board is solved. */
+  over: () => boolean;
 };
 
 export type Hand = {
@@ -37,8 +39,10 @@ export type Hand = {
   move?: (x: number, y: number) => void;
   /** `off`: the browser took the gesture away. */
   up?: (off: boolean) => void;
-  /** Enter or Space on the cell under the keyboard cursor; `main`: the stronger action (C, or a quick second press). */
+  /** Enter or Space on the cell under the keyboard cursor; `main`: the other action (C; F for a flag). */
   press?: (cell: number, main: boolean) => void;
+  /** Ends a tap still waiting for a second one: does it (`go`) or drops it. True if there was one. */
+  rest?: (go: boolean) => boolean;
 };
 
 export const mateOf = (p: Puzzle, cell: number) => [...p.r!].findIndex((letter, other) => letter === p.r![cell] && other !== cell);
@@ -65,12 +69,21 @@ function taps(once: (cell: number, pointer: boolean) => void, twice: (cell: numb
   };
 }
 
-/** Tap for a flag, double tap to open. */
-export function mineHand(desk: Desk): Hand {
+/** How mines are played. tap: tap opens, double tap flags. slide: press, then slide left to open or right to flag. */
+export type MineWay = "tap" | "slide";
+/** A lone tap opens only once no second one can follow, and opening can't be taken back: so no longer than needed. */
+const MINE_TAP_MS = 280;
+/** How far a finger slides before a side counts, in CSS pixels. */
+const SLIDE_PX = 16;
+
+/** `choice`: the two buttons over the board that sliding picks from. */
+export function mineHand(desk: Desk, way: () => MineWay, choice: HTMLElement): Hand {
   const { p, solution, game } = desk;
   const around = near8(p.w, p.h);
   const mine = (cell: number) => solution[cell] === 1;
   const known = (cell: number) => desk.state()[cell]! > 0;
+  const shut = (cell: number) => cell >= 0 && desk.state()[cell]! !== 0 && desk.state()[cell]! !== 2;
+  const light = (cells: number[]) => desk.ghost(cells.map((to) => `<rect class="peek" x="${(to % p.w) * U + 2}" y="${Math.floor(to / p.w) * U + 2}" width="${U - 4}" height="${U - 4}" rx="5"/>`).join(""));
   function openAll(cells: number[]) {
     const state = desk.state();
     let hit = false;
@@ -93,64 +106,138 @@ export function mineHand(desk: Desk): Hand {
     } else desk.sound(count > 3 ? "spread" : "open");
     desk.settle(hit ? "地雷でした！ 場所はわかったので、このまま続けられます。" : "");
   }
-  /** On a number: open everything around it, once as many flags stand as it says. */
+  /** On a number: open everything around it once as many flags stand as it says, or show what is left. */
   function openAround(cell: number) {
-    const state = desk.state();
     const near = around[cell]!;
-    const rest = near.filter((to) => state[to]! < 0);
-    if (rest.length === 0) return;
+    const rest = near.filter((to) => desk.state()[to]! < 0);
+    if (rest.length === 0) return desk.ghost("");
     const flags = near.filter(known).length;
     const need = near.filter(mine).length;
-    if (game.id === "usotsuki") return desk.say("うそつきの数字では、まとめてひらけません。1マスずつ2回タップします。");
-    if (flags !== need) {
-      desk.sound("no");
-      return desk.say(`旗が${need}つになったら、2回タップでまわりをまとめてひらけます（いま${flags}つ）。`);
+    if (game.id !== "usotsuki" && flags === need) {
+      desk.begin();
+      return openAll(rest);
+    }
+    light(rest);
+    if (game.id !== "usotsuki") desk.say(flags > need ? `まわりの旗が、数字より多くなっています（いま${flags}つ）。` : `旗が${need}つになったら、この数字をタップすると、まわりをまとめてひらけます（いま${flags}つ）。`);
+  }
+  function open(cell: number) {
+    if (desk.state()[cell] === 0) return openAround(cell);
+    if (desk.state()[cell] === 2) return desk.ghost("");
+    if (desk.state()[cell] === 1) {
+      desk.ghost("");
+      return desk.say(way() === "tap" ? "旗のマスはひらきません。すばやく2回タップすると、旗を外せます。" : "旗のマスはひらきません。右へすべらせると、旗を外せます。");
     }
     desk.begin();
-    openAll(rest);
+    openAll([cell]);
   }
-  const tap = taps(
-    (cell, pointer) => {
-      const state = desk.state();
-      if (state[cell] === 0) {
-        // A look at what is left around this number.
-        const rest = around[cell]!.filter((to) => state[to]! < 0);
-        return desk.ghost(rest.map((to) => `<rect class="peek" x="${(to % p.w) * U + 2}" y="${Math.floor(to / p.w) * U + 2}" width="${U - 4}" height="${U - 4}" rx="5"/>`).join(""));
-      }
-      if (state[cell] === 2) return;
-      desk.begin();
-      const put = state[cell] === 1 ? -1 : 1;
-      state[cell] = put;
-      if (pointer && put === 1) desk.late(cell);
-      desk.sound(put === 1 ? "flag" : "erase");
-      desk.settle();
-    },
-    (cell) => {
-      if (desk.state()[cell] === 0) return openAround(cell);
-      if (desk.state()[cell] === 2) return;
-      desk.retract();
-      desk.begin();
-      openAll([cell]);
-    },
-  );
-  let from = -1;
+  function flag(cell: number) {
+    if (!shut(cell)) return;
+    desk.begin();
+    const put = desk.state()[cell] === 1 ? -1 : 1;
+    desk.state()[cell] = put;
+    desk.sound(put === 1 ? "flag" : "erase");
+    desk.settle();
+  }
+
+  // A lone tap, waiting to see whether a second one follows.
+  let lone = { cell: -1, timer: 0 };
+  function rest(go: boolean): boolean {
+    const { cell, timer } = lone;
+    if (cell < 0) return false;
+    window.clearTimeout(timer);
+    lone = { cell: -1, timer: 0 };
+    if (go) open(cell);
+    else desk.ghost("");
+    return true;
+  }
+  // The cell the two buttons speak for.
+  let asked = -1;
+  const lit = (side: number) => {
+    for (const button of choice.children) button.classList.toggle("on", side !== 0 && (button as HTMLElement).dataset.pick === (side < 0 ? "open" : "flag"));
+  };
+  function hide() {
+    asked = -1;
+    choice.hidden = true;
+  }
+  function ask(cell: number) {
+    asked = cell;
+    choice.hidden = false;
+    choice.lastElementChild!.textContent = desk.state()[cell] === 1 ? "旗を外す" : "旗";
+    lit(0);
+    const scale = desk.svg.clientWidth / desk.box.w;
+    const x = ((cell % p.w) * U + U / 2 - desk.box.x) * scale;
+    const y = (Math.floor(cell / p.w) * U - desk.box.y) * scale;
+    // Always above the finger, even over the text above the board: under it the hand would hide them.
+    choice.style.left = `${Math.max(0, Math.min(desk.svg.clientWidth - choice.offsetWidth, x - choice.offsetWidth / 2))}px`;
+    choice.style.top = `${y - choice.offsetHeight - 8}px`;
+  }
+  const pick = (cell: number, side: number) => {
+    hide();
+    if (side < 0) open(cell);
+    else flag(cell);
+  };
+  choice.addEventListener("click", (event) => {
+    const what = (event.target as HTMLElement).closest<HTMLElement>("[data-pick]")?.dataset.pick;
+    if (what && asked >= 0) pick(asked, what === "open" ? -1 : 1);
+  });
+
+  let from = { cell: -1, x: 0, closed: false };
+  let side = 0;
   return {
     down(x, y) {
-      from = cellAt(desk, x, y);
-      desk.ghost("");
+      const cell = cellAt(desk, x, y);
+      hide();
+      from = { cell, x, closed: shut(cell) };
+      side = 0;
+      if (!from.closed) return desk.ghost("");
+      light([cell]);
+      if (way() === "slide") ask(cell);
     },
     move(x, y) {
-      if (cellAt(desk, x, y) !== from) from = -1;
+      if (asked >= 0) {
+        const far = ((x - from.x) * desk.svg.clientWidth) / desk.box.w;
+        side = Math.abs(far) < SLIDE_PX ? 0 : Math.sign(far);
+        return lit(side);
+      }
+      if (from.cell < 0 || cellAt(desk, x, y) === from.cell) return;
+      from.cell = -1;
+      if (lone.cell < 0) desk.ghost("");
     },
     up(off) {
-      if (!off && from >= 0) tap(from);
+      const { cell, closed } = from;
+      if (off || cell < 0) {
+        hide();
+        if (lone.cell < 0) desk.ghost("");
+        return;
+      }
+      if (asked >= 0) {
+        // Let go in the middle: the buttons stay, to be tapped.
+        if (side) pick(asked, side);
+        return;
+      }
+      if (way() === "tap" && closed) {
+        if (lone.cell === cell) {
+          rest(false);
+          return flag(cell);
+        }
+        rest(true);
+        // The tap before may have opened this cell too, or finished the board.
+        if (desk.over() || !shut(cell)) return;
+        light([cell]);
+        lone = { cell, timer: window.setTimeout(() => rest(true), MINE_TAP_MS) };
+        return;
+      }
+      rest(true);
+      if (!desk.over()) open(cell);
     },
     press(cell, main) {
-      if (!main) return tap(cell, performance.now(), false);
-      if (desk.state()[cell] === 0) return openAround(cell);
-      if (desk.state()[cell] === 2) return;
-      desk.begin();
-      openAll([cell]);
+      hide();
+      if (main) flag(cell);
+      else open(cell);
+    },
+    rest(go) {
+      hide();
+      return rest(go);
     },
   };
 }

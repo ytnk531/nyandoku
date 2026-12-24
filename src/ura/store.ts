@@ -1,5 +1,6 @@
 import { STORAGE_PREFIX } from "../env.ts";
 import { readItem, writeItem } from "../local-store.ts";
+import type { MineWay } from "./hands.ts";
 
 /**
  * What the player did in ねこの裏口, in its own key: it never touches にゃんどく's save, points or
@@ -11,17 +12,18 @@ const MAX_BOARDS = 60;
 
 /** `t`: milliseconds spent, `m`: mines stepped on. */
 type Board = { s: string; n?: string; at: number; t?: number; m?: number };
-/** `seen`: games whose 遊び方 has opened by itself once. */
-export type Shelf = { done: Record<string, string>; boards: Record<string, Board>; seen: Record<string, 1> };
+/** `seen`: games whose 遊び方 has opened by itself once. `mine`: how the player plays mines. */
+export type Shelf = { done: Record<string, string>; boards: Record<string, Board>; seen: Record<string, 1>; mine: MineWay };
 export type Play = { state: number[]; notes: number[]; spent: number; misses: number };
 
 export function parseShelf(raw: string | null): Shelf {
-  const shelf: Shelf = { done: {}, boards: {}, seen: {} };
+  const shelf: Shelf = { done: {}, boards: {}, seen: {}, mine: "tap" };
   try {
     const data = JSON.parse(raw ?? "{}") as Partial<Shelf> | null;
     for (const [id, line] of Object.entries(data?.done ?? {})) if (typeof line === "string" && /^[01]*$/.test(line)) shelf.done[id] = line;
     for (const [id, board] of Object.entries(data?.boards ?? {})) if (typeof board?.s === "string" && typeof board.at === "number") shelf.boards[id] = board;
     for (const [id, once] of Object.entries(data?.seen ?? {})) if (once === 1) shelf.seen[id] = 1;
+    if (data?.mine === "slide") shelf.mine = "slide";
   } catch {
     // Broken data: start over rather than fail to open.
   }
@@ -51,6 +53,11 @@ export function markDone(game: string, at: number) {
 export function markSeen(game: string) {
   change((shelf) => {
     shelf.seen[game] = 1;
+  });
+}
+export function keepMineWay(way: MineWay) {
+  change((shelf) => {
+    shelf.mine = way;
   });
 }
 export function keepBoard(game: string, at: number, { state, notes, spent, misses }: Play) {

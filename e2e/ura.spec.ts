@@ -226,39 +226,84 @@ async function openBoard(page: Page, id: string, at: number) {
   return { p, drag, tap, state };
 }
 
-test("マインスイーパーは、1回タップで旗、2回タップでひらく。地雷をふんでも続けられる", async ({ page }) => {
-  const { p, tap, state } = await openBoard(page, "jirai", 1);
+/** The first closed mine and the first closed safe cell of a board. */
+function minePair(p: Puzzle) {
   const start = startState(GAMES.find((game) => game.id === "jirai")!, p);
-  const mine = [...p.s].findIndex((char, cell) => char === "1" && start[cell]! < 0);
-  const safe = [...p.s].findIndex((char, cell) => char === "0" && start[cell]! < 0);
-  await tap(mine);
-  expect((await state())[mine]).toBe("1");
-  await expect(page.locator(".tally-now")).toHaveText(/^旗 1 /);
-  await page.waitForTimeout(350);
-  await tap(mine);
-  expect((await state())[mine]).toBe(".");
-  await tap(safe, 2);
-  expect((await state())[safe]).toBe("0");
-  // Two taps are one step: one 戻す closes the cell again, with no flag left behind.
-  await page.getByTestId("ura-undo").click();
-  expect((await state())[safe]).toBe(".");
-  await page.waitForTimeout(350);
+  const first = (char: string) => [...p.s].findIndex((now, cell) => now === char && start[cell]! < 0);
+  return { start, mine: first("1"), safe: first("0") };
+}
+
+test("マインスイーパーは、1回タップでひらき、2回タップで旗。地雷をふんでも続けられる", async ({ page }) => {
+  const { p, tap, state } = await openBoard(page, "jirai", 1);
+  const { mine, safe } = minePair(p);
+  const at = (cell: number) => async () => (await state())[cell];
+  // Android's own pale blue flash stays off the board.
+  await expect(page.getByTestId("ura-board")).toHaveCSS("-webkit-tap-highlight-color", "rgba(0, 0, 0, 0)");
   await tap(mine, 2);
-  expect((await state())[mine]).toBe("2");
+  expect(await at(mine)()).toBe("1");
+  await expect(page.locator(".tally-now")).toHaveText(/^旗 1 /);
+  // A flag guards its cell from a single tap.
+  await tap(mine);
+  await expect(page.getByTestId("ura-say")).toContainText("旗のマスはひらきません");
+  expect(await at(mine)()).toBe("1");
+  await tap(mine, 2);
+  expect(await at(mine)()).toBe(".");
+  await tap(safe);
+  await expect.poll(at(safe)).toBe("0");
+  await page.getByTestId("ura-undo").click();
+  expect(await at(safe)()).toBe(".");
+  // A tap taken back before it opened anything opens nothing.
+  await page.evaluate(() => {
+    const undo = document.querySelector<HTMLElement>('[data-testid="ura-undo"]')!;
+    document.querySelector('[data-testid="ura-board"]')!.addEventListener("pointerup", () => window.setTimeout(() => undo.click(), 20), { once: true });
+  });
+  await tap(mine);
+  await page.waitForTimeout(400);
+  expect(await at(mine)()).toBe(".");
+  await tap(mine);
+  await expect.poll(at(mine)).toBe("2");
   await expect(page.getByTestId("ura-say")).toContainText("地雷でした");
   await solveByTap(page, GAMES.find((game) => game.id === "jirai")!, p);
   await expect(page.getByTestId("ura-cleared")).toContainText("1回");
 });
 
-test("旗が数字の数だけ立てば、数字の2回タップでまわりがまとめてひらく", async ({ page }) => {
+test("旗が数字の数だけ立てば、数字のタップでまわりがまとめてひらく", async ({ page }) => {
   const { p, tap, state } = await openBoard(page, "jirai", 1);
-  const start = startState(GAMES.find((game) => game.id === "jirai")!, p);
+  const { start } = minePair(p);
   const near = near8(p.w, p.h);
   const cell = start.findIndex((value, at) => value === 0 && near[at]!.some((to) => p.s[to] === "1") && near[at]!.some((to) => p.s[to] === "0" && start[to]! < 0));
-  for (const to of near[cell]!) if (p.s[to] === "1") await tap(to);
-  await tap(cell, 2);
+  for (const to of near[cell]!) if (p.s[to] === "1") await tap(to, 2);
+  await tap(cell);
   const now = await state();
   for (const to of near[cell]!) expect(now[to]).toBe(p.s[to]);
+});
+
+test("マインスイーパーは、押して左へすべらせるとひらき、右へすべらせると旗にもできる。選んだ操作は残る", async ({ page }) => {
+  const { p, drag, tap, state } = await openBoard(page, "jirai", 1);
+  const { mine, safe } = minePair(p);
+  const slide = (cell: number, by: number) => drag([(cell % p.w) + 0.5, Math.floor(cell / p.w) + 0.5], [(cell % p.w) + 0.5 + by, Math.floor(cell / p.w) + 0.5]);
+  await page.getByTestId("ura-way-slide").click();
+  await slide(mine, 0.6);
+  expect((await state())[mine]).toBe("1");
+  await slide(safe, -0.6);
+  expect((await state())[safe]).toBe("0");
+  // Let go without sliding: the two buttons wait for a tap, inside the screen.
+  await tap(mine);
+  const flag = page.getByRole("button", { name: "旗を外す" });
+  await expect(flag).toBeInViewport({ ratio: 1 });
+  // Above the finger, where the hand does not hide it.
+  const under = (await page.locator('[data-layer="marks"] > g').nth(mine).boundingBox())!;
+  const button = (await flag.boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(under.y + under.height / 2);
+  await flag.click();
+  expect((await state())[mine]).toBe(".");
+  await page.goto("/ura.html#/usotsuki/1");
+  await expect(page.getByTestId("ura-board")).toBeVisible();
+  await closeGuide(page);
+  await expect(page.getByTestId("ura-way-slide")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("ura-way-tap").click();
+  await page.reload();
+  await expect(page.getByTestId("ura-way-tap")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("星2つは、1回で×、2回で星、なぞると×が続く", async ({ page }) => {

@@ -71,8 +71,10 @@ async function play(game: Game, at: number) {
     if (location.hash !== here || !stage.isConnected) return;
     leave = playBoard(stage, game, pack[at]!, at, { next: at + 1 < TOTAL ? () => go(`#/${game.id}/${at + 2}`, true) : null, list: () => up(`#/${game.id}`) });
     // The first time in a game, how to play comes first.
-    if (!readShelf().seen[game.id]) {
-      markSeen(game.id);
+    // Mines were first played the other way around (tap for a flag), so everyone sees theirs once more.
+    const seen = game.kind === "mine" ? `${game.id}-2` : game.id;
+    if (!readShelf().seen[seen]) {
+      markSeen(seen);
       openGuide(stage, game);
     }
   } catch (error) {
