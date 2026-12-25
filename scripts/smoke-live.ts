@@ -21,6 +21,8 @@ if (!url) {
 const site: string = url;
 const origin = new URL(site).origin;
 const PUZZLE = "normal-1";
+/** Google's sign-in script now and then reports to itself; our content policy blocks that on purpose, and sign-in works without it. */
+const BEACON = /https:\/\/apis\.google\.com\/js\/gen_204/;
 
 async function visit(): Promise<string[]> {
   const browser = await chromium.launch({ executablePath: chromePath() });
@@ -29,12 +31,13 @@ async function visit(): Promise<string[]> {
     const context = await browser.newContext({ ...devices["Pixel 7"] });
     const page = await context.newPage();
     page.on("console", (message) => {
-      if (message.type() === "error") problems.push(`console: ${message.text()}`);
+      if (message.type() === "error" && !BEACON.test(message.text())) problems.push(`console: ${message.text()}`);
     });
     page.on("pageerror", (error) => problems.push(`script error: ${error.message}`));
     page.on("requestfailed", (request) => {
       // A request cut off because the page moved on is not a failure of the site.
       if (request.failure()?.errorText.includes("ERR_ABORTED")) return;
+      if (BEACON.test(request.url())) return;
       problems.push(`request failed: ${request.url()} (${request.failure()?.errorText ?? "?"})`);
     });
     page.on("response", (response) => {
