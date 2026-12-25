@@ -76,6 +76,22 @@ test("問題の番地で直接開いても、矢印でも端末の戻るでも�
   await expect(page.getByTestId("home-screen")).toBeAttached();
 });
 
+test("30種類どのゲームでも、問題から部屋、部屋から裏口へ、矢印でも端末の戻るでも戻れる", async ({ page }) => {
+  await page.goto("/ura.html");
+  for (const back of [() => page.getByTestId("ura-back").click(), () => page.goBack()]) {
+    for (const game of GAMES) {
+      await page.getByTestId(`ura-room-${game.id}`).click();
+      await page.locator(".numbers a").first().click();
+      await expect(page.getByTestId("ura-board"), game.name).toBeVisible();
+      await closeGuide(page);
+      await back();
+      await expect(page.locator(".numbers"), `${game.name}の問題から部屋へ`).toHaveCount(3);
+      await back();
+      await expect(page.locator(".windows"), `${game.name}の部屋から裏口へ`).toHaveCount(4);
+    }
+  }
+});
+
 test("番地を打ちかえた画面でも、矢印は行ったり来たりしない", async ({ page }) => {
   await page.goto("/ura.html");
   await page.evaluate(() => { location.hash = "#/maru/3"; });
