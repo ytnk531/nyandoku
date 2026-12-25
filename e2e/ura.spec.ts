@@ -25,7 +25,7 @@ for (const game of GAMES) {
     await page.getByTestId("ura-next").click();
     await expect(page.getByTestId("ura-board")).toBeVisible();
     expect(page.url()).toContain(`#/${game.id}/2`);
-    // The arrow goes to the room, not back through the boards. (Opened by address, so it moves forward.)
+    // The arrow goes to the room, not back through the boards. (Opened by address: the room was put behind it.)
     await closeGuide(page);
     await page.getByTestId("ura-back").click();
     await expect(page.locator(".numbers .done")).toHaveCount(1);
@@ -52,8 +52,39 @@ test("設定の足あとから裏口へ入り、にゃんどくの記録に触�
   await page.getByTestId("ura-back").click();
   await page.getByTestId("ura-back").click();
   await expect(page.getByTestId("ura-room-tento")).toContainText("1/30");
-  await page.getByRole("link", { name: "にゃんどくへもどる" }).click();
-  await expect(page.getByTestId("home-screen")).toBeVisible();
+  await page.getByTestId("ura-leave").click();
+  await expect(page.getByTestId("home-screen")).toBeAttached();
+  // It stepped back rather than opening にゃんどく on top, so the phone's back doesn't return here.
+  expect(await page.evaluate(() => history.state?.nyandoku)).toBe(2);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/ura\.html/);
+});
+
+test("問題の番地で直接開いても、矢印でも端末の戻るでも、問題 → 部屋 → 裏口と戻れる", async ({ page }) => {
+  for (const back of [() => page.getByTestId("ura-back").click(), () => page.goBack()]) {
+    await page.goto("/");
+    await page.goto("/ura.html#/maru/3");
+    await expect(page.getByTestId("ura-board")).toBeVisible();
+    await closeGuide(page);
+    await back();
+    await expect(page.locator(".numbers")).toHaveCount(3);
+    await back();
+    await expect(page.locator(".windows")).toHaveCount(4);
+  }
+  // Nothing of にゃんどく is behind this one: its arrow opens it in this page's place.
+  await page.getByTestId("ura-leave").click();
+  await expect(page.getByTestId("home-screen")).toBeAttached();
+});
+
+test("番地を打ちかえた画面でも、矢印は行ったり来たりしない", async ({ page }) => {
+  await page.goto("/ura.html");
+  await page.evaluate(() => { location.hash = "#/maru/3"; });
+  await expect(page.getByTestId("ura-board")).toBeVisible();
+  await closeGuide(page);
+  await page.getByTestId("ura-back").click();
+  await expect(page.locator(".numbers")).toHaveCount(3);
+  await page.getByTestId("ura-back").click();
+  await expect(page.locator(".windows")).toHaveCount(4);
 });
 
 test("続けて解いたあとの戻る矢印は、部屋へ一度で戻る。ブラウザの戻るは1画面ずつ", async ({ page }) => {

@@ -16,8 +16,9 @@ const TOTAL = LEVELS.length * PER_LEVEL;
 let leave = () => {};
 
 const icon = (game: Game) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${game.icon}</svg>`;
+const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
 const header = (title: string, note: string, back: string, guide = false) =>
-  `<header class="bar"><button type="button" class="back" data-back="${back}" data-testid="ura-back" aria-label="もどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 tabindex="-1">${title}${note ? `<small>${note}</small>` : ""}</h1>${guide ? `<button type="button" class="how" data-guide data-testid="ura-guide-open">遊び方</button>` : ""}</header>`;
+  `<header class="bar"><button type="button" class="back" data-back="${back}" data-testid="ura-back" aria-label="もどる">${ARROW}</button><h1 tabindex="-1">${title}${note ? `<small>${note}</small>` : ""}</h1>${guide ? `<button type="button" class="how" data-guide data-testid="ura-guide-open">遊び方</button>` : ""}</header>`;
 
 function home() {
   const shelf = readShelf();
@@ -25,6 +26,7 @@ function home() {
   document.title = "ねこの裏口";
   root.innerHTML = `
     <header class="roof">
+      <a class="back" href="/" data-leave data-testid="ura-leave" aria-label="にゃんどくへもどる">${ARROW}</a>
       <img src="/cats/cat-sleep-128.webp" alt="" width="72" height="72" />
       <h1 tabindex="-1">ねこの裏口</h1>
       <p>30の部屋に、30種類のロジックパズル。どの問題も答えは1つで、勘に頼らず解けます。</p>
@@ -40,7 +42,7 @@ function home() {
           .join("")}</ul></section>`,
       ).join("")}
     </div>
-    <footer><a href="/">にゃんどくへもどる</a><p>音と振動は、にゃんどくの設定のとおりに出ます。<br>お絵かきロジックの絵は Lucide Icons（ISC License）から作りました。</p></footer>`;
+    <footer><a href="/" data-leave>にゃんどくへもどる</a><p>音と振動は、にゃんどくの設定のとおりに出ます。<br>お絵かきロジックの絵は Lucide Icons（ISC License）から作りました。</p></footer>`;
 }
 
 function room(game: Game) {
@@ -86,23 +88,51 @@ async function play(game: Game, at: number) {
 }
 
 // Every address change is one step of the browser's back button. `up` is how many steps back the
-// parent screen is, so the on-screen arrow skips over boards played in a row.
-type Trail = { up?: number };
+// parent screen is, so the on-screen arrow skips over boards played in a row. `door`: にゃんどく
+// is right behind this entry.
+type Trail = { up?: number; door?: boolean };
 let pending: number | null = null;
 function go(hash: string, sibling = false) {
   const up = (history.state as Trail | null)?.up;
-  pending = sibling ? (up ? up + 1 : 0) : 1;
+  pending = sibling ? (up ? up + 1 : null) : 1;
   location.hash = hash;
 }
 function up(parent: string) {
   const steps = (history.state as Trail | null)?.up;
-  if (steps) history.go(-steps);
-  else go(parent);
+  if (steps) return history.go(-steps);
+  // An address typed by hand has no parent behind it. Take this entry's place: a new one on top
+  // would have this screen behind it, and the next arrow would come back here for ever.
+  history.replaceState(null, "", parent);
+  show(true);
+}
+/** Back to にゃんどく: the page we came from when it is right behind, so its own back still works. */
+function out() {
+  if ((history.state as Trail | null)?.door) history.back();
+  else location.replace("/");
+}
+/** A page opened by its address (a link, a saved tab) gets the screens above it put behind it. */
+function seed() {
+  const state = history.state as Trail | null;
+  if (state?.up || state?.door) return;
+  const [, id, number] = location.hash.split("/");
+  if (!gameById(id)) {
+    const from = document.referrer ? new URL(document.referrer) : null;
+    if (from?.origin === location.origin && from.pathname === "/") history.replaceState({ door: true } satisfies Trail, "");
+    return;
+  }
+  const here = location.hash;
+  history.replaceState(null, "", "#/");
+  if (number) history.pushState({ up: 1 } satisfies Trail, "", `#/${id}`);
+  history.pushState({ up: 1 } satisfies Trail, "", here);
 }
 root.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
   const back = target.closest<HTMLElement>("[data-back]");
   if (back) return up(back.dataset.back!);
+  if (target.closest("[data-leave]") && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    event.preventDefault();
+    return out();
+  }
   if (target.closest("[data-guide]")) {
     const game = gameById(location.hash.split("/")[1]);
     if (game) openGuide(root, game);
@@ -136,4 +166,5 @@ window.addEventListener("hashchange", () => show(true));
 window.addEventListener("storage", () => {
   if (location.hash.split("/").length < 3) show(false);
 });
+seed();
 show(false);

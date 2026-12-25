@@ -98,6 +98,12 @@ h1:focus {
 .roof {
   padding: 1rem 0 1.25rem;
 }
+.roof .back {
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  background: var(--wall);
+  margin: -0.5rem 0 0.75rem;
+}
 .roof img {
   display: block;
   margin-bottom: 0.25rem;
